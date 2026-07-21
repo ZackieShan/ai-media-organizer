@@ -1,0 +1,19 @@
+# local secrets + runtime state (never commit)
+cinema_config.json
+music_config.json
+*.db
+*.db.bak
+*.db-shm
+*.db-wal
+undo_log_*.json
+scan_req.json
+results_snapshot.json
+__pycache__/
+*.pyc
+.thumbs/
+db_safety_backup/
+_music_test_tmp/
+llm_report_chunk*.json
+music_fixtures/
+fixture_photos/
+geocode_cache.json

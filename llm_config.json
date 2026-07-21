@@ -1,0 +1,6 @@
+{
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "llama-pro-8b:latest",
+  "timeoutMs": 120000,
+  "minConfidence": 0.5
+}
