@@ -86,6 +86,7 @@ STATE = {
     "plan": None,
     "lastUndo": None,
     "partialScan": False,
+    "skipIdentifyScan": False,  # last scan ran the local phases only
 }
 
 
@@ -1375,12 +1376,15 @@ def run_scan(root, max_files, hash_enabled, fingerprint_enabled,
             STATE["scannedRoot"] = root
             STATE["plan"] = None
             STATE["partialScan"] = cancelled
+            STATE["skipIdentifyScan"] = bool(skip_identify)
         try:
             db_replace_state(recs, groups, review, releases, scanned_at)
             set_meta({"last_scan_root": root,
                       "last_scan_completed_at": scanned_at,
                       "last_scan_count": str(len(recs)),
-                      "last_scan_partial": "1" if cancelled else "0"})
+                      "last_scan_partial": "1" if cancelled else "0",
+                      "last_scan_skip_identify": "1" if skip_identify
+                      else "0"})
         except Exception:
             pass
         if cancelled:
@@ -1448,6 +1452,14 @@ def run_identify():
             set_scan(state="done", processed=done, currentFile="", phase="",
                      note=_pause_note(len(items) - done))
         else:
+            with LOCK:
+                # identification is no longer pending/skipped: the
+                # first-pass quick-clean offer only makes sense BEFORE it
+                STATE["skipIdentifyScan"] = False
+            try:
+                set_meta({"last_scan_skip_identify": "0"})
+            except Exception:
+                pass
             set_scan(state="done", processed=done, currentFile="", phase="",
                      note=None)
     except Exception as e:
@@ -1575,6 +1587,8 @@ def restore_state():
         STATE["review"] = review
         STATE["scannedRoot"] = meta.get("last_scan_root")
         STATE["partialScan"] = meta.get("last_scan_partial") == "1"
+        STATE["skipIdentifyScan"] = \
+            meta.get("last_scan_skip_identify") == "1"
         STATE["scan"] = {"state": "done", "total": len(recs),
                          "processed": len(recs), "currentFile": "",
                          "phase": "", "error": None,
@@ -1613,6 +1627,7 @@ def build_results():
         review = dict(STATE["review"])
         root = STATE["scannedRoot"]
         partial = STATE["partialScan"]
+        skip_scan = bool(STATE.get("skipIdentifyScan"))
         rel_keys = set(STATE["releases"])
         note = STATE["scan"].get("note")
     by_kind = Counter(rec_kind(r) for r in recs)
@@ -1634,12 +1649,30 @@ def build_results():
         upgrades += sum(1 for m in members
                         if not m.get("keep", 1)
                         and (m.get("quality_score") or 0) < best)
+    # quarantined dupe losers are hidden from identify/resume, so they must
+    # not count as pending either
+    pending = len({r.get("cluster_id") for r in recs
+                   if r.get("cluster_id") and not r.get("quarantined")}
+                  - rel_keys)
+    # first-pass duplicate cleanup: reclaimable estimate = bytes of the
+    # not-yet-quarantined losers, and the panel is offered only while a
+    # local-phases scan has identification pending AND losers left to clean
+    cleanable = sum(1 for r in recs
+                    if not r.get("keep", 1) and not r.get("quarantined")
+                    and groups.get(r["path"]))
+    dupe_bytes = sum((r.get("size") or 0) for r in recs
+                     if not r.get("keep", 1) and not r.get("quarantined"))
+    quar = sum(1 for r in recs if r.get("quarantined"))
+    quick_eligible = bool(not partial and cleanable > 0
+                          and (pending > 0 or skip_scan))
     return {
         "scannedRoot": root,
         "partial": partial,
         "note": note,
-        "pendingIdentify": len({r.get("cluster_id") for r in recs
-                                if r.get("cluster_id")} - rel_keys),
+        "pendingIdentify": pending,
+        "quickCleanEligible": quick_eligible,
+        "dupeBytes": dupe_bytes,
+        "dupesQuarantined": quar,
         "totalFiles": len(recs),
         "byKind": dict(by_kind),
         "byCodec": dict(by_codec),

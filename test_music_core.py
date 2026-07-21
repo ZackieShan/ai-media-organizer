@@ -1837,6 +1837,266 @@ def p15_robustness():
               real_remote._real_fetcher))
 
 
+# ============================================================== P16 =======
+
+def p16_quick_clean():
+    print("\n== P16: first-pass dupe cleanup (quickCleanEligible + quarantine"
+          " + undo) ==")
+    tmp = mkd()
+    fresh(tmp)
+    root = os.path.join(tmp, "lib")
+
+    # one plain album (2 tracks) -> pending cluster C-alb
+    for t in (1, 2):
+        n = f"0{t} - QC Song {t}.mp3"
+        write_audio(root, os.path.join("alb", n), payload=b"QC-%d" % t)
+        TAGS[n] = {"artist": "QC Artist", "album": "QC Album",
+                   "title": f"QC Song {t}", "trackno": t}
+    # exact-byte dupe pair in two dirs (stage 1); d2 loses the path tiebreak
+    write_audio(root, os.path.join("d1", "dup.mp3"), payload=b"DUP-BYTES")
+    write_audio(root, os.path.join("d2", "dup.mp3"), payload=b"DUP-BYTES")
+    TAGS["dup.mp3"] = {"artist": "Dup A", "album": "Dup Alb",
+                       "title": "Dup Song", "trackno": 1}
+    # stem stage: 'Song (1).mp3' must group with 'Song.mp3' and LOSE (128k
+    # vs 320k); different payloads + single-vs-album tags rule out stages
+    # 1/2/4, so only stage 4b (same dir, same normalized stem) can group
+    write_audio(root, os.path.join("stem", "Song.mp3"), payload=b"STEM-ORIG")
+    TAGS["Song.mp3"] = {"artist": "Stem Artist", "title": "Stem Song"}
+    TECH["Song.mp3"] = {"codec": "mp3", "duration_s": 180.0,
+                        "bitrate_kbps": 320, "vbr": False,
+                        "samplerate": 44100, "channels": 2}
+    write_audio(root, os.path.join("stem", "Song (1).mp3"),
+                payload=b"STEM-COPY")
+    TAGS["Song (1).mp3"] = {"artist": "Stem Artist", "album": "Loser Album",
+                            "title": "Stem Song", "trackno": 1}
+    TECH["Song (1).mp3"] = {"codec": "mp3", "duration_s": 180.0,
+                            "bitrate_kbps": 128, "vbr": False,
+                            "samplerate": 44100, "channels": 2}
+    # stem stage keeps FLAC over a same-stem mp3 (extension ignored)
+    write_audio(root, os.path.join("flacdup", "Track.flac"),
+                payload=b"FLAC-A")
+    TAGS["Track.flac"] = {"artist": "Flac Artist", "title": "Flac Song"}
+    TECH["Track.flac"] = {"codec": "flac", "duration_s": 180.0,
+                          "bitrate_kbps": 900, "vbr": False,
+                          "samplerate": 44100, "channels": 2}
+    write_audio(root, os.path.join("flacdup", "Track.mp3"), payload=b"MP3-B")
+    TAGS["Track.mp3"] = {"artist": "Flac Artist", "title": "Flac Song"}
+    TECH["Track.mp3"] = {"codec": "mp3", "duration_s": 180.0,
+                         "bitrate_kbps": 128, "vbr": False,
+                         "samplerate": 44100, "channels": 2}
+
+    music.SCAN_CANCEL.clear()
+    music.run_scan(root, 0, True, False, True)          # skipIdentify
+    check("skipIdentify scan done", music.scan_status()["state"] == "done",
+          music.scan_status().get("error") or "")
+    recs = recs_by_name()
+    groups = music.STATE["groups"]
+
+    # -- stem-stage outcomes --
+    check("stage4b: 'Song (1).mp3' groups with 'Song.mp3' (same dir)",
+          groups.get(recs["Song (1).mp3"]["path"])
+          and groups.get(recs["Song (1).mp3"]["path"])
+          == groups.get(recs["Song.mp3"]["path"]),
+          f"{groups.get(recs['Song (1).mp3']['path'])}/"
+          f"{groups.get(recs['Song.mp3']['path'])}")
+    check("stage4b: 'Song (1).mp3' loses to 320k 'Song.mp3'",
+          recs["Song (1).mp3"]["keep"] == 0
+          and recs["Song.mp3"]["keep"] == 1)
+    check("stage4b: same-stem FLAC beats mp3 (extension ignored)",
+          groups.get(recs["Track.flac"]["path"])
+          == groups.get(recs["Track.mp3"]["path"])
+          and recs["Track.flac"]["keep"] == 1
+          and recs["Track.mp3"]["keep"] == 0)
+    loser_names = {n for n, r in recs.items() if not r.get("keep", 1)}
+    check("exactly 3 dupe losers (d2 dup + Song (1) + Track.mp3)",
+          loser_names == {"dup.mp3", "Song (1).mp3", "Track.mp3"},
+          str(sorted(loser_names)))
+
+    # -- results contract BEFORE cleanup --
+    res = music.build_results()
+    check("quickCleanEligible true: local phases done, 6 clusters pending, "
+          "3 cleanable losers",
+          res["quickCleanEligible"] is True and res["pendingIdentify"] == 6,
+          f"{res['quickCleanEligible']} pend={res['pendingIdentify']}")
+    want_bytes = sum(os.path.getsize(recs[n]["path"]) for n in
+                     ("dup.mp3", "Song (1).mp3", "Track.mp3")
+                     if not recs[n].get("keep", 1))
+    check("dupeBytes = size of the non-quarantined losers",
+          res["dupeBytes"] == want_bytes and want_bytes > 0,
+          f"{res['dupeBytes']} vs {want_bytes}")
+    check("dupesQuarantined 0 before any cleanup",
+          res["dupesQuarantined"] == 0)
+    with music.LOCK:
+        music.STATE["partialScan"] = True
+    check("partial (cancelled) scan is never quick-clean eligible",
+          music.build_results()["quickCleanEligible"] is False)
+    with music.LOCK:
+        music.STATE["partialScan"] = False
+    check("eligibility restored with partial cleared",
+          music.build_results()["quickCleanEligible"] is True)
+
+    # -- dupes_only plan: losers only, dest <root>\_Duplicates\Gxx --
+    plan, err = music.compute_plan({"mode": "dupes_only", "targetRoot": root,
+                                    "action": "move"})
+    check("dupes_only plan built", plan is not None and err is None, str(err))
+    check("dupes_only stats mode + loser count",
+          plan["stats"]["mode"] == "dupes_only"
+          and plan["stats"]["totalFiles"] == 3, str(plan["stats"]))
+    entry_froms = {e["from"] for e in plan["entries"]}
+    loser_paths = {r["path"] for r in music.STATE["recs"]
+                   if not r.get("keep", 1)}
+    loser_gid = {p: groups[p] for p in loser_paths}
+    check("dupes_only entries are exactly the 3 losers",
+          entry_froms == loser_paths, str(len(entry_froms)))
+    check("dupes_only dests are <root>\\_Duplicates\\Gxx\\<orig name>",
+          all(e["to"] == os.path.join(root, "_Duplicates", e["groupId"],
+                                      os.path.basename(e["from"]))
+              and e["reason"] == "dupe" and e["isDupe"]
+              for e in plan["entries"]),
+          str([e["to"] for e in plan["entries"]][:2]))
+
+    # -- execute: files moved, rows flagged quarantined everywhere --
+    music.EXEC_CANCEL.clear()
+    music.run_execute()
+    es = music.execute_status()
+    check("dupes_only execute done, zero errors",
+          es["state"] == "done" and es["result"]["errors"] == 0
+          and es["result"]["moved"] == 3, str(es.get("result")))
+    quar_new = {os.path.join(root, "_Duplicates", loser_gid[p],
+                             os.path.basename(p)) for p in loser_paths}
+    check("losers relocated under _Duplicates",
+          all(os.path.isfile(p) for p in quar_new)
+          and not any(os.path.isfile(p) for p in loser_paths),
+          str(sorted(quar_new)[:2]))
+    check("state rows flagged quarantined + re-pathed",
+          sum(1 for r in music.STATE["recs"] if r.get("quarantined")) == 3
+          and all("_Duplicates" in r["path"]
+                  for r in music.STATE["recs"] if r.get("quarantined")))
+    with music._db() as con:
+        dbq = {r[0]: r[1] for r in con.execute(
+            "SELECT path, quarantined FROM tracks")}
+    check("db rows flagged quarantined=1 at the NEW paths",
+          sum(dbq.values()) == 3
+          and all(dbq.get(p) == 1 for p in quar_new), str(sum(dbq.values())))
+
+    # -- quarantined rows hidden from results / identify / organize --
+    res = music.build_results()
+    check("after cleanup: dupesQuarantined=3, dupeBytes=0, not eligible",
+          res["dupesQuarantined"] == 3 and res["dupeBytes"] == 0
+          and res["quickCleanEligible"] is False, str(res["dupeBytes"]))
+    check("pendingIdentify drops the 2 fully-quarantined clusters (6 -> 4)",
+          res["pendingIdentify"] == 4, str(res["pendingIdentify"]))
+    check("pending_identify() agrees (resume target set)",
+          len(music.pending_identify()) == 4)
+    oplan, oerr = music.compute_plan({"action": "move",
+                                      "targetRoot": os.path.join(tmp, "out")})
+    check("organize plan excludes the quarantined losers (8 -> 5 files)",
+          oplan and oplan["stats"]["totalFiles"] == 5
+          and not any("_Duplicates" in e["from"]
+                      for e in oplan["entries"]), str(oerr))
+
+    # resume #1: the trap seed proves NO lookup happens for quarantined rows
+    for artist, album, mbid in (("qc artist", "qc album", "rel-qc"),
+                                ("dup a", "dup alb", "rel-dup"),
+                                ("stem artist", "loser album", "rel-loser")):
+        MB_SEARCH[(artist, album)] = [{
+            "mbid": mbid, "title": album.title(), "artist": artist.title(),
+            "score": 95, "secondary_types": [],
+            "release_group_mbid": "rg-" + mbid}]
+        MB_RELEASES[mbid] = {
+            "mbid": mbid, "title": album.title(), "artist": artist.title(),
+            "is_va": False, "date": "2001", "release_group_mbid":
+            "rg-" + mbid, "primary_type": "Album", "secondary_types": [],
+            "tracks": []}
+    CALLS.clear()
+    code, obj = music.api_post("identify/resume", {})
+    check("resume accepted with 4 pending",
+          code == 200 and obj.get("pending") == 4, f"{code} {obj}")
+    t0 = time.time()
+    s = {}
+    while time.time() - t0 < 30:
+        code, s = music.api_get("scan/status", {})
+        if s["state"] in ("done", "error", "cancelled"):
+            break
+        time.sleep(0.05)
+    check("resume done", s["state"] == "done", s.get("error") or "")
+    searched = sorted({c[2] for c in CALLS if c[0] == "mb_search_release"})
+    check("quarantined losers NEVER looked up (no 'Loser Album' search)",
+          searched == ["Dup Alb", "QC Album"], str(searched))
+    check("nothing pending after resume (quarantined stay hidden)",
+          music.build_results()["pendingIdentify"] == 0)
+
+    # -- undo: losers back, flags cleared, everything re-included --
+    res_u, err_u = music.run_undo(es["result"]["undoFile"])
+    check("undo ran clean", err_u is None and res_u
+          and res_u["errors"] == 0 and res_u["restored"] == 3,
+          f"{res_u} {err_u}")
+    check("losers restored at their original paths",
+          all(os.path.isfile(p) for p in loser_paths)
+          and not any(os.path.isfile(p) for p in quar_new))
+    check("state flags cleared (quarantined=0)",
+          sum(1 for r in music.STATE["recs"] if r.get("quarantined")) == 0)
+    with music._db() as con:
+        dbq2 = {r[0]: r[1] for r in con.execute(
+            "SELECT path, quarantined FROM tracks")}
+    check("db flags cleared at the ORIGINAL paths",
+          sum(dbq2.values()) == 0
+          and all(dbq2.get(p) == 0 for p in loser_paths))
+    res = music.build_results()
+    check("undo re-includes losers: pendingIdentify 2 (dup-d2 + loser album)",
+          res["pendingIdentify"] == 2 and res["dupesQuarantined"] == 0,
+          str(res["pendingIdentify"]))
+    check("quick-clean re-offered after undo (losers back + still pending)",
+          res["quickCleanEligible"] is True and res["dupeBytes"] > 0)
+    oplan2, _ = music.compute_plan({"action": "move",
+                                    "targetRoot": os.path.join(tmp, "out")})
+    check("organize plan re-includes all 8 files after undo",
+          oplan2 and oplan2["stats"]["totalFiles"] == 8,
+          str(oplan2 and oplan2["stats"]["totalFiles"]))
+
+    # resume #2: the un-quarantined clusters ARE looked up now
+    CALLS.clear()
+    code, obj = music.api_post("identify/resume", {})
+    t0 = time.time()
+    s = {}
+    while time.time() - t0 < 30:
+        code, s = music.api_get("scan/status", {})
+        if s["state"] in ("done", "error", "cancelled"):
+            break
+        time.sleep(0.05)
+    check("resume #2 done", s["state"] == "done", s.get("error") or "")
+    searched = sorted({c[2] for c in CALLS if c[0] == "mb_search_release"})
+    check("restored losers looked up after undo ('Loser Album' searched)",
+          searched == ["Dup Alb", "Loser Album"], str(searched))
+    res = music.build_results()
+    check("fully identified library is not quick-clean eligible "
+          "(even with cleanable dupes)",
+          res["pendingIdentify"] == 0
+          and res["quickCleanEligible"] is False)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    # -- not eligible when there is simply nothing to clean --
+    print("\n== P16b: no dupes -> not eligible ==")
+    tmp = mkd()
+    fresh(tmp)
+    root = os.path.join(tmp, "lib")
+    for t in (1, 2):
+        n = f"0{t} - Solo Song {t}.mp3"
+        write_audio(root, os.path.join("alb", n), payload=b"SO-%d" % t)
+        TAGS[n] = {"artist": "Solo Q", "album": "Solo Album",
+                   "title": f"Solo Song {t}", "trackno": t}
+    music.SCAN_CANCEL.clear()
+    music.run_scan(root, 0, True, False, True)          # skipIdentify
+    check("skipIdentify scan done", music.scan_status()["state"] == "done")
+    res = music.build_results()
+    check("identification pending but no dupes -> not eligible, 0 bytes",
+          res["pendingIdentify"] == 1 and res["dupeGroups"] == 0
+          and res["quickCleanEligible"] is False
+          and res["dupeBytes"] == 0 and res["dupesQuarantined"] == 0,
+          str(res["quickCleanEligible"]))
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 # ============================================================== main ======
 
 def main():
@@ -1859,6 +2119,7 @@ def main():
         p13_resume_identify()
         p14_auto_pause()
         p15_robustness()
+        p16_quick_clean()
         e2e_real_fixtures()
     finally:
         shutil.rmtree(TMP_ROOT, ignore_errors=True)
