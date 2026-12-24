@@ -8,7 +8,8 @@ extends SceneTree
 ## game time to allow. Add "detail" for a line every second, or "hold" to
 ## keep carrying the boat back upstream so it stays in the water until it
 ## sinks or strands. Add "poke" to clear the leaf dam as the boat reaches
-## it, the way a player would. Without it the dam stays shut.
+## it, the way a player would. Without it the dam stays shut. Add "cycle" to
+## let the storm rise and fall by its curve instead of holding it still.
 
 var _main: Node = null
 var _storm_strength: float = 0.7
@@ -22,6 +23,7 @@ var _highest_above_water: float = -1000.0
 var _verbose: bool = false
 var _hold: bool = false
 var _poke: bool = false
+var _cycle: bool = false
 var _outcome: String = ""
 
 
@@ -34,6 +36,7 @@ func _initialize() -> void:
 	_verbose = args.has("detail")
 	_hold = args.has("hold")
 	_poke = args.has("poke")
+	_cycle = args.has("cycle")
 	var scene: PackedScene = load("res://game/main.tscn")
 	_main = scene.instantiate()
 	root.add_child(_main)
@@ -43,7 +46,9 @@ func _physics_process(delta: float) -> bool:
 	if _boat_id == 0:
 		# First tick: the scene is ready, so set the storm and start a clean run.
 		var storm: Storm = _main.get_node("Storm")
-		storm.intensity = _storm_strength
+		if not _cycle:
+			storm.auto = false
+			storm.intensity = _storm_strength
 		_main.call("launch")
 		_boat_id = _boat().get_instance_id()
 		_boat().sank.connect(func() -> void: _outcome = "sank")
@@ -93,7 +98,8 @@ func _boat() -> FloatingBody:
 
 
 func _finish(outcome: String) -> bool:
-	print("storm %.2f: %s after %.1f s. top speed %.2f m/s, worst tilt %.0f deg, highest %.1f cm above the water" % [
-		_storm_strength, outcome, _elapsed, _top_speed, _worst_tilt, _highest_above_water * 100.0,
+	var label: String = "cycle" if _cycle else "%.2f" % _storm_strength
+	print("storm %s: %s after %.1f s. top speed %.2f m/s, worst tilt %.0f deg, highest %.1f cm above the water" % [
+		label, outcome, _elapsed, _top_speed, _worst_tilt, _highest_above_water * 100.0,
 	])
 	return true

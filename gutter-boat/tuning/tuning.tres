@@ -19,7 +19,12 @@ weight = 0.02
 stability = 0.6
 soak_rate = 0.006
 
+[sub_resource type="Curve" id="Curve_storm"]
+_data = [Vector2(0, 0.3), 1.4285713, 1.4285713, 0, 0, Vector2(0.14, 0.5), 1.8055555, 1.8055555, 0, 0, Vector2(0.36, 0.95), 1.3888888, 1.3888888, 0, 0, Vector2(0.5, 1), -0.4999999, -0.4999999, 0, 0, Vector2(0.66, 0.8), -1.8888888, -1.8888888, 0, 0, Vector2(0.86, 0.32), -2.3529413, -2.3529413, 0, 0, Vector2(1, 0), -2.2857144, -2.2857144, 0, 0]
+point_count = 7
+
 [resource]
 script = ExtResource("1_tuning")
+storm_curve = SubResource("Curve_storm")
 test_block = SubResource("Material_test_block")
 paper = SubResource("Material_paper")

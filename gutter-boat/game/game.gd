@@ -46,6 +46,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_storm.nudge(1.0)
 		KEY_DOWN:
 			_storm.nudge(-1.0)
+		KEY_T:
+			if not key.echo:
+				_storm.toggle_auto()
 		KEY_R:
 			if not key.echo:
 				launch()
@@ -61,6 +64,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func launch() -> void:
 	if _boat != null:
 		_boat.queue_free()
+	if _storm.is_over():
+		# The rain had stopped, so this boat starts a new day.
+		_storm.restart()
 	_boat = boat_scene.instantiate() as FloatingBody
 	_boat.tuning = tuning
 	_boat.flow = _water
@@ -95,8 +101,14 @@ func _toggle_fullscreen() -> void:
 
 
 func _readout_text() -> String:
-	var lines: String = "Storm %.2f   water %.1f cm deep, %.2f m/s   %d fps" % [
+	var clock: String = "%s of %s" % [_minutes(_storm.elapsed), _minutes(tuning.storm_length)]
+	if _storm.is_over():
+		clock = "the rain has stopped"
+	elif not _storm.auto:
+		clock = "held"
+	var lines: String = "Storm %.2f, %s   water %.1f cm deep, %.2f m/s   %d fps" % [
 		_storm.intensity,
+		clock,
 		_water.channel_depth() * 100.0,
 		_water.channel_speed(),
 		int(Engine.get_frames_per_second()),
@@ -111,5 +123,11 @@ func _readout_text() -> String:
 		]
 		if not _outcome.is_empty():
 			lines += "   %s. Press R for a fresh boat" % _outcome
-	lines += "\nUp/Down storm   R relaunch   F1 arrows   F11 fullscreen"
+	lines += "\nR relaunch   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
 	return lines
+
+
+func _minutes(seconds: float) -> String:
+	var whole: int = int(seconds)
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [whole / 60, whole % 60]

@@ -24,10 +24,35 @@ extends Resource
 @export_range(0.2, 2.0, 0.05, "suffix:m") var street_segment_length: float = 0.5
 
 @export_group("Storm")
-## Storm strength when the game starts. 0 is drizzle, 1 is downpour.
-@export_range(0.0, 1.0, 0.01) var storm_start: float = 0.7
+## How long the storm lasts from first drops to the rain stopping.
+@export_range(10.0, 900.0, 1.0, "suffix:s") var storm_length: float = 180.0
+## Storm strength over the length of the storm. Left is the start, right is
+## the end, 0 is drizzle and 1 is downpour.
+@export var storm_curve: Curve
 ## How much one press of the debug storm keys changes the storm.
 @export_range(0.01, 0.5, 0.01) var storm_key_step: float = 0.05
+
+@export_group("Rain")
+## Number of rain streaks in the air in a downpour.
+@export_range(100, 20000, 50) var rain_drops: int = 2600
+## Share of those still falling in a drizzle.
+@export_range(0.0, 1.0, 0.01) var rain_drizzle_share: float = 0.12
+## How fast the rain falls.
+@export_range(1.0, 30.0, 0.1, "suffix:m/s") var rain_speed: float = 9.0
+## Height the rain falls from, above the camera.
+@export_range(1.0, 20.0, 0.1, "suffix:m") var rain_fall_height: float = 5.0
+## Width of the patch of rain kept around the camera.
+@export_range(2.0, 40.0, 0.5, "suffix:m") var rain_area: float = 9.0
+## How far the rain leans with the wind.
+@export_range(0.0, 1.0, 0.01) var rain_slant: float = 0.12
+## Length of a rain streak.
+@export_range(0.02, 2.0, 0.01, "suffix:m") var rain_streak_length: float = 0.3
+## Width of a rain streak.
+@export_range(0.001, 0.1, 0.001, "suffix:m") var rain_streak_width: float = 0.009
+## Colour of the rain. Alpha is how solid each streak is.
+@export var rain_color: Color = Color(0.92, 0.95, 1.0, 0.4)
+## How thickly raindrops speckle the water in a downpour.
+@export_range(0.0, 1.0, 0.01) var rain_speckle: float = 0.5
 
 @export_group("Water level and current")
 ## Water depth over the deepest line of the gutter in a drizzle.

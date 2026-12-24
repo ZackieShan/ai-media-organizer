@@ -43,6 +43,7 @@ uniform float streak_strength = 0.6;
 uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
 uniform float white_water_threshold = 0.9;
+uniform float rain_speckle = 0.0;
 
 // Stick disturbances, the same ones the flow field feels.
 const int PULSES = 8;
@@ -158,6 +159,13 @@ void fragment() {
 	float white_water = smoothstep(white_water_threshold * 0.5, white_water_threshold * 1.4, flow.b);
 	foam = max(foam, white_water * smoothstep(0.25, 0.75, churn + white_water * 0.4)
 			* smoothstep(0.004, 0.02, depth));
+	// Raindrops speckle the surface: small dots that come and go.
+	vec2 drop_grid = course * 55.0;
+	vec2 drop_cell = floor(drop_grid);
+	float drop_turn = floor(flow_time * 9.0 + hash(drop_cell) * 9.0);
+	float drop = step(1.0 - rain_speckle * 0.06, hash(drop_cell + drop_turn * 0.173));
+	drop *= 1.0 - smoothstep(0.2, 0.4, length(fract(drop_grid) - 0.5));
+	foam = max(foam, drop * 0.75 * smoothstep(0.002, 0.01, depth));
 	// The crest of a poke ring or dragged wave shows as foam.
 	foam = max(foam, 0.8 * smoothstep(0.005, 0.011, pulse_lift));
 	foam = clamp(foam, 0.0, 1.0);

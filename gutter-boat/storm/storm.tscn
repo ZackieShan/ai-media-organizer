@@ -2,7 +2,13 @@
 
 [ext_resource type="Script" path="res://storm/storm.gd" id="1_storm"]
 [ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+[ext_resource type="Script" path="res://storm/rain.gd" id="3_rain"]
 
 [node name="Storm" type="Node"]
 script = ExtResource("1_storm")
 tuning = ExtResource("2_tuning")
+
+[node name="Rain" type="GPUParticles3D" parent="." node_paths=PackedStringArray("storm")]
+script = ExtResource("3_rain")
+tuning = ExtResource("2_tuning")
+storm = NodePath("..")

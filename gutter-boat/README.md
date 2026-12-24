@@ -19,7 +19,8 @@ You never steer the boat. The mouse moves a stick.
 | Click on the water | Poke: a ring spreads out and pushes the boat away from that spot |
 | Drag across the water | Sends small waves in the direction of the drag |
 | Click on the leaf dam | Pokes it clear so the water and the boat can get through |
-| Up / Down | Raise or lower the storm (debug) |
+| Up / Down | Debug: step the storm up or down and hold it there |
+| T | Debug: hold the storm clock, or set it running again |
 | R | Launch a fresh paper boat at the top of the block |
 | F1 | Show or hide the flow arrows (hidden to start) |
 | F11 | Toggle fullscreen |
@@ -37,7 +38,7 @@ inspector, change a value, and press F5 again. Each value has a tooltip.
 | `street/` | The block: curb, gutter and road, built in code along a curve |
 | `water/` | The flow field, the water surface and shader, and the debug arrows |
 | `boat/` | Floating bodies and boat materials |
-| `storm/` | The storm value |
+| `storm/` | The storm clock and the rain |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `stick/` | The stick: poke and wave |
 | `obstacles/` | The leaf dam, the tire and the driveway dip, and how each bends the flow |
@@ -69,5 +70,5 @@ boat back upstream so you can time how long it takes to soak and sink.
 - [x] 4. Paper boat with sogginess
 - [x] 5. Stick: poke and wave
 - [x] 6. Leaf dam, tire and driveway dip
-- [ ] 7. Storm cycle with rain
+- [x] 7. Storm cycle with rain
 - [ ] 8. Storm drain, end of run and restart
