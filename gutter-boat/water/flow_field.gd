@@ -69,7 +69,8 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	if still_depth <= 0.0:
 		return result
 
-	result.surface_y += _wave_height(distance, offset, still_depth)
+	result.wave_height = _wave_size(still_depth)
+	result.surface_y += result.wave_height * _wave_shape(distance, offset)
 	result.depth = maxf(result.surface_y - result.ground_y, 0.0)
 
 	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
@@ -84,14 +85,18 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	return result
 
 
-## Height of the waves above the still water level: standing riffles, chop
-## that travels downstream, and small ripples that ride the current.
-## water_surface.gdshader repeats this sum so the picture and the physics agree.
-func _wave_height(distance: float, offset: float, still_depth: float) -> float:
-	var height: float = minf(
+## How tall the waves run in water this deep at the current storm strength.
+func _wave_size(still_depth: float) -> float:
+	return minf(
 		lerpf(tuning.wave_height_drizzle, tuning.wave_height_downpour, _storm),
 		still_depth * tuning.wave_depth_limit,
 	)
+
+
+## The shape of the waves, to be scaled by their size: standing riffles, chop
+## that travels downstream, and small ripples that ride the current.
+## water_surface.gdshader repeats this sum so the picture and the physics agree.
+func _wave_shape(distance: float, offset: float) -> float:
 	var riffle: float = sin(TAU * distance / tuning.riffle_length + offset * 2.0)
 	var chop: float = sin(
 		TAU * (distance - tuning.chop_speed * time) / tuning.chop_length - offset * 5.0
@@ -99,7 +104,7 @@ func _wave_height(distance: float, offset: float, still_depth: float) -> float:
 	var ripple: float = sin(
 		TAU * (distance - channel_speed() * time) / tuning.ripple_length + offset * 17.0
 	)
-	return height * (0.6 * riffle + 0.4 * chop + tuning.ripple_share * ripple)
+	return 0.6 * riffle + 0.4 * chop + tuning.ripple_share * ripple
 
 
 ## A slow sideways wander of the current, from -1 to 1.

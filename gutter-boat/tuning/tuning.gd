@@ -96,11 +96,13 @@ extends Resource
 ## Water shallower than this shows as a foam line along the shore.
 @export_range(0.0, 0.03, 0.0005, "suffix:m") var shore_foam_depth: float = 0.005
 ## How much of the surface carries foam streaks, from none to crowded.
-@export_range(0.0, 1.0, 0.01) var streak_amount: float = 0.24
+@export_range(0.0, 1.0, 0.01) var streak_amount: float = 0.2
 ## Length of a foam streak.
-@export_range(0.05, 2.0, 0.01, "suffix:m") var streak_length: float = 0.2
+@export_range(0.05, 2.0, 0.01, "suffix:m") var streak_length: float = 0.11
 ## Width of a foam streak.
-@export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.035
+@export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.016
+## How solid the foam streaks are.
+@export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.45
 ## How glossy the water is. Lower is shinier.
 @export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.22
 
@@ -121,6 +123,32 @@ extends Resource
 ## Extra spin damping a fully stable hull gets while wet.
 @export_range(0.0, 20.0, 0.1) var stability_spin_damping: float = 4.0
 
+@export_group("Sogginess")
+## Share of its lift a hull keeps when soaked through. Low enough and it sinks.
+@export_range(0.0, 1.0, 0.01) var soggy_lift: float = 0.15
+## How many times faster a hull soaks when the waves are as tall as its sides.
+@export_range(0.0, 50.0, 0.5) var splash_soak_boost: float = 5.0
+## How many times faster a hull soaks when water is pouring over every side.
+@export_range(0.0, 50.0, 0.5) var swamp_soak_boost: float = 12.0
+## How long a hull must be too soggy to float before it counts as sunk.
+@export_range(0.0, 10.0, 0.1, "suffix:s") var sink_delay: float = 1.5
+
+@export_group("Stranding")
+## A hull moving slower than this may be stranded.
+@export_range(0.0, 0.5, 0.005, "suffix:m/s") var strand_speed: float = 0.04
+## A hull is aground when the water carries less than this share of its weight.
+@export_range(0.0, 1.0, 0.01) var aground_share: float = 0.8
+## How long a hull must sit aground and stopped before it counts as stranded.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var strand_delay: float = 4.0
+
+@export_group("Paper boat")
+## Length of the paper boat, tip to tip.
+@export_range(0.05, 0.5, 0.005, "suffix:m") var paper_boat_length: float = 0.22
+## Width of the paper boat at the middle.
+@export_range(0.03, 0.3, 0.005, "suffix:m") var paper_boat_beam: float = 0.095
+## Height of the paper boat's sides.
+@export_range(0.01, 0.1, 0.001, "suffix:m") var paper_boat_side_height: float = 0.038
+
 @export_group("Launch")
 ## Distance from the top of the block where a boat is dropped in.
 @export_range(0.0, 10.0, 0.1, "suffix:m") var launch_distance: float = 1.0
@@ -131,21 +159,21 @@ extends Resource
 
 @export_group("Camera")
 ## Camera height above the gutter.
-@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.55
+@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.32
 ## How far out from the curb, on the road, the camera runs.
-@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 0.95
+@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 0.6
 ## How far upstream of the boat the camera runs.
-@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 1.5
+@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.7
 ## How far downstream of the boat the camera looks.
-@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 1.3
+@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.45
 ## Top speed of the camera, a kid's running pace.
 @export_range(0.5, 8.0, 0.05, "suffix:m/s") var camera_run_speed: float = 3.2
 ## How eagerly the camera closes the gap to the boat.
-@export_range(0.1, 10.0, 0.1) var camera_catch_up: float = 2.5
+@export_range(0.1, 10.0, 0.1) var camera_catch_up: float = 6.0
 ## How quickly the camera's aim settles on the boat.
 @export_range(0.5, 20.0, 0.1) var camera_aim_smoothing: float = 6.0
 ## Vertical field of view.
-@export_range(20.0, 100.0, 0.5, "suffix:deg") var camera_fov: float = 50.0
+@export_range(20.0, 100.0, 0.5, "suffix:deg") var camera_fov: float = 42.0
 
 @export_group("Debug arrows")
 ## Spacing of flow arrows along the gutter.
@@ -164,3 +192,5 @@ extends Resource
 @export_group("Materials")
 ## The wooden test block used while the water is being tuned.
 @export var test_block: BoatMaterial
+## Folded newspaper. Light, rides high, soaks through.
+@export var paper: BoatMaterial

@@ -33,6 +33,7 @@ uniform float shore_foam_depth = 0.005;
 uniform float streak_amount = 0.28;
 uniform float streak_length = 0.32;
 uniform float streak_width = 0.045;
+uniform float streak_strength = 0.6;
 uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
 
@@ -96,7 +97,7 @@ void fragment() {
 		at += vec2(turn * 3.71 + float(layer) * 11.3, turn * 0.37);
 		foam += streaks(at) * weight;
 	}
-	foam *= smoothstep(0.004, 0.02, depth);
+	foam *= streak_strength * smoothstep(0.004, 0.02, depth);
 	foam = max(foam, 1.0 - smoothstep(0.0, shore_foam_depth, depth));
 	foam = clamp(foam, 0.0, 1.0);
 

@@ -5,10 +5,9 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
 ##
 ## The two numbers are the storm strength (0 to 1) and how many seconds of
-## game time to allow.
-
-const STRANDED_SPEED: float = 0.03
-const STRANDED_SECONDS: float = 6.0
+## game time to allow. Add "detail" for a line every second, or "hold" to
+## keep carrying the boat back upstream so it stays in the water until it
+## sinks or strands.
 
 var _main: Node = null
 var _storm_strength: float = 0.7
@@ -16,11 +15,12 @@ var _time_limit: float = 120.0
 var _elapsed: float = 0.0
 var _next_report: float = 0.0
 var _boat_id: int = 0
-var _still_for: float = 0.0
 var _top_speed: float = 0.0
 var _worst_tilt: float = 0.0
 var _highest_above_water: float = -1000.0
 var _verbose: bool = false
+var _hold: bool = false
+var _outcome: String = ""
 
 
 func _initialize() -> void:
@@ -29,7 +29,8 @@ func _initialize() -> void:
 		_storm_strength = args[0].to_float()
 	if args.size() > 1:
 		_time_limit = args[1].to_float()
-	_verbose = args.size() > 2
+	_verbose = args.has("detail")
+	_hold = args.has("hold")
 	var scene: PackedScene = load("res://game/main.tscn")
 	_main = scene.instantiate()
 	root.add_child(_main)
@@ -42,11 +43,20 @@ func _physics_process(delta: float) -> bool:
 		storm.intensity = _storm_strength
 		_main.call("launch")
 		_boat_id = _boat().get_instance_id()
+		_boat().sank.connect(func() -> void: _outcome = "sank")
+		_boat().stranded.connect(func() -> void: _outcome = "stranded")
 		return false
 	_elapsed += delta
 	var boat: FloatingBody = _boat()
 	if boat.get_instance_id() != _boat_id:
 		return _finish("reached the end of the block")
+	if not _outcome.is_empty():
+		return _finish("%s at %.1f m, soggy %d%%" % [_outcome, boat.course.x, int(boat.sogginess * 100.0)])
+	if _hold and boat.course.x > 30.0:
+		var street: Street = _main.get_node("Street")
+		var height: float = boat.global_position.y - street.position_at(boat.course.x).y
+		boat.global_position = street.to_world(boat.course.x - 25.0, boat.course.y, height)
+		boat.reset_physics_interpolation()
 	var flow: FlowField = _main.get_node("Water")
 	var water: FlowSample = flow.sample(boat.global_position)
 	var speed: float = boat.linear_velocity.length()
@@ -59,14 +69,12 @@ func _physics_process(delta: float) -> bool:
 		)
 	if not boat.global_position.is_finite():
 		return _finish("FAILED: position is not a number")
-	_still_for = _still_for + delta if speed < STRANDED_SPEED else 0.0
-	if _still_for >= STRANDED_SECONDS:
-		return _finish("stranded at %.1f m" % boat.course.x)
 	if _verbose and _elapsed >= _next_report:
 		_next_report += 1.0
-		print("  t=%5.1f  dist=%5.2f  offset=%5.2f  speed=%4.2f  tilt=%5.1f  wet=%3d%%  depth=%4.1fcm" % [
+		print("  t=%5.1f  dist=%5.2f  offset=%5.2f  speed=%4.2f  tilt=%5.1f  wet=%3d%%  swamped=%3d%%  soggy=%3d%%  depth=%4.1fcm" % [
 			_elapsed, boat.course.x, boat.course.y, speed, tilt,
-			int(boat.wet_fraction * 100.0), water.depth * 100.0,
+			int(boat.wet_fraction * 100.0), int(boat.swamped * 100.0),
+			int(boat.sogginess * 100.0), water.depth * 100.0,
 		])
 	if _elapsed >= _time_limit:
 		return _finish("still going at %.1f m when time ran out" % boat.course.x)

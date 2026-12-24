@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://storm/storm.tscn" id="4_storm"]
 [ext_resource type="PackedScene" path="res://water/water.tscn" id="5_water"]
 [ext_resource type="PackedScene" path="res://camera/follow_camera.tscn" id="6_camera"]
-[ext_resource type="PackedScene" path="res://boat/test_cube.tscn" id="7_cube"]
+[ext_resource type="PackedScene" path="res://boat/paper_boat.tscn" id="7_boat"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_rainy"]
 sky_top_color = Color(0.3, 0.4, 0.56, 1)
@@ -29,7 +29,7 @@ ambient_light_energy = 1.35
 [node name="Main" type="Node3D"]
 script = ExtResource("1_game")
 tuning = ExtResource("2_tuning")
-boat_scene = ExtResource("7_cube")
+boat_scene = ExtResource("7_boat")
 
 [node name="Sky" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_overcast")

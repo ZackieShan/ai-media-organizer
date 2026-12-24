@@ -11,6 +11,15 @@ weight = 0.35
 stability = 0.7
 soak_rate = 0.0
 
+[sub_resource type="Resource" id="Material_paper"]
+script = ExtResource("2_material")
+display_name = "Paper boat"
+buoyancy = 4.0
+weight = 0.02
+stability = 0.6
+soak_rate = 0.006
+
 [resource]
 script = ExtResource("1_tuning")
 test_block = SubResource("Material_test_block")
+paper = SubResource("Material_paper")

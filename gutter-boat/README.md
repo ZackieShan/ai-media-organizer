@@ -15,7 +15,7 @@ answers is whether the water feels good.
 | Key | What it does |
 | --- | --- |
 | Up / Down | Raise or lower the storm (debug) |
-| R | Launch a fresh test cube at the top of the block |
+| R | Launch a fresh paper boat at the top of the block |
 | F1 | Show or hide the flow arrows (hidden to start) |
 | F11 | Toggle fullscreen |
 
@@ -48,15 +48,16 @@ godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
 
 The first imports the project and reports script errors. The second runs one
 boat down the block with no window, with the storm held at 0.7 for up to 120
-seconds of game time, and prints how the run ended. Add any third word after
-the numbers for a line of detail every second.
+seconds of game time, and prints how the run ended. Add `detail` after the
+numbers for a line every second, or `hold` to keep carrying the boat back
+upstream so you can time how long it takes to soak and sink.
 
 ## Build order
 
 - [x] 1. Flow field, drawn with debug arrows
 - [x] 2. A test cube that floats and rides the current
 - [x] 3. Water surface and shader
-- [ ] 4. Paper boat with sogginess
+- [x] 4. Paper boat with sogginess
 - [ ] 5. Stick: poke and wave
 - [ ] 6. Leaf dam, tire and driveway dip
 - [ ] 7. Storm cycle with rain

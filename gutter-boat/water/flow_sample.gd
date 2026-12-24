@@ -14,3 +14,5 @@ var surface_y: float = 0.0
 var depth: float = 0.0
 ## Current velocity here. Zero where the ground is dry.
 var velocity: Vector3 = Vector3.ZERO
+## How tall the waves are running here. Zero on still or dry ground.
+var wave_height: float = 0.0

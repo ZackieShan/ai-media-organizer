@@ -35,6 +35,7 @@ size = Vector3(0.02, 0.02, 0.008)
 physics_material_override = SubResource("PhysicsMaterial_cube")
 script = ExtResource("1_body")
 tuning = ExtResource("2_tuning")
+material_id = &"test_block"
 float_points = PackedVector3Array(-0.04, -0.04, -0.04, 0.04, -0.04, -0.04, -0.04, -0.04, 0.04, 0.04, -0.04, 0.04, -0.04, 0.04, -0.04, 0.04, 0.04, -0.04, -0.04, 0.04, 0.04, 0.04, 0.04, 0.04)
 float_depth = 0.04
 

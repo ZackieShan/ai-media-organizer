@@ -52,6 +52,7 @@ func _update_shader() -> void:
 	_material.set_shader_parameter(&"streak_amount", tuning.streak_amount)
 	_material.set_shader_parameter(&"streak_length", tuning.streak_length)
 	_material.set_shader_parameter(&"streak_width", tuning.streak_width)
+	_material.set_shader_parameter(&"streak_strength", tuning.streak_strength)
 	_material.set_shader_parameter(&"roughness", tuning.water_roughness)
 	_material.set_shader_parameter(&"facet_contrast", tuning.facet_contrast)
 
