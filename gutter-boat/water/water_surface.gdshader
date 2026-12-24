@@ -10,6 +10,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 // Each vertex carries UV = (distance along the gutter, offset from the curb)
 // in metres and UV2.x = height of the ground above the gutter's low line.
 
+// How obstacles bend the flow, baked by the flow field into one texture:
+// red depth scale, green speed scale, blue roughness, alpha side push.
+uniform sampler2D flow_map : filter_linear, repeat_disable;
+uniform vec2 flow_map_size = vec2(406.0, 22.0);
+uniform float flow_map_cell = 0.1;
+
 uniform float water_level = 0.07;
 uniform float flow_speed = 1.9;
 uniform float flow_time = 0.0;
@@ -36,6 +42,7 @@ uniform float streak_width = 0.045;
 uniform float streak_strength = 0.6;
 uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
+uniform float white_water_threshold = 0.9;
 
 // Stick disturbances, the same ones the flow field feels.
 const int PULSES = 8;
@@ -48,9 +55,14 @@ uniform float pulse_full_depth = 0.02;
 varying vec2 course;
 varying float still_depth;
 varying float pulse_lift;
+varying float local_level;
 
-float wave_at(float distance_along, float offset, float depth) {
-	float height = min(wave_height, depth * wave_depth_limit);
+vec4 flow_at(vec2 at) {
+	return textureLod(flow_map, (at / flow_map_cell + 0.5) / flow_map_size, 0.0);
+}
+
+float wave_at(float distance_along, float offset, float depth, float extra_roughness) {
+	float height = min(wave_height, depth * wave_depth_limit) * (1.0 + extra_roughness);
 	float riffle = sin(TAU * distance_along / riffle_length + offset * 2.0);
 	float chop = sin(TAU * (distance_along - chop_speed * flow_time) / chop_length - offset * 5.0);
 	float ripple = sin(TAU * (distance_along - flow_speed * flow_time) / ripple_length + offset * 17.0);
@@ -105,10 +117,12 @@ float streaks(vec2 at) {
 
 void vertex() {
 	course = UV;
-	still_depth = water_level - UV2.x;
+	vec4 flow = flow_at(UV);
+	local_level = water_level * flow.r;
+	still_depth = local_level - UV2.x;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	pulse_lift = pulses_at(world.xz) * clamp(still_depth / pulse_full_depth, 0.0, 1.0);
-	VERTEX.y += water_level + wave_at(UV.x, UV.y, max(still_depth, 0.0)) + pulse_lift;
+	VERTEX.y += local_level + wave_at(UV.x, UV.y, max(still_depth, 0.0), flow.b) + pulse_lift;
 }
 
 void fragment() {
@@ -121,7 +135,9 @@ void fragment() {
 
 	float depth = max(still_depth, 0.0);
 	float deepness = clamp(depth / deep_depth, 0.0, 1.0);
-	float speed = flow_speed * pow(clamp(depth / water_level, 0.0, 1.0), depth_speed_exponent);
+	vec4 flow = flow_at(course);
+	float speed = flow_speed * flow.g
+			* pow(clamp(depth / max(local_level, 0.0001), 0.0, 1.0), depth_speed_exponent);
 
 	// Carry the streaks downstream at the local speed. Two copies take turns
 	// so the pattern never stretches, however the speed varies from place to place.
@@ -137,6 +153,11 @@ void fragment() {
 	}
 	foam *= streak_strength * smoothstep(0.004, 0.02, depth);
 	foam = max(foam, 1.0 - smoothstep(0.0, shore_foam_depth, depth));
+	// Rough water below chutes and drops breaks up into white water.
+	float churn = hash(floor(vec2(course.x - flow_time * speed * 0.5, course.y) * vec2(9.0, 14.0)));
+	float white_water = smoothstep(white_water_threshold * 0.5, white_water_threshold * 1.4, flow.b);
+	foam = max(foam, white_water * smoothstep(0.25, 0.75, churn + white_water * 0.4)
+			* smoothstep(0.004, 0.02, depth));
 	// The crest of a poke ring or dragged wave shows as foam.
 	foam = max(foam, 0.8 * smoothstep(0.005, 0.011, pulse_lift));
 	foam = clamp(foam, 0.0, 1.0);

@@ -103,6 +103,8 @@ extends Resource
 @export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.016
 ## How solid the foam streaks are.
 @export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.45
+## How readily rough water turns white. Lower shows more white water.
+@export_range(0.1, 4.0, 0.05) var white_water_threshold: float = 0.9
 ## How glossy the water is. Lower is shinier.
 @export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.22
 
@@ -122,6 +124,60 @@ extends Resource
 @export_range(0.0, 2.0, 0.01) var stability_keel: float = 0.6
 ## Extra spin damping a fully stable hull gets while wet.
 @export_range(0.0, 20.0, 0.1) var stability_spin_damping: float = 4.0
+
+@export_group("Leaf dam")
+## Distance along the gutter where the leaf dam sits.
+@export_range(0.0, 60.0, 0.1, "suffix:m") var leaf_dam_distance: float = 12.0
+## How far out from the curb the dam reaches.
+@export_range(0.3, 3.0, 0.05, "suffix:m") var leaf_dam_width: float = 1.3
+## Height of the heap of leaves.
+@export_range(0.03, 0.4, 0.005, "suffix:m") var leaf_dam_height: float = 0.17
+## Thickness of the heap along the gutter.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var leaf_dam_thickness: float = 0.3
+## How far upstream the water backs up behind the dam.
+@export_range(0.5, 15.0, 0.1, "suffix:m") var leaf_dam_pool_length: float = 5.0
+## How many times deeper the water is right behind the dam.
+@export_range(1.0, 3.0, 0.01) var leaf_dam_pool_depth: float = 1.3
+## Share of the current that still trickles through the dam.
+@export_range(0.0, 1.0, 0.01) var leaf_dam_leak: float = 0.12
+## How far downstream the gutter runs thin below the dam.
+@export_range(0.5, 15.0, 0.1, "suffix:m") var leaf_dam_starve_length: float = 6.0
+## Share of its usual depth the water has right below the dam.
+@export_range(0.0, 1.0, 0.01) var leaf_dam_starve_depth: float = 0.55
+## How long the dam takes to wash away once poked.
+@export_range(0.1, 5.0, 0.1, "suffix:s") var leaf_dam_clear_time: float = 1.2
+
+@export_group("Tire")
+## Distance along the gutter where the tire stands.
+@export_range(0.0, 60.0, 0.1, "suffix:m") var tire_distance: float = 21.0
+## Gap between the curb and the tire, where the chute runs.
+@export_range(0.15, 1.0, 0.01, "suffix:m") var tire_gap: float = 0.36
+## Width of the tire.
+@export_range(0.05, 0.5, 0.01, "suffix:m") var tire_width: float = 0.2
+## Radius of the tire.
+@export_range(0.1, 0.6, 0.01, "suffix:m") var tire_radius: float = 0.3
+## How many times faster the water runs through the chute.
+@export_range(1.0, 4.0, 0.05) var tire_chute_speed: float = 1.7
+## Length of the chute.
+@export_range(0.3, 4.0, 0.05, "suffix:m") var tire_chute_length: float = 1.2
+## How rough the water is coming out of the chute. 1 doubles the waves.
+@export_range(0.0, 4.0, 0.05) var tire_roughness: float = 1.0
+
+@export_group("Driveway dip")
+## Distance along the gutter where the bed drops away.
+@export_range(0.0, 60.0, 0.1, "suffix:m") var dip_distance: float = 30.0
+## Height of the drop.
+@export_range(0.0, 0.3, 0.005, "suffix:m") var dip_drop: float = 0.07
+## Length of the ramp the water runs down.
+@export_range(0.05, 2.0, 0.01, "suffix:m") var dip_ramp_length: float = 0.3
+## Length of the gentle hump leading up to the drop.
+@export_range(0.5, 15.0, 0.1, "suffix:m") var dip_approach_length: float = 5.0
+## How many times faster the water runs down the drop.
+@export_range(1.0, 4.0, 0.05) var dip_speed: float = 1.5
+## How rough the water is at the foot of the drop. 1 doubles the waves.
+@export_range(0.0, 4.0, 0.05) var dip_roughness: float = 1.6
+## Width of the driveway that crosses the sidewalk above the drop.
+@export_range(1.0, 8.0, 0.1, "suffix:m") var driveway_width: float = 3.4
 
 @export_group("Stick")
 ## How far from the camera the stick can reach.

@@ -18,6 +18,7 @@ You never steer the boat. The mouse moves a stick.
 | --- | --- |
 | Click on the water | Poke: a ring spreads out and pushes the boat away from that spot |
 | Drag across the water | Sends small waves in the direction of the drag |
+| Click on the leaf dam | Pokes it clear so the water and the boat can get through |
 | Up / Down | Raise or lower the storm (debug) |
 | R | Launch a fresh paper boat at the top of the block |
 | F1 | Show or hide the flow arrows (hidden to start) |
@@ -39,6 +40,7 @@ inspector, change a value, and press F5 again. Each value has a tooltip.
 | `storm/` | The storm value |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `stick/` | The stick: poke and wave |
+| `obstacles/` | The leaf dam, the tire and the driveway dip, and how each bends the flow |
 | `camera/` | The camera that runs beside the boat |
 | `game/` | The main scene and the thin game loop |
 | `tools/` | Command line checks |
@@ -55,8 +57,9 @@ godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
 The first imports the project and reports script errors. The second runs one
 boat down the block with no window, with the storm held at 0.7 for up to 120
 seconds of game time, and prints how the run ended. Add `detail` after the
-numbers for a line every second, or `hold` to keep carrying the boat back
-upstream so you can time how long it takes to soak and sink.
+numbers for a line every second, `poke` to clear the leaf dam as the boat
+reaches it (without it the dam stays shut), or `hold` to keep carrying the
+boat back upstream so you can time how long it takes to soak and sink.
 
 ## Build order
 
@@ -65,6 +68,6 @@ upstream so you can time how long it takes to soak and sink.
 - [x] 3. Water surface and shader
 - [x] 4. Paper boat with sogginess
 - [x] 5. Stick: poke and wave
-- [ ] 6. Leaf dam, tire and driveway dip
+- [x] 6. Leaf dam, tire and driveway dip
 - [ ] 7. Storm cycle with rain
 - [ ] 8. Storm drain, end of run and restart

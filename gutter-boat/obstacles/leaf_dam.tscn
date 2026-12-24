@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://obstacles/leaf_dam.gd" id="1_dam"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="LeafDam" type="Node3D"]
+script = ExtResource("1_dam")
+tuning = ExtResource("2_tuning")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 9
+
+[node name="Collision" type="CollisionShape3D" parent="Body"]

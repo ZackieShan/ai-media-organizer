@@ -9,6 +9,9 @@
 [ext_resource type="PackedScene" path="res://boat/paper_boat.tscn" id="7_boat"]
 [ext_resource type="Script" path="res://input/pointer_input.gd" id="8_pointer"]
 [ext_resource type="PackedScene" path="res://stick/stick.tscn" id="9_stick"]
+[ext_resource type="PackedScene" path="res://obstacles/leaf_dam.tscn" id="10_dam"]
+[ext_resource type="PackedScene" path="res://obstacles/tire.tscn" id="11_tire"]
+[ext_resource type="PackedScene" path="res://obstacles/driveway_dip.tscn" id="12_dip"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_rainy"]
 sky_top_color = Color(0.3, 0.4, 0.56, 1)
@@ -46,6 +49,15 @@ directional_shadow_max_distance = 30.0
 [node name="Street" parent="." instance=ExtResource("3_street")]
 
 [node name="Storm" parent="." instance=ExtResource("4_storm")]
+
+[node name="LeafDam" parent="." node_paths=PackedStringArray("street") instance=ExtResource("10_dam")]
+street = NodePath("../Street")
+
+[node name="Tire" parent="." node_paths=PackedStringArray("street") instance=ExtResource("11_tire")]
+street = NodePath("../Street")
+
+[node name="DrivewayDip" parent="." node_paths=PackedStringArray("street") instance=ExtResource("12_dip")]
+street = NodePath("../Street")
 
 [node name="Water" parent="." node_paths=PackedStringArray("street", "storm") instance=ExtResource("5_water")]
 street = NodePath("../Street")

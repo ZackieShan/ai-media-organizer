@@ -13,6 +13,7 @@ var _material: ShaderMaterial = null
 
 
 func _ready() -> void:
+	flow.prepare()
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -56,6 +57,12 @@ func _update_shader() -> void:
 	_material.set_shader_parameter(&"roughness", tuning.water_roughness)
 	_material.set_shader_parameter(&"facet_contrast", tuning.facet_contrast)
 	_material.set_shader_parameter(&"pulse_full_depth", tuning.pulse_full_depth)
+	_material.set_shader_parameter(&"white_water_threshold", tuning.white_water_threshold)
+	_material.set_shader_parameter(&"flow_map", flow.grid.texture)
+	_material.set_shader_parameter(
+		&"flow_map_size", Vector2(float(flow.grid.columns), float(flow.grid.rows))
+	)
+	_material.set_shader_parameter(&"flow_map_cell", flow.grid.cell_size)
 	_update_pulses()
 
 

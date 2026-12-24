@@ -17,6 +17,7 @@ const FRAME_STEP: float = 0.1
 @export var gutter_color: Color = Color(0.46, 0.42, 0.42)
 @export var road_color: Color = Color(0.27, 0.24, 0.32)
 @export var lawn_color: Color = Color(0.5, 0.6, 0.22)
+@export var driveway_color: Color = Color(0.58, 0.56, 0.6)
 ## Width of the bumpy lawn built behind each sidewalk.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
@@ -83,6 +84,15 @@ func profile_height(offset: float) -> float:
 	)
 
 
+## How far the gutter bed is raised above the smooth curve at this distance.
+## This is the driveway dip: a gentle hump that ends in a short, sharp drop.
+func bed_offset(distance: float) -> float:
+	var before: float = tuning.dip_distance - distance
+	if before >= 0.0:
+		return tuning.dip_drop * (1.0 - smoothstep(0.0, tuning.dip_approach_length, before))
+	return tuning.dip_drop * maxf(1.0 + before / tuning.dip_ramp_length, 0.0)
+
+
 ## World height of the ground at this spot.
 func ground_height(distance: float, offset: float) -> float:
 	return position_at(distance).y + profile_height(offset)
@@ -108,6 +118,7 @@ func _bake_frames() -> void:
 		var after: Vector3 = curve.sample_baked(minf(distance + 0.05, length), true)
 		var tangent: Vector3 = (to_world_space.basis * (after - before)).normalized()
 		_positions[i] = to_world_space * curve.sample_baked(distance, true)
+		_positions[i].y += bed_offset(distance)
 		_tangents[i] = tangent
 		# Looking downstream, the curb is on the right and the road on the left.
 		_road_dirs[i] = Vector3.UP.cross(tangent).normalized()
@@ -140,11 +151,14 @@ func _build_mesh() -> void:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var faces: PackedVector3Array = PackedVector3Array()
 	var to_local_space: Transform3D = global_transform.affine_inverse()
-	var slabs: int = maxi(int(ceilf(length / tuning.street_segment_length)), 1)
-	for slab: int in slabs:
-		var start: float = length * float(slab) / float(slabs)
-		var end: float = length * float(slab + 1) / float(slabs)
+	var joints: PackedFloat32Array = _slab_joints()
+	var driveway_from: float = tuning.dip_distance - tuning.driveway_width
+	for slab: int in joints.size() - 1:
+		var start: float = joints[slab]
+		var end: float = joints[slab + 1]
 		var shade: float = 1.0 + (slab_contrast if slab % 2 == 0 else -slab_contrast)
+		var middle: float = (start + end) * 0.5
+		var on_driveway: bool = middle > driveway_from and middle < tuning.dip_distance
 		for strip: int in strip_colors.size():
 			var near: Vector2 = section[strip]
 			var far: Vector2 = section[strip + 1]
@@ -153,6 +167,8 @@ func _build_mesh() -> void:
 			var c: Vector3 = to_local_space * to_world(end, far.x, far.y)
 			var d: Vector3 = to_local_space * to_world(end, near.x, near.y)
 			var color: Color = strip_colors[strip] * shade
+			if on_driveway and strip < 2:
+				color = driveway_color * shade
 			_add_triangle(surface, a, c, d, color)
 			_add_triangle(surface, a, b, c, color)
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
@@ -172,6 +188,27 @@ func _build_mesh() -> void:
 	material.metallic_specular = 0.0
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
+
+
+## Distances where one slab of street ends and the next begins. Evenly spaced,
+## plus joints at the top and foot of the driveway drop so the ramp is built
+## exactly where the flow field thinks it is.
+func _slab_joints() -> PackedFloat32Array:
+	var slabs: int = maxi(int(ceilf(length / tuning.street_segment_length)), 1)
+	var joints: Array[float] = []
+	for slab: int in slabs + 1:
+		joints.append(length * float(slab) / float(slabs))
+	for extra: float in [tuning.dip_distance, tuning.dip_distance + tuning.dip_ramp_length]:
+		if extra > 0.0 and extra < length:
+			joints.append(extra)
+	joints.sort()
+	var result: PackedFloat32Array = PackedFloat32Array()
+	for joint: float in joints:
+		# Skip joints that would make a sliver of a slab.
+		if result.is_empty() or joint - result[result.size() - 1] > 0.04:
+			result.append(joint)
+	result[result.size() - 1] = length
+	return result
 
 
 ## Adds one flat-shaded triangle. Corners are given clockwise seen from above,

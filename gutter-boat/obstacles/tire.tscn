@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://obstacles/tire.gd" id="1_tire"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="Tire" type="Node3D"]
+script = ExtResource("1_tire")
+tuning = ExtResource("2_tuning")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Collision" type="CollisionShape3D" parent="Body"]

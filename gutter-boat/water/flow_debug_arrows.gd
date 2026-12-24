@@ -20,6 +20,7 @@ var _rows_owed: float = 0.0
 
 
 func _ready() -> void:
+	flow.prepare()
 	# The arrows are redrawn from the flow field, so they must not be smoothed
 	# between physics ticks.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

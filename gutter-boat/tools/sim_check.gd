@@ -7,7 +7,8 @@ extends SceneTree
 ## The two numbers are the storm strength (0 to 1) and how many seconds of
 ## game time to allow. Add "detail" for a line every second, or "hold" to
 ## keep carrying the boat back upstream so it stays in the water until it
-## sinks or strands.
+## sinks or strands. Add "poke" to clear the leaf dam as the boat reaches
+## it, the way a player would. Without it the dam stays shut.
 
 var _main: Node = null
 var _storm_strength: float = 0.7
@@ -20,6 +21,7 @@ var _worst_tilt: float = 0.0
 var _highest_above_water: float = -1000.0
 var _verbose: bool = false
 var _hold: bool = false
+var _poke: bool = false
 var _outcome: String = ""
 
 
@@ -31,6 +33,7 @@ func _initialize() -> void:
 		_time_limit = args[1].to_float()
 	_verbose = args.has("detail")
 	_hold = args.has("hold")
+	_poke = args.has("poke")
 	var scene: PackedScene = load("res://game/main.tscn")
 	_main = scene.instantiate()
 	root.add_child(_main)
@@ -52,6 +55,10 @@ func _physics_process(delta: float) -> bool:
 		return _finish("reached the end of the block")
 	if not _outcome.is_empty():
 		return _finish("%s at %.1f m, soggy %d%%" % [_outcome, boat.course.x, int(boat.sogginess * 100.0)])
+	var dam: LeafDam = _main.get_node("LeafDam")
+	if _poke and not dam.is_cleared() and boat.course.x > dam.distance() - 1.5:
+		dam.poke(dam.global_position)
+		print("  poked the leaf dam clear at %.1f s" % _elapsed)
 	if _hold and boat.course.x > 30.0:
 		var street: Street = _main.get_node("Street")
 		var height: float = boat.global_position.y - street.position_at(boat.course.x).y
