@@ -12,10 +12,15 @@ extends Node3D
 const FRAME_STEP: float = 0.1
 
 @export var tuning: Tuning
-@export var sidewalk_color: Color = Color(0.55, 0.54, 0.51)
-@export var curb_color: Color = Color(0.63, 0.62, 0.59)
-@export var gutter_color: Color = Color(0.45, 0.45, 0.46)
-@export var road_color: Color = Color(0.23, 0.24, 0.27)
+@export var sidewalk_color: Color = Color(0.66, 0.6, 0.5)
+@export var curb_color: Color = Color(0.74, 0.68, 0.57)
+@export var gutter_color: Color = Color(0.46, 0.42, 0.42)
+@export var road_color: Color = Color(0.27, 0.24, 0.32)
+@export var lawn_color: Color = Color(0.5, 0.6, 0.22)
+## Width of the bumpy lawn built behind each sidewalk.
+@export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
+## How lumpy the lawns are.
+@export_range(0.0, 1.0, 0.01, "suffix:m") var lawn_bumpiness: float = 0.22
 ## How much alternate slabs differ in shade, so movement reads without textures.
 @export_range(0.0, 0.3, 0.01) var slab_contrast: float = 0.07
 
@@ -104,15 +109,17 @@ func _bake_frames() -> void:
 		var tangent: Vector3 = (to_world_space.basis * (after - before)).normalized()
 		_positions[i] = to_world_space * curve.sample_baked(distance, true)
 		_tangents[i] = tangent
-		_road_dirs[i] = tangent.cross(Vector3.UP).normalized()
+		# Looking downstream, the curb is on the right and the road on the left.
+		_road_dirs[i] = Vector3.UP.cross(tangent).normalized()
 
 
 func _build_mesh() -> void:
 	var curb_top: float = tuning.curb_height
 	var pan_edge: float = profile_height(tuning.pan_width)
 	var road_edge: float = profile_height(tuning.road_width)
-	# The street's cross-section, from the back of the sidewalk to the far
-	# edge of the road, as (offset from curb, height) pairs.
+	var far_walk: float = road_edge + tuning.curb_height
+	# The street's cross-section, from the back of the near sidewalk to the
+	# back of the far one, as (offset from curb, height) pairs.
 	var section: Array[Vector2] = [
 		Vector2(-tuning.sidewalk_width, curb_top),
 		Vector2(-0.16, curb_top),
@@ -121,9 +128,12 @@ func _build_mesh() -> void:
 		Vector2(tuning.channel_offset, 0.0),
 		Vector2(tuning.pan_width, pan_edge),
 		Vector2(tuning.road_width, road_edge),
+		Vector2(tuning.road_width, far_walk),
+		Vector2(tuning.road_width + tuning.sidewalk_width, far_walk),
 	]
 	var strip_colors: Array[Color] = [
 		sidewalk_color, curb_color, curb_color, gutter_color, gutter_color, road_color,
+		curb_color, sidewalk_color,
 	]
 
 	var surface: SurfaceTool = SurfaceTool.new()
@@ -143,25 +153,73 @@ func _build_mesh() -> void:
 			var c: Vector3 = to_local_space * to_world(end, far.x, far.y)
 			var d: Vector3 = to_local_space * to_world(end, near.x, near.y)
 			var color: Color = strip_colors[strip] * shade
-			color.a = 1.0
-			# Two flat triangles per strip, each with its own normal.
-			for triangle: Array in [[a, d, c], [a, c, b]]:
-				var p0: Vector3 = triangle[0]
-				var p1: Vector3 = triangle[1]
-				var p2: Vector3 = triangle[2]
-				var normal: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
-				for point: Vector3 in [p0, p1, p2]:
-					surface.set_color(color)
-					surface.set_normal(normal)
-					surface.add_vertex(point)
-					faces.append(point)
-
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.9
-	surface.set_material(material)
-	_mesh_instance.mesh = surface.commit()
+			_add_triangle(surface, a, c, d, color)
+			_add_triangle(surface, a, b, c, color)
+			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
 
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	_collision.shape = shape
+
+	_add_lawn(surface, to_local_space, -tuning.sidewalk_width, curb_top, -1.0)
+	_add_lawn(surface, to_local_space, tuning.road_width + tuning.sidewalk_width, far_walk, 1.0)
+
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 1.0
+	# Matte: no sky sheen, so the flat colours stay true.
+	material.metallic_specular = 0.0
+	surface.set_material(material)
+	_mesh_instance.mesh = surface.commit()
+
+
+## Adds one flat-shaded triangle. Corners are given clockwise seen from above,
+## which is the way Godot's front faces wind.
+func _add_triangle(surface: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, color: Color) -> void:
+	var normal: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
+	color.a = 1.0
+	for point: Vector3 in [p0, p1, p2]:
+		surface.set_color(color)
+		surface.set_normal(normal)
+		surface.add_vertex(point)
+
+
+## A lumpy, faceted lawn running along the back of a sidewalk. Scenery only.
+## [param side] is -1 behind the near sidewalk and 1 behind the far one.
+func _add_lawn(
+	surface: SurfaceTool, to_local_space: Transform3D, edge: float, edge_height: float, side: float
+) -> void:
+	if lawn_width <= 0.0:
+		return
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = 7 if side < 0.0 else 11
+	var rows: int = maxi(int(length / 2.0), 1)
+	var columns: int = 4
+	var grid: Array[PackedVector3Array] = []
+	for row: int in rows + 1:
+		var line: PackedVector3Array = PackedVector3Array()
+		for column: int in columns + 1:
+			var along: float = length * float(row) / float(rows)
+			var out: float = lawn_width * pow(float(column) / float(columns), 1.5)
+			var height: float = edge_height
+			if column > 0:
+				along += random.randf_range(-0.6, 0.6)
+				out += random.randf_range(-0.2, 0.2) * lawn_width / float(columns)
+				height += out * 0.06 + random.randf_range(-1.0, 1.0) * lawn_bumpiness
+			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
+		grid.append(line)
+	for row: int in rows:
+		for column: int in columns:
+			var a: Vector3 = grid[row][column]
+			var b: Vector3 = grid[row][column + 1]
+			var c: Vector3 = grid[row + 1][column + 1]
+			var d: Vector3 = grid[row + 1][column]
+			var first: Color = lawn_color * random.randf_range(0.88, 1.1)
+			var second: Color = lawn_color * random.randf_range(0.88, 1.1)
+			if side < 0.0:
+				_add_triangle(surface, a, d, c, first)
+				_add_triangle(surface, a, c, b, second)
+			else:
+				_add_triangle(surface, a, c, d, first)
+				_add_triangle(surface, a, b, c, second)

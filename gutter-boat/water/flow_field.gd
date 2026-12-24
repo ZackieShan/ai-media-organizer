@@ -27,6 +27,17 @@ func _physics_process(delta: float) -> void:
 	time += delta
 
 
+## Storm strength the water is currently responding to.
+func storm_strength() -> float:
+	return _storm
+
+
+## Water time for drawing, smoothed between physics ticks.
+func visual_time() -> float:
+	var tick: float = 1.0 / float(Engine.physics_ticks_per_second)
+	return time + Engine.get_physics_interpolation_fraction() * tick
+
+
 ## Water depth over the gutter's low line at the current storm strength.
 func channel_depth() -> float:
 	return lerpf(tuning.depth_drizzle, tuning.depth_downpour, _storm)
@@ -73,8 +84,9 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	return result
 
 
-## Height of the waves above the still water level. The water shader will
-## repeat this sum of two sines so the surface and the physics agree.
+## Height of the waves above the still water level: standing riffles, chop
+## that travels downstream, and small ripples that ride the current.
+## water_surface.gdshader repeats this sum so the picture and the physics agree.
 func _wave_height(distance: float, offset: float, still_depth: float) -> float:
 	var height: float = minf(
 		lerpf(tuning.wave_height_drizzle, tuning.wave_height_downpour, _storm),
@@ -84,7 +96,10 @@ func _wave_height(distance: float, offset: float, still_depth: float) -> float:
 	var chop: float = sin(
 		TAU * (distance - tuning.chop_speed * time) / tuning.chop_length - offset * 5.0
 	)
-	return height * (0.6 * riffle + 0.4 * chop)
+	var ripple: float = sin(
+		TAU * (distance - channel_speed() * time) / tuning.ripple_length + offset * 17.0
+	)
+	return height * (0.6 * riffle + 0.4 * chop + tuning.ripple_share * ripple)
 
 
 ## A slow sideways wander of the current, from -1 to 1.

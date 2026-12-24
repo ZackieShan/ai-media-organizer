@@ -8,12 +8,23 @@
 [ext_resource type="PackedScene" path="res://camera/follow_camera.tscn" id="6_camera"]
 [ext_resource type="PackedScene" path="res://boat/test_cube.tscn" id="7_cube"]
 
+[sub_resource type="ProceduralSkyMaterial" id="Sky_rainy"]
+sky_top_color = Color(0.3, 0.4, 0.56, 1)
+sky_horizon_color = Color(0.93, 0.82, 0.66, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.36, 0.33, 0.4, 1)
+ground_horizon_color = Color(0.93, 0.82, 0.66, 1)
+sun_angle_max = 0.0
+
+[sub_resource type="Sky" id="Sky_overcast"]
+sky_material = SubResource("Sky_rainy")
+
 [sub_resource type="Environment" id="Environment_overcast"]
-background_mode = 1
-background_color = Color(0.56, 0.62, 0.68, 1)
+background_mode = 2
+sky = SubResource("Sky_overcast")
 ambient_light_source = 2
-ambient_light_color = Color(0.72, 0.78, 0.86, 1)
-ambient_light_energy = 0.55
+ambient_light_color = Color(0.62, 0.6, 0.78, 1)
+ambient_light_energy = 1.35
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_game")
@@ -24,9 +35,9 @@ boat_scene = ExtResource("7_cube")
 environment = SubResource("Environment_overcast")
 
 [node name="Daylight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 6, 0)
-light_color = Color(1, 0.97, 0.92, 1)
-light_energy = 0.65
+transform = Transform3D(0.692532, 0.519711, -0.5003, -0, 0.693525, 0.720432, 0.721387, -0.498922, 0.480288, 0, 6, 0)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 1.35
 shadow_enabled = true
 directional_shadow_max_distance = 30.0
 

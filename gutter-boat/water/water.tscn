@@ -3,12 +3,21 @@
 [ext_resource type="Script" path="res://water/flow_field.gd" id="1_flow"]
 [ext_resource type="Script" path="res://water/flow_debug_arrows.gd" id="2_arrows"]
 [ext_resource type="Resource" path="res://tuning/tuning.tres" id="3_tuning"]
+[ext_resource type="Script" path="res://water/water_surface.gd" id="4_surface"]
+[ext_resource type="Shader" path="res://water/water_surface.gdshader" id="5_shader"]
 
 [node name="Water" type="Node3D"]
 script = ExtResource("1_flow")
 tuning = ExtResource("3_tuning")
 
+[node name="Surface" type="MeshInstance3D" parent="." node_paths=PackedStringArray("flow")]
+script = ExtResource("4_surface")
+tuning = ExtResource("3_tuning")
+flow = NodePath("..")
+shader = ExtResource("5_shader")
+
 [node name="DebugArrows" type="MultiMeshInstance3D" parent="." node_paths=PackedStringArray("flow")]
+visible = false
 script = ExtResource("2_arrows")
 tuning = ExtResource("3_tuning")
 flow = NodePath("..")

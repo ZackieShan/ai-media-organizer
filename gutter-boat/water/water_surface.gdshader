@@ -1,0 +1,115 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+
+// Chunky stylized water. The mesh is a strip of flat facets lying along the
+// gutter. The vertex stage lifts it to the water level and adds the same
+// waves the physics uses. The fragment stage shades every facet flat,
+// colours it by depth, and scrolls foam streaks along the current.
+// Uses no screen or depth textures, so it runs on the Compatibility renderer.
+
+// Each vertex carries UV = (distance along the gutter, offset from the curb)
+// in metres and UV2.x = height of the ground above the gutter's low line.
+
+uniform float water_level = 0.07;
+uniform float flow_speed = 1.9;
+uniform float flow_time = 0.0;
+uniform float depth_speed_exponent = 0.6;
+
+uniform float wave_height = 0.008;
+uniform float wave_depth_limit = 0.35;
+uniform float riffle_length = 0.85;
+uniform float chop_length = 0.47;
+uniform float chop_speed = 1.3;
+uniform float ripple_share = 0.3;
+uniform float ripple_length = 0.41;
+
+uniform vec3 deep_color : source_color = vec3(0.08, 0.47, 0.6);
+uniform vec3 shallow_color : source_color = vec3(0.42, 0.8, 0.76);
+uniform vec3 foam_color : source_color = vec3(0.94, 0.98, 0.96);
+uniform float deep_depth = 0.07;
+uniform float opacity_deep = 0.9;
+uniform float opacity_shallow = 0.55;
+uniform float shore_foam_depth = 0.005;
+uniform float streak_amount = 0.28;
+uniform float streak_length = 0.32;
+uniform float streak_width = 0.045;
+uniform float roughness = 0.22;
+uniform float facet_contrast = 0.5;
+
+varying vec2 course;
+varying float still_depth;
+
+float wave_at(float distance_along, float offset, float depth) {
+	float height = min(wave_height, depth * wave_depth_limit);
+	float riffle = sin(TAU * distance_along / riffle_length + offset * 2.0);
+	float chop = sin(TAU * (distance_along - chop_speed * flow_time) / chop_length - offset * 5.0);
+	float ripple = sin(TAU * (distance_along - flow_speed * flow_time) / ripple_length + offset * 17.0);
+	return height * (0.6 * riffle + 0.4 * chop + ripple_share * ripple);
+}
+
+float hash(vec2 cell) {
+	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Foam streaks: dashes laid out in lanes, each in its own cell.
+float streaks(vec2 at) {
+	vec2 grid = at / vec2(streak_length * 2.2, streak_width * 2.0);
+	vec2 cell = floor(grid);
+	if (hash(cell) > streak_amount) {
+		return 0.0;
+	}
+	vec2 inside = fract(grid) - 0.5;
+	float slide = (hash(cell + 7.3) - 0.5) * 0.5;
+	float along = abs(inside.x - slide) * 2.2;
+	float across = abs(inside.y) * 2.0;
+	// A shard with pointed ends, like a chip of foam.
+	return smoothstep(0.5, 0.44, along + across * 0.55);
+}
+
+void vertex() {
+	course = UV;
+	still_depth = water_level - UV2.x;
+	VERTEX.y += water_level + wave_at(UV.x, UV.y, max(still_depth, 0.0));
+}
+
+void fragment() {
+	// One flat normal per facet, turned to face the camera.
+	vec3 facet_normal = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (facet_normal.z < 0.0) {
+		facet_normal = -facet_normal;
+	}
+	NORMAL = facet_normal;
+
+	float depth = max(still_depth, 0.0);
+	float deepness = clamp(depth / deep_depth, 0.0, 1.0);
+	float speed = flow_speed * pow(clamp(depth / water_level, 0.0, 1.0), depth_speed_exponent);
+
+	// Carry the streaks downstream at the local speed. Two copies take turns
+	// so the pattern never stretches, however the speed varies from place to place.
+	const float CYCLE = 3.0;
+	float foam = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float phase = fract(flow_time / CYCLE + float(layer) * 0.5);
+		float weight = 1.0 - abs(phase * 2.0 - 1.0);
+		float turn = floor(flow_time / CYCLE + float(layer) * 0.5);
+		vec2 at = vec2(course.x - speed * (phase - 0.5) * CYCLE, course.y);
+		at += vec2(turn * 3.71 + float(layer) * 11.3, turn * 0.37);
+		foam += streaks(at) * weight;
+	}
+	foam *= smoothstep(0.004, 0.02, depth);
+	foam = max(foam, 1.0 - smoothstep(0.0, shore_foam_depth, depth));
+	foam = clamp(foam, 0.0, 1.0);
+
+	vec3 water = mix(shallow_color, deep_color, deepness);
+	// Push each facet lighter or darker by how it tilts, so the chunks read.
+	vec3 world_normal = (INV_VIEW_MATRIX * vec4(facet_normal, 0.0)).xyz;
+	float tilt = clamp(dot(world_normal.xz, vec2(0.55, -0.83)) * 9.0, -1.0, 1.0);
+	water *= 1.0 + tilt * facet_contrast * 0.35;
+	ALBEDO = mix(water, foam_color, foam);
+	ALPHA = mix(mix(opacity_shallow, opacity_deep, deepness), 0.96, foam);
+	// Foam glows a little so it stays bright on a dark day.
+	EMISSION = foam_color * foam * 0.35;
+	ROUGHNESS = mix(roughness, 0.9, foam);
+	SPECULAR = 0.5;
+	METALLIC = 0.0;
+}

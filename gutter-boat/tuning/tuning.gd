@@ -63,8 +63,46 @@ extends Resource
 @export_range(0.1, 4.0, 0.01, "suffix:m") var chop_length: float = 0.47
 ## Speed the chop travels downstream.
 @export_range(0.0, 6.0, 0.01, "suffix:m/s") var chop_speed: float = 1.3
+## Size of the small fast ripples that ride the current, as a share of the wave height.
+@export_range(0.0, 1.0, 0.01) var ripple_share: float = 0.3
+## Spacing of those ripples.
+@export_range(0.1, 2.0, 0.01, "suffix:m") var ripple_length: float = 0.41
 ## Waves never get taller than this fraction of the local depth.
 @export_range(0.0, 1.0, 0.01) var wave_depth_limit: float = 0.35
+
+@export_group("Water look")
+## How far out from the curb the water surface is built.
+@export_range(0.5, 5.0, 0.05, "suffix:m") var water_reach: float = 2.0
+## Length of each chunky facet of water along the gutter.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_length: float = 0.14
+## Width of each facet across the gutter.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_width: float = 0.1
+## How uneven the facets are. 0 is a neat grid.
+@export_range(0.0, 0.45, 0.01) var facet_jitter: float = 0.3
+## How strongly facets are pushed lighter or darker by their tilt.
+@export_range(0.0, 1.0, 0.01) var facet_contrast: float = 0.5
+## Colour of deep water.
+@export var water_deep_color: Color = Color(0.08, 0.47, 0.6)
+## Colour of shallow water.
+@export var water_shallow_color: Color = Color(0.42, 0.8, 0.76)
+## Colour of foam and streaks.
+@export var foam_color: Color = Color(0.94, 0.98, 0.96)
+## Depth at which the water reaches its deep colour.
+@export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.07
+## How see-through deep water is. 1 is solid.
+@export_range(0.0, 1.0, 0.01) var water_opacity_deep: float = 0.9
+## How see-through shallow water is.
+@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.55
+## Water shallower than this shows as a foam line along the shore.
+@export_range(0.0, 0.03, 0.0005, "suffix:m") var shore_foam_depth: float = 0.005
+## How much of the surface carries foam streaks, from none to crowded.
+@export_range(0.0, 1.0, 0.01) var streak_amount: float = 0.24
+## Length of a foam streak.
+@export_range(0.05, 2.0, 0.01, "suffix:m") var streak_length: float = 0.2
+## Width of a foam streak.
+@export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.035
+## How glossy the water is. Lower is shinier.
+@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.22
 
 @export_group("Floating")
 ## How hard the water drags a hull sideways and downstream toward the current.
@@ -93,13 +131,13 @@ extends Resource
 
 @export_group("Camera")
 ## Camera height above the gutter.
-@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.5
-## How far out on the road the camera runs.
-@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 1.35
+@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.55
+## How far out from the curb, on the road, the camera runs.
+@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 0.95
 ## How far upstream of the boat the camera runs.
-@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.5
+@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 1.5
 ## How far downstream of the boat the camera looks.
-@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.5
+@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 1.3
 ## Top speed of the camera, a kid's running pace.
 @export_range(0.5, 8.0, 0.05, "suffix:m/s") var camera_run_speed: float = 3.2
 ## How eagerly the camera closes the gap to the boat.
