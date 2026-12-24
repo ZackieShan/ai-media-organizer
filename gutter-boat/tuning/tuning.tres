@@ -8,7 +8,7 @@ script = ExtResource("2_material")
 display_name = "Test block"
 buoyancy = 2.5
 weight = 0.35
-stability = 0.35
+stability = 0.7
 soak_rate = 0.0
 
 [resource]

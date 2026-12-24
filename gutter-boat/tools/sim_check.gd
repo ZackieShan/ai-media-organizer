@@ -1,0 +1,84 @@
+extends SceneTree
+## Command line check: runs the game with no window, holds the storm at a
+## fixed strength, and reports how the boat's run went.
+##
+##   godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
+##
+## The two numbers are the storm strength (0 to 1) and how many seconds of
+## game time to allow.
+
+const STRANDED_SPEED: float = 0.03
+const STRANDED_SECONDS: float = 6.0
+
+var _main: Node = null
+var _storm_strength: float = 0.7
+var _time_limit: float = 120.0
+var _elapsed: float = 0.0
+var _next_report: float = 0.0
+var _boat_id: int = 0
+var _still_for: float = 0.0
+var _top_speed: float = 0.0
+var _worst_tilt: float = 0.0
+var _highest_above_water: float = -1000.0
+var _verbose: bool = false
+
+
+func _initialize() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_storm_strength = args[0].to_float()
+	if args.size() > 1:
+		_time_limit = args[1].to_float()
+	_verbose = args.size() > 2
+	var scene: PackedScene = load("res://game/main.tscn")
+	_main = scene.instantiate()
+	root.add_child(_main)
+
+
+func _physics_process(delta: float) -> bool:
+	if _boat_id == 0:
+		# First tick: the scene is ready, so set the storm and start a clean run.
+		var storm: Storm = _main.get_node("Storm")
+		storm.intensity = _storm_strength
+		_main.call("launch")
+		_boat_id = _boat().get_instance_id()
+		return false
+	_elapsed += delta
+	var boat: FloatingBody = _boat()
+	if boat.get_instance_id() != _boat_id:
+		return _finish("reached the end of the block")
+	var flow: FlowField = _main.get_node("Water")
+	var water: FlowSample = flow.sample(boat.global_position)
+	var speed: float = boat.linear_velocity.length()
+	var tilt: float = rad_to_deg(boat.global_basis.y.angle_to(Vector3.UP))
+	if _elapsed > 1.0:
+		_top_speed = maxf(_top_speed, speed)
+		_worst_tilt = maxf(_worst_tilt, tilt)
+		_highest_above_water = maxf(
+			_highest_above_water, boat.global_position.y - maxf(water.surface_y, water.ground_y)
+		)
+	if not boat.global_position.is_finite():
+		return _finish("FAILED: position is not a number")
+	_still_for = _still_for + delta if speed < STRANDED_SPEED else 0.0
+	if _still_for >= STRANDED_SECONDS:
+		return _finish("stranded at %.1f m" % boat.course.x)
+	if _verbose and _elapsed >= _next_report:
+		_next_report += 1.0
+		print("  t=%5.1f  dist=%5.2f  offset=%5.2f  speed=%4.2f  tilt=%5.1f  wet=%3d%%  depth=%4.1fcm" % [
+			_elapsed, boat.course.x, boat.course.y, speed, tilt,
+			int(boat.wet_fraction * 100.0), water.depth * 100.0,
+		])
+	if _elapsed >= _time_limit:
+		return _finish("still going at %.1f m when time ran out" % boat.course.x)
+	return false
+
+
+func _boat() -> FloatingBody:
+	return _main.get("_boat") as FloatingBody
+
+
+func _finish(outcome: String) -> bool:
+	print("storm %.2f: %s after %.1f s. top speed %.2f m/s, worst tilt %.0f deg, highest %.1f cm above the water" % [
+		_storm_strength, outcome, _elapsed, _top_speed, _worst_tilt, _highest_above_water * 100.0,
+	])
+	return true

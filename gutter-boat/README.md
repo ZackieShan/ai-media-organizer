@@ -15,6 +15,7 @@ answers is whether the water feels good.
 | Key | What it does |
 | --- | --- |
 | Up / Down | Raise or lower the storm (debug) |
+| R | Launch a fresh test cube at the top of the block |
 | F1 | Show or hide the flow arrows |
 | F11 | Toggle fullscreen |
 
@@ -36,10 +37,24 @@ inspector, change a value, and press F5 again. Each value has a tooltip.
 | `game/` | The main scene and the thin game loop |
 | `tools/` | Command line checks |
 
+## Checking from the command line
+
+These need the Godot executable on your path as `godot`.
+
+```
+godot --headless --path . --import
+godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
+```
+
+The first imports the project and reports script errors. The second runs one
+boat down the block with no window, with the storm held at 0.7 for up to 120
+seconds of game time, and prints how the run ended. Add any third word after
+the numbers for a line of detail every second.
+
 ## Build order
 
 - [x] 1. Flow field, drawn with debug arrows
-- [ ] 2. A test cube that floats and rides the current
+- [x] 2. A test cube that floats and rides the current
 - [ ] 3. Water surface and shader
 - [ ] 4. Paper boat with sogginess
 - [ ] 5. Stick: poke and wave

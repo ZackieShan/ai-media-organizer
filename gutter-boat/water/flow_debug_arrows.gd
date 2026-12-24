@@ -15,7 +15,8 @@ const LIFT: float = 0.004
 
 var _rows: int = 0
 var _columns: int = 0
-var _since_refresh: float = 0.0
+var _next_row: int = 0
+var _rows_owed: float = 0.0
 
 
 func _ready() -> void:
@@ -29,52 +30,63 @@ func _ready() -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	multimesh.mesh = _build_arrow_mesh()
-	_refresh()
+	_resize()
+	for row: int in _rows:
+		_refresh_row(row)
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	_since_refresh += delta
-	if _since_refresh >= 1.0 / tuning.arrow_refresh_rate:
-		_since_refresh = 0.0
-		_refresh()
+	_resize()
+	# Refresh a few rows each frame, working down the gutter, so the cost is
+	# spread evenly instead of landing on one frame.
+	_rows_owed = minf(
+		_rows_owed + float(_rows) * tuning.arrow_refresh_rate * delta, float(_rows)
+	)
+	while _rows_owed >= 1.0:
+		_rows_owed -= 1.0
+		_refresh_row(_next_row)
+		_next_row = (_next_row + 1) % _rows
 
 
-func _refresh() -> void:
+func _resize() -> void:
+	var rows: int = int(flow.street.length / tuning.arrow_spacing_along) + 1
+	var columns: int = maxi(int(tuning.arrow_reach / tuning.arrow_spacing_across), 1)
+	if rows == _rows and columns == _columns:
+		return
+	_rows = rows
+	_columns = columns
+	_next_row = 0
+	multimesh.instance_count = rows * columns
+
+
+func _refresh_row(row: int) -> void:
 	var street: Street = flow.street
-	var rows: int = int(street.length / tuning.arrow_spacing_along) + 1
-	var columns: int = int(tuning.arrow_reach / tuning.arrow_spacing_across)
-	if rows != _rows or columns != _columns:
-		_rows = rows
-		_columns = columns
-		multimesh.instance_count = rows * columns
-
 	var top_speed: float = tuning.speed_downpour
 	var longest: float = tuning.arrow_spacing_along * 0.95
 	var hidden: Transform3D = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
-	for row: int in rows:
-		var distance: float = float(row) * tuning.arrow_spacing_along
-		for column: int in columns:
-			var index: int = row * columns + column
-			var offset: float = (float(column) + 0.5) * tuning.arrow_spacing_across
-			var water: FlowSample = flow.sample_course(distance, offset)
-			var speed: float = water.velocity.length()
-			if water.depth <= 0.0 or speed < 0.001:
-				multimesh.set_instance_transform(index, hidden)
-				continue
-			var direction: Vector3 = water.velocity / speed
-			var right: Vector3 = direction.cross(Vector3.UP).normalized()
-			var up: Vector3 = right.cross(direction)
-			var arrow_length: float = minf(speed * tuning.arrow_length_per_speed, longest)
-			var arrow_width: float = minf(tuning.arrow_width, arrow_length)
-			var origin: Vector3 = street.to_world(distance, offset)
-			origin.y = water.surface_y + LIFT
-			multimesh.set_instance_transform(
-				index,
-				Transform3D(Basis(right * arrow_width, up, -direction * arrow_length), origin),
-			)
-			multimesh.set_instance_color(index, _speed_color(speed / top_speed))
+	var distance: float = float(row) * tuning.arrow_spacing_along
+	for column: int in _columns:
+		var index: int = row * _columns + column
+		var offset: float = (float(column) + 0.5) * tuning.arrow_spacing_across
+		var water: FlowSample = flow.sample_course(distance, offset)
+		var speed: float = water.velocity.length()
+		if water.depth <= 0.0 or speed < 0.001:
+			multimesh.set_instance_transform(index, hidden)
+			continue
+		var direction: Vector3 = water.velocity / speed
+		var right: Vector3 = direction.cross(Vector3.UP).normalized()
+		var up: Vector3 = right.cross(direction)
+		var arrow_length: float = minf(speed * tuning.arrow_length_per_speed, longest)
+		var arrow_width: float = minf(tuning.arrow_width, arrow_length)
+		var origin: Vector3 = street.to_world(distance, offset)
+		origin.y = water.surface_y + LIFT
+		multimesh.set_instance_transform(
+			index,
+			Transform3D(Basis(right * arrow_width, up, -direction * arrow_length), origin),
+		)
+		multimesh.set_instance_color(index, _speed_color(speed / top_speed))
 
 
 func _speed_color(fraction: float) -> Color:

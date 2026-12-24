@@ -69,8 +69,11 @@ extends Resource
 @export_group("Floating")
 ## How hard the water drags a hull sideways and downstream toward the current.
 @export_range(0.0, 20.0, 0.1) var water_drag_horizontal: float = 4.5
+## How much the current's drag tips a hull over, as well as turning it.
+## 0 only turns it, 1 is full physical tipping (things roll over at launch).
+@export_range(0.0, 1.0, 0.01) var drag_tipping: float = 0.25
 ## How hard the water damps bobbing up and down.
-@export_range(0.0, 20.0, 0.1) var water_drag_vertical: float = 6.0
+@export_range(0.0, 80.0, 0.5) var water_drag_vertical: float = 30.0
 ## Spin damping while fully wet. Stability adds to this.
 @export_range(0.0, 20.0, 0.1) var water_spin_damping: float = 2.0
 ## Spin damping in the air.
@@ -90,13 +93,13 @@ extends Resource
 
 @export_group("Camera")
 ## Camera height above the gutter.
-@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.6
+@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.5
 ## How far out on the road the camera runs.
-@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 1.9
+@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 1.35
 ## How far upstream of the boat the camera runs.
-@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.7
+@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.5
 ## How far downstream of the boat the camera looks.
-@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.7
+@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.5
 ## Top speed of the camera, a kid's running pace.
 @export_range(0.5, 8.0, 0.05, "suffix:m/s") var camera_run_speed: float = 3.2
 ## How eagerly the camera closes the gap to the boat.
@@ -117,7 +120,7 @@ extends Resource
 @export_range(0.01, 0.5, 0.005) var arrow_length_per_speed: float = 0.11
 ## Arrow width.
 @export_range(0.01, 0.2, 0.005, "suffix:m") var arrow_width: float = 0.05
-## How many times a second the arrows are refreshed.
+## How many times a second each arrow is refreshed.
 @export_range(1.0, 60.0, 1.0, "suffix:Hz") var arrow_refresh_rate: float = 20.0
 
 @export_group("Materials")

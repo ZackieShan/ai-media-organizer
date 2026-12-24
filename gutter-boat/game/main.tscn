@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://storm/storm.tscn" id="4_storm"]
 [ext_resource type="PackedScene" path="res://water/water.tscn" id="5_water"]
 [ext_resource type="PackedScene" path="res://camera/follow_camera.tscn" id="6_camera"]
+[ext_resource type="PackedScene" path="res://boat/test_cube.tscn" id="7_cube"]
 
 [sub_resource type="Environment" id="Environment_overcast"]
 background_mode = 1
@@ -17,6 +18,7 @@ ambient_light_energy = 0.55
 [node name="Main" type="Node3D"]
 script = ExtResource("1_game")
 tuning = ExtResource("2_tuning")
+boat_scene = ExtResource("7_cube")
 
 [node name="Sky" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_overcast")
@@ -45,7 +47,7 @@ street = NodePath("../Street")
 offset_left = 48.0
 offset_top = 36.0
 offset_right = 2400.0
-offset_bottom = 200.0
+offset_bottom = 260.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.14, 1)
 theme_override_constants/outline_size = 14
