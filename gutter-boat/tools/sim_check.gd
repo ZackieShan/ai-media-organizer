@@ -24,7 +24,6 @@ var _verbose: bool = false
 var _hold: bool = false
 var _poke: bool = false
 var _cycle: bool = false
-var _outcome: String = ""
 
 
 func _initialize() -> void:
@@ -51,15 +50,12 @@ func _physics_process(delta: float) -> bool:
 			storm.intensity = _storm_strength
 		_main.call("launch")
 		_boat_id = _boat().get_instance_id()
-		_boat().sank.connect(func() -> void: _outcome = "sank")
-		_boat().stranded.connect(func() -> void: _outcome = "stranded")
 		return false
 	_elapsed += delta
 	var boat: FloatingBody = _boat()
-	if boat.get_instance_id() != _boat_id:
-		return _finish("reached the end of the block")
-	if not _outcome.is_empty():
-		return _finish("%s at %.1f m, soggy %d%%" % [_outcome, boat.course.x, int(boat.sogginess * 100.0)])
+	var outcome: String = _main.get("_outcome")
+	if not outcome.is_empty():
+		return _finish("\"%s\" at %.1f m, soggy %d%%" % [outcome, boat.course.x, int(boat.sogginess * 100.0)])
 	var dam: LeafDam = _main.get_node("LeafDam")
 	if _poke and not dam.is_cleared() and boat.course.x > dam.distance() - 1.5:
 		dam.poke(dam.global_position)

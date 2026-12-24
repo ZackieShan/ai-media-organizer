@@ -182,7 +182,7 @@ extends Resource
 ## Radius of the tire.
 @export_range(0.1, 0.6, 0.01, "suffix:m") var tire_radius: float = 0.3
 ## How many times faster the water runs through the chute.
-@export_range(1.0, 4.0, 0.05) var tire_chute_speed: float = 1.7
+@export_range(1.0, 4.0, 0.05) var tire_chute_speed: float = 1.5
 ## Length of the chute.
 @export_range(0.3, 4.0, 0.05, "suffix:m") var tire_chute_length: float = 1.2
 ## How rough the water is coming out of the chute. 1 doubles the waves.
@@ -198,11 +198,27 @@ extends Resource
 ## Length of the gentle hump leading up to the drop.
 @export_range(0.5, 15.0, 0.1, "suffix:m") var dip_approach_length: float = 5.0
 ## How many times faster the water runs down the drop.
-@export_range(1.0, 4.0, 0.05) var dip_speed: float = 1.5
+@export_range(1.0, 4.0, 0.05) var dip_speed: float = 1.3
 ## How rough the water is at the foot of the drop. 1 doubles the waves.
 @export_range(0.0, 4.0, 0.05) var dip_roughness: float = 1.6
 ## Width of the driveway that crosses the sidewalk above the drop.
 @export_range(1.0, 8.0, 0.1, "suffix:m") var driveway_width: float = 3.4
+
+@export_group("Storm drain")
+## Length of the drain opening in the curb.
+@export_range(0.3, 5.0, 0.05, "suffix:m") var drain_length: float = 1.6
+## Height of the drain opening.
+@export_range(0.03, 0.14, 0.005, "suffix:m") var drain_height: float = 0.11
+## Distance from the far end of the opening to the end of the block.
+@export_range(0.2, 5.0, 0.05, "suffix:m") var drain_end_margin: float = 0.7
+## How far the street rises past the drain to close off the gutter.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var drain_end_rise: float = 0.22
+## How hard the water is drawn in toward the opening, as a share of its speed.
+@export_range(0.0, 2.0, 0.01) var drain_pull: float = 0.8
+## A boat this close to the curb beside the opening is swallowed.
+@export_range(0.1, 2.0, 0.01, "suffix:m") var drain_catch_width: float = 0.5
+## How long a boat takes to slip down the drain.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var drain_swallow_time: float = 0.6
 
 @export_group("Stick")
 ## How far from the camera the stick can reach.
@@ -269,8 +285,6 @@ extends Resource
 @export_range(0.0, 10.0, 0.1, "suffix:m") var launch_distance: float = 1.0
 ## Height above the water the boat is dropped from.
 @export_range(0.0, 1.0, 0.01, "suffix:m") var launch_drop_height: float = 0.06
-## A boat this close to the end of the block counts as finished.
-@export_range(0.0, 5.0, 0.1, "suffix:m") var finish_margin: float = 0.6
 
 @export_group("Camera")
 ## Camera height above the gutter.

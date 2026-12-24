@@ -18,6 +18,7 @@ const FRAME_STEP: float = 0.1
 @export var road_color: Color = Color(0.27, 0.24, 0.32)
 @export var lawn_color: Color = Color(0.5, 0.6, 0.22)
 @export var driveway_color: Color = Color(0.58, 0.56, 0.6)
+@export var drain_color: Color = Color(0.04, 0.03, 0.06)
 ## Width of the bumpy lawn built behind each sidewalk.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
@@ -84,13 +85,25 @@ func profile_height(offset: float) -> float:
 	)
 
 
+## Distance along the gutter where the storm drain opening begins.
+func drain_start() -> float:
+	return length - tuning.drain_end_margin - tuning.drain_length
+
+
+## Distance along the gutter where the storm drain opening ends.
+func drain_end() -> float:
+	return length - tuning.drain_end_margin
+
+
 ## How far the gutter bed is raised above the smooth curve at this distance.
-## This is the driveway dip: a gentle hump that ends in a short, sharp drop.
+## This is the driveway dip, a gentle hump that ends in a short, sharp drop,
+## and the rise that closes off the gutter past the storm drain.
 func bed_offset(distance: float) -> float:
+	var end_rise: float = tuning.drain_end_rise * smoothstep(drain_end(), drain_end() + 0.3, distance)
 	var before: float = tuning.dip_distance - distance
 	if before >= 0.0:
-		return tuning.dip_drop * (1.0 - smoothstep(0.0, tuning.dip_approach_length, before))
-	return tuning.dip_drop * maxf(1.0 + before / tuning.dip_ramp_length, 0.0)
+		return end_rise + tuning.dip_drop * (1.0 - smoothstep(0.0, tuning.dip_approach_length, before))
+	return end_rise + tuning.dip_drop * maxf(1.0 + before / tuning.dip_ramp_length, 0.0)
 
 
 ## World height of the ground at this spot.
@@ -135,6 +148,7 @@ func _build_mesh() -> void:
 		Vector2(-tuning.sidewalk_width, curb_top),
 		Vector2(-0.16, curb_top),
 		Vector2(0.0, curb_top),
+		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
 		Vector2(0.0, tuning.curb_fillet_height),
 		Vector2(tuning.channel_offset, 0.0),
 		Vector2(tuning.pan_width, pan_edge),
@@ -143,9 +157,11 @@ func _build_mesh() -> void:
 		Vector2(tuning.road_width + tuning.sidewalk_width, far_walk),
 	]
 	var strip_colors: Array[Color] = [
-		sidewalk_color, curb_color, curb_color, gutter_color, gutter_color, road_color,
-		curb_color, sidewalk_color,
+		sidewalk_color, curb_color, curb_color, curb_color, gutter_color, gutter_color,
+		road_color, curb_color, sidewalk_color,
 	]
+	# The strip of curb face that turns into the dark mouth of the storm drain.
+	var drain_strip: int = 3
 
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -159,6 +175,7 @@ func _build_mesh() -> void:
 		var shade: float = 1.0 + (slab_contrast if slab % 2 == 0 else -slab_contrast)
 		var middle: float = (start + end) * 0.5
 		var on_driveway: bool = middle > driveway_from and middle < tuning.dip_distance
+		var at_drain: bool = middle > drain_start() and middle < drain_end()
 		for strip: int in strip_colors.size():
 			var near: Vector2 = section[strip]
 			var far: Vector2 = section[strip + 1]
@@ -169,6 +186,8 @@ func _build_mesh() -> void:
 			var color: Color = strip_colors[strip] * shade
 			if on_driveway and strip < 2:
 				color = driveway_color * shade
+			if at_drain and strip == drain_strip:
+				color = drain_color
 			_add_triangle(surface, a, c, d, color)
 			_add_triangle(surface, a, b, c, color)
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
@@ -191,14 +210,17 @@ func _build_mesh() -> void:
 
 
 ## Distances where one slab of street ends and the next begins. Evenly spaced,
-## plus joints at the top and foot of the driveway drop so the ramp is built
-## exactly where the flow field thinks it is.
+## plus joints at the top and foot of the driveway drop and around the storm
+## drain, so those are built exactly where the flow field thinks they are.
 func _slab_joints() -> PackedFloat32Array:
 	var slabs: int = maxi(int(ceilf(length / tuning.street_segment_length)), 1)
 	var joints: Array[float] = []
 	for slab: int in slabs + 1:
 		joints.append(length * float(slab) / float(slabs))
-	for extra: float in [tuning.dip_distance, tuning.dip_distance + tuning.dip_ramp_length]:
+	for extra: float in [
+		tuning.dip_distance, tuning.dip_distance + tuning.dip_ramp_length,
+		drain_start(), drain_end(), drain_end() + 0.3,
+	]:
 		if extra > 0.0 and extra < length:
 			joints.append(extra)
 	joints.sort()

@@ -113,7 +113,9 @@ func _aim(screen_position: Vector2) -> void:
 	var near: float = 0.0
 	var far: float = 0.0
 	var found: bool = false
-	while far < RAY_LENGTH:
+	# Only look as far as the stick could reach, with a little to spare.
+	var limit: float = minf(RAY_LENGTH, tuning.stick_reach + 0.6)
+	while far < limit:
 		far += RAY_STEP
 		if _height_above_surface(from + along * far) <= 0.0:
 			found = true

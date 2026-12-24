@@ -41,7 +41,7 @@ var splashed: float = 0.0
 var course: Vector2 = Vector2.ZERO
 ## Water depth under the middle of the body.
 var water_depth: float = 0.0
-## True once the run is over for this body (sunk or stranded).
+## True once the run is over for this body (sunk, stranded or down the drain).
 var finished: bool = false
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -113,6 +113,19 @@ func _physics_process(delta: float) -> void:
 
 	_soak(delta)
 	_watch_for_the_end(delta)
+
+
+## Takes the body out of the water's hands and slides it into the storm drain.
+func go_down_drain(into: Vector3) -> void:
+	finished = true
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	set_physics_process(false)
+	var slide: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	slide.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	slide.tween_property(self, ^"global_position", into, tuning.drain_swallow_time)
+	slide.tween_callback(hide)
 
 
 ## Lift when fully under water, as a multiple of the body's weight, after sogginess.

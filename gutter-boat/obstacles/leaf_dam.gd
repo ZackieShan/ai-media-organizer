@@ -18,6 +18,7 @@ var _is_cleared: bool = false
 var _since_bake: float = 0.0
 var _leaves: Array[MeshInstance3D] = []
 var _leaf_drift: Array[Vector3] = []
+var _leaf_homes: Array[Transform3D] = []
 
 @onready var _body: StaticBody3D = $Body
 @onready var _collision: CollisionShape3D = $Body/Collision
@@ -69,6 +70,21 @@ func clear() -> void:
 	_body.collision_layer = 0
 	set_process(true)
 	cleared.emit()
+
+
+## Heaps the leaves back up, ready for the next boat.
+func restore() -> void:
+	if not _is_cleared:
+		return
+	_is_cleared = false
+	_hold = 1.0
+	set_process(false)
+	_collision.set_deferred(&"disabled", false)
+	_body.collision_layer = 1 | Stick.POKEABLE_LAYER
+	for index: int in _leaves.size():
+		_leaves[index].transform = _leaf_homes[index]
+		_leaves[index].visible = true
+	flow_changed.emit(self)
 
 
 func is_cleared() -> bool:
@@ -134,6 +150,7 @@ func _build_leaves() -> void:
 		)
 		add_child(leaf)
 		_leaves.append(leaf)
+		_leaf_homes.append(leaf.transform)
 		# Local -Z is downstream.
 		_leaf_drift.append(Vector3(
 			random.randf_range(-0.15, 0.15), random.randf_range(-0.04, 0.02), -random.randf_range(0.8, 1.8)

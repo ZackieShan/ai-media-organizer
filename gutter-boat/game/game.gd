@@ -1,6 +1,7 @@
 extends Node3D
-## The thin game loop. Ties the street, the water, the storm, the boat and the
-## camera together, launches boats, and handles the debug keys.
+## The thin game loop. Ties the street, the water, the storm, the obstacles,
+## the boat and the camera together. It launches boats, decides when a run is
+## over, and handles the launch key and the debug keys.
 
 @export var tuning: Tuning
 ## The scene launched as the boat. Swap in test_cube.tscn to tune the water with a plain block.
@@ -9,32 +10,36 @@ extends Node3D
 var _boat: FloatingBody = null
 ## How the current run ended, or empty while it is still going.
 var _outcome: String = ""
+## Boats lost down the storm drain so far. They turn up again in a later chapter.
+var _boats_down_drain: int = 0
 
 @onready var _street: Street = $Street
 @onready var _storm: Storm = $Storm
 @onready var _water: FlowField = $Water
 @onready var _arrows: FlowDebugArrows = $Water/DebugArrows
+@onready var _leaf_dam: LeafDam = $LeafDam
+@onready var _drain: StormDrain = $StormDrain
 @onready var _camera: FollowCamera = $Camera
 @onready var _readout: Label = $Hud/Readout
+@onready var _message: Label = $Hud/Message
 
 
 func _ready() -> void:
+	_drain.swallowed.connect(_on_drain_swallowed)
 	launch()
 
 
 func _physics_process(_delta: float) -> void:
-	if _boat == null:
+	if _boat == null or not _outcome.is_empty():
 		return
-	# Until the storm drain exists, a boat that reaches the end of the block
-	# (or falls off the world) is swapped for a fresh one at the top.
-	var finished: bool = _boat.course.x >= _street.length - tuning.finish_margin
-	var lost: bool = _boat.global_position.y < _street.position_at(_street.length).y - 2.0
-	if _outcome.is_empty() and (finished or lost):
-		launch()
+	# Safety net: a boat that somehow leaves the street is simply lost.
+	if _boat.global_position.y < _street.position_at(_street.length).y - 2.0:
+		_end_run("Your boat is lost.")
 
 
 func _process(_delta: float) -> void:
 	_readout.text = _readout_text()
+	_message.text = _message_text()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -42,6 +47,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed:
 		return
 	match key.keycode:
+		KEY_SPACE:
+			if not key.echo:
+				launch()
 		KEY_UP:
 			_storm.nudge(1.0)
 		KEY_DOWN:
@@ -49,9 +57,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_T:
 			if not key.echo:
 				_storm.toggle_auto()
-		KEY_R:
-			if not key.echo:
-				launch()
 		KEY_F1:
 			if not key.echo:
 				_arrows.visible = not _arrows.visible
@@ -67,6 +72,7 @@ func launch() -> void:
 	if _storm.is_over():
 		# The rain had stopped, so this boat starts a new day.
 		_storm.restart()
+	_leaf_dam.restore()
 	_boat = boat_scene.instantiate() as FloatingBody
 	_boat.tuning = tuning
 	_boat.flow = _water
@@ -84,12 +90,25 @@ func launch() -> void:
 	_camera.follow(_boat, true)
 
 
+func _end_run(outcome: String) -> void:
+	if _outcome.is_empty():
+		_outcome = outcome
+
+
 func _on_boat_sank() -> void:
-	_outcome = "Sank"
+	_end_run("Your boat sank.")
 
 
 func _on_boat_stranded() -> void:
-	_outcome = "Stranded"
+	_end_run("Your boat is stranded.")
+
+
+func _on_drain_swallowed(body: Node3D) -> void:
+	if body != _boat or not _outcome.is_empty():
+		return
+	_boats_down_drain += 1
+	_boat.go_down_drain(_drain.throat())
+	_end_run("Your boat went down the storm drain.")
 
 
 func _toggle_fullscreen() -> void:
@@ -98,6 +117,14 @@ func _toggle_fullscreen() -> void:
 		window.mode = Window.MODE_MAXIMIZED
 	else:
 		window.mode = Window.MODE_FULLSCREEN
+
+
+func _message_text() -> String:
+	if _outcome.is_empty():
+		return ""
+	if _storm.is_over():
+		return "%s\nThe rain has stopped. Press Space for a new day." % _outcome
+	return "%s\nPress Space to launch a new boat." % _outcome
 
 
 func _readout_text() -> String:
@@ -114,16 +141,15 @@ func _readout_text() -> String:
 		int(Engine.get_frames_per_second()),
 	]
 	if _boat != null:
-		lines += "\n%s   %.1f of %.0f m   %.2f m/s   soggy %d%%" % [
+		lines += "\n%s   %.1f of %.0f m   %.2f m/s   soggy %d%%   boats down the drain: %d" % [
 			_boat.material.display_name,
 			_boat.course.x,
 			_street.length,
 			_boat.linear_velocity.length(),
 			int(round(_boat.sogginess * 100.0)),
+			_boats_down_drain,
 		]
-		if not _outcome.is_empty():
-			lines += "   %s. Press R for a fresh boat" % _outcome
-	lines += "\nR relaunch   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
+	lines += "\nSpace new boat   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
 	return lines
 
 
