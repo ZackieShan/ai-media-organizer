@@ -1,0 +1,16 @@
+class_name FlowSample
+extends RefCounted
+## What the water is doing at one spot. Returned by FlowField.
+
+## Distance along the gutter, in metres from the top of the block.
+var distance: float = 0.0
+## Offset from the curb face out toward the road.
+var offset: float = 0.0
+## World height of the ground here.
+var ground_y: float = 0.0
+## World height of the water surface here, waves included.
+var surface_y: float = 0.0
+## Water depth here. Zero where the ground is dry.
+var depth: float = 0.0
+## Current velocity here. Zero where the ground is dry.
+var velocity: Vector3 = Vector3.ZERO

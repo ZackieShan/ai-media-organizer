@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Tuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/tuning.gd" id="1_tuning"]
+[ext_resource type="Script" path="res://boat/boat_material.gd" id="2_material"]
+
+[sub_resource type="Resource" id="Material_test_block"]
+script = ExtResource("2_material")
+display_name = "Test block"
+buoyancy = 2.5
+weight = 0.35
+stability = 0.35
+soak_rate = 0.0
+
+[resource]
+script = ExtResource("1_tuning")
+test_block = SubResource("Material_test_block")

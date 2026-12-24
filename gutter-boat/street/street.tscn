@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://street/street.gd" id="1_street"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[sub_resource type="Curve3D" id="Curve3D_gutter"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.46666667, 0.089999996, 4.3333335, 0.46666667, -0.089999996, -4.3333335, 0, 0.84, 0, 0.14999999, 0.09333333, 4.5, -0.14999999, -0.09333333, -4.5, 1.4, 0.57, -13, 0.13333333, 0.095, 4.5, -0.13333333, -0.095, -4.5, -0.9, 0.28, -27, -0.5, 0.093333334, 4.3333335, 0.5, -0.093333334, -4.3333335, 0.6, 0, -40),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_street"]
+friction = 0.8
+
+[node name="Street" type="Node3D"]
+script = ExtResource("1_street")
+tuning = ExtResource("2_tuning")
+
+[node name="GutterPath" type="Path3D" parent="."]
+curve = SubResource("Curve3D_gutter")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+
+[node name="Body" type="StaticBody3D" parent="."]
+physics_material_override = SubResource("PhysicsMaterial_street")
+
+[node name="Collision" type="CollisionShape3D" parent="Body"]
