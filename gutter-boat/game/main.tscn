@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://water/water.tscn" id="5_water"]
 [ext_resource type="PackedScene" path="res://camera/follow_camera.tscn" id="6_camera"]
 [ext_resource type="PackedScene" path="res://boat/paper_boat.tscn" id="7_boat"]
+[ext_resource type="Script" path="res://input/pointer_input.gd" id="8_pointer"]
+[ext_resource type="PackedScene" path="res://stick/stick.tscn" id="9_stick"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_rainy"]
 sky_top_color = Color(0.3, 0.4, 0.56, 1)
@@ -52,6 +54,13 @@ storm = NodePath("../Storm")
 [node name="Camera" parent="." node_paths=PackedStringArray("street") instance=ExtResource("6_camera")]
 street = NodePath("../Street")
 
+[node name="Pointer" type="Node" parent="."]
+script = ExtResource("8_pointer")
+
+[node name="Stick" parent="." node_paths=PackedStringArray("flow", "pointer") instance=ExtResource("9_stick")]
+flow = NodePath("../Water")
+pointer = NodePath("../Pointer")
+
 [node name="Hud" type="CanvasLayer" parent="."]
 
 [node name="Readout" type="Label" parent="Hud"]
@@ -63,4 +72,5 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.14, 1)
 theme_override_constants/outline_size = 14
 theme_override_font_sizes/font_size = 44
+mouse_filter = 2
 text = "Storm"

@@ -123,6 +123,40 @@ extends Resource
 ## Extra spin damping a fully stable hull gets while wet.
 @export_range(0.0, 20.0, 0.1) var stability_spin_damping: float = 4.0
 
+@export_group("Stick")
+## How far from the camera the stick can reach.
+@export_range(0.5, 10.0, 0.1, "suffix:m") var stick_reach: float = 2.6
+## How high above the water the stick's tip waits.
+@export_range(0.0, 0.5, 0.005, "suffix:m") var stick_hover: float = 0.07
+## How long a jab takes to go down and come back.
+@export_range(0.05, 1.0, 0.01, "suffix:s") var stick_jab_time: float = 0.22
+## How hard a poke's ring pushes the water outward.
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var poke_push: float = 2.4
+## Height of a poke's ring.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var poke_height: float = 0.012
+## How fast a poke's ring spreads.
+@export_range(0.1, 5.0, 0.05, "suffix:m/s") var poke_ring_speed: float = 0.9
+## Thickness of a poke's ring.
+@export_range(0.01, 0.5, 0.005, "suffix:m") var poke_ring_thickness: float = 0.08
+## How long a poke's ring lasts.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var poke_life: float = 0.7
+## How hard a dragged wave pushes the water along.
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wave_push: float = 2.0
+## Height of a dragged wave.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var wave_height: float = 0.014
+## How fast a dragged wave travels.
+@export_range(0.1, 5.0, 0.05, "suffix:m/s") var wave_speed: float = 1.1
+## Thickness of a dragged wave's crest.
+@export_range(0.01, 0.5, 0.005, "suffix:m") var wave_thickness: float = 0.07
+## Half the length of a dragged wave's front.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var wave_half_length: float = 0.2
+## How long a dragged wave lasts.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var wave_life: float = 0.9
+## How far the stick must drag across the water to send each wave.
+@export_range(0.02, 1.0, 0.01, "suffix:m") var wave_spacing: float = 0.14
+## Pokes and waves reach full strength in water at least this deep.
+@export_range(0.005, 0.1, 0.001, "suffix:m") var pulse_full_depth: float = 0.02
+
 @export_group("Sogginess")
 ## Share of its lift a hull keeps when soaked through. Low enough and it sinks.
 @export_range(0.0, 1.0, 0.01) var soggy_lift: float = 0.15

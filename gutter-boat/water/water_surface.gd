@@ -55,6 +55,30 @@ func _update_shader() -> void:
 	_material.set_shader_parameter(&"streak_strength", tuning.streak_strength)
 	_material.set_shader_parameter(&"roughness", tuning.water_roughness)
 	_material.set_shader_parameter(&"facet_contrast", tuning.facet_contrast)
+	_material.set_shader_parameter(&"pulse_full_depth", tuning.pulse_full_depth)
+	_update_pulses()
+
+
+## Hands the stick's disturbances to the shader so the surface shows them.
+func _update_pulses() -> void:
+	var shapes: PackedVector4Array = PackedVector4Array()
+	var states: PackedVector4Array = PackedVector4Array()
+	shapes.resize(FlowField.MAX_PULSES)
+	states.resize(FlowField.MAX_PULSES)
+	var index: int = 0
+	for pulse: FlowPulse in flow.pulses():
+		shapes[index] = Vector4(
+			pulse.origin.x, pulse.origin.z, pulse.direction.x, pulse.direction.z
+		)
+		states[index] = Vector4(
+			pulse.front(),
+			pulse.height * pulse.fade(),
+			pulse.thickness,
+			0.0 if pulse.is_ring() else pulse.half_length,
+		)
+		index += 1
+	_material.set_shader_parameter(&"pulse_shape", shapes)
+	_material.set_shader_parameter(&"pulse_state", states)
 
 
 ## Builds the strip. Every corner sits at the height of the gutter's low line

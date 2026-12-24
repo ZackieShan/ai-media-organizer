@@ -37,8 +37,17 @@ uniform float streak_strength = 0.6;
 uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
 
+// Stick disturbances, the same ones the flow field feels.
+const int PULSES = 8;
+// origin x, origin z, direction x, direction z
+uniform vec4 pulse_shape[PULSES];
+// distance travelled, height now, crest thickness, half length (0 for a ring)
+uniform vec4 pulse_state[PULSES];
+uniform float pulse_full_depth = 0.02;
+
 varying vec2 course;
 varying float still_depth;
+varying float pulse_lift;
 
 float wave_at(float distance_along, float offset, float depth) {
 	float height = min(wave_height, depth * wave_depth_limit);
@@ -46,6 +55,33 @@ float wave_at(float distance_along, float offset, float depth) {
 	float chop = sin(TAU * (distance_along - chop_speed * flow_time) / chop_length - offset * 5.0);
 	float ripple = sin(TAU * (distance_along - flow_speed * flow_time) / ripple_length + offset * 17.0);
 	return height * (0.6 * riffle + 0.4 * chop + ripple_share * ripple);
+}
+
+float pulses_at(vec2 at) {
+	float total = 0.0;
+	for (int i = 0; i < PULSES; i++) {
+		float height = pulse_state[i].y;
+		if (height <= 0.0) {
+			continue;
+		}
+		vec2 from_origin = at - pulse_shape[i].xy;
+		float thickness = pulse_state[i].z;
+		float crest;
+		if (pulse_state[i].w <= 0.0) {
+			float miss = length(from_origin) - pulse_state[i].x;
+			crest = exp(-miss * miss / (thickness * thickness));
+		} else {
+			vec2 direction = pulse_shape[i].zw;
+			float along = dot(from_origin, direction);
+			float across_squared = max(dot(from_origin, from_origin) - along * along, 0.0);
+			float miss = along - pulse_state[i].x;
+			float half_length = pulse_state[i].w;
+			crest = exp(-miss * miss / (thickness * thickness))
+					* exp(-across_squared / (half_length * half_length));
+		}
+		total += height * crest;
+	}
+	return total;
 }
 
 float hash(vec2 cell) {
@@ -70,7 +106,9 @@ float streaks(vec2 at) {
 void vertex() {
 	course = UV;
 	still_depth = water_level - UV2.x;
-	VERTEX.y += water_level + wave_at(UV.x, UV.y, max(still_depth, 0.0));
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	pulse_lift = pulses_at(world.xz) * clamp(still_depth / pulse_full_depth, 0.0, 1.0);
+	VERTEX.y += water_level + wave_at(UV.x, UV.y, max(still_depth, 0.0)) + pulse_lift;
 }
 
 void fragment() {
@@ -99,6 +137,8 @@ void fragment() {
 	}
 	foam *= streak_strength * smoothstep(0.004, 0.02, depth);
 	foam = max(foam, 1.0 - smoothstep(0.0, shore_foam_depth, depth));
+	// The crest of a poke ring or dragged wave shows as foam.
+	foam = max(foam, 0.8 * smoothstep(0.005, 0.011, pulse_lift));
 	foam = clamp(foam, 0.0, 1.0);
 
 	vec3 water = mix(shallow_color, deep_color, deepness);

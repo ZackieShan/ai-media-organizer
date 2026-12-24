@@ -8,6 +8,9 @@ extends Node3D
 ## fastest where the water is deepest, with a gentle pull back toward the low
 ## line and a slow sideways wander so nothing rides on rails.
 
+## The most stick disturbances alive at once. Matches the water shader.
+const MAX_PULSES: int = 8
+
 @export var tuning: Tuning
 @export var street: Street
 @export var storm: Storm
@@ -16,6 +19,7 @@ extends Node3D
 var time: float = 0.0
 
 var _storm: float = 0.0
+var _pulses: Array[FlowPulse] = []
 
 
 func _ready() -> void:
@@ -25,6 +29,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	time += delta
+	_age_pulses(delta)
 
 
 ## Storm strength the water is currently responding to.
@@ -71,7 +76,6 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 
 	result.wave_height = _wave_size(still_depth)
 	result.surface_y += result.wave_height * _wave_shape(distance, offset)
-	result.depth = maxf(result.surface_y - result.ground_y, 0.0)
 
 	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
 	var speed: float = channel_speed() * pow(depth_ratio, tuning.depth_speed_exponent)
@@ -82,7 +86,89 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	)
 	var sideways: float = speed * (pull + tuning.turbulence * _swirl(distance, offset))
 	result.velocity = street.tangent_at(distance) * speed + street.road_dir_at(distance) * sideways
+
+	if not _pulses.is_empty():
+		# Stick disturbances lift the surface and shove the current as they pass.
+		var at: Vector3 = street.to_world(distance, offset)
+		var room: float = clampf(still_depth / tuning.pulse_full_depth, 0.0, 1.0)
+		for pulse: FlowPulse in _pulses:
+			var strength: float = pulse.crest(at) * pulse.fade() * room
+			if strength < 0.002:
+				continue
+			result.surface_y += pulse.height * strength
+			result.wave_height += pulse.height * strength
+			result.velocity += pulse.push_direction(at) * pulse.push * strength
+
+	result.depth = maxf(result.surface_y - result.ground_y, 0.0)
 	return result
+
+
+## Pokes the water at a world position: a ring spreads out and pushes
+## anything floating nearby away from the spot.
+func poke(world_position: Vector3) -> void:
+	var pulse: FlowPulse = FlowPulse.new()
+	pulse.origin = world_position
+	pulse.life = tuning.poke_life
+	pulse.speed = tuning.poke_ring_speed
+	pulse.height = tuning.poke_height
+	pulse.push = tuning.poke_push
+	pulse.thickness = tuning.poke_ring_thickness
+	_add_pulse(pulse)
+
+
+## Sends a small wave across the water from a world position, travelling in
+## [param direction].
+func push_wave(world_position: Vector3, direction: Vector3) -> void:
+	var level: Vector3 = Vector3(direction.x, 0.0, direction.z)
+	if level.length() < 0.001:
+		return
+	var pulse: FlowPulse = FlowPulse.new()
+	pulse.origin = world_position
+	pulse.direction = level.normalized()
+	pulse.life = tuning.wave_life
+	pulse.speed = tuning.wave_speed
+	pulse.height = tuning.wave_height
+	pulse.push = tuning.wave_push
+	pulse.thickness = tuning.wave_thickness
+	pulse.half_length = tuning.wave_half_length
+	_add_pulse(pulse)
+
+
+## The stick disturbances alive right now, for the water surface to draw.
+func pulses() -> Array[FlowPulse]:
+	return _pulses
+
+
+func _add_pulse(pulse: FlowPulse) -> void:
+	if _pulses.size() >= MAX_PULSES:
+		_pulses.pop_front()
+	_pulses.append(pulse)
+
+
+func _age_pulses(delta: float) -> void:
+	if _pulses.is_empty():
+		return
+	var alive: Array[FlowPulse] = []
+	for pulse: FlowPulse in _pulses:
+		pulse.age += delta
+		if pulse.age >= pulse.life:
+			continue
+		# Disturbances ride downstream with the water they are in.
+		var course: Vector2 = street.to_course(pulse.origin)
+		var drift: Vector3 = _calm_velocity(course.x, course.y)
+		pulse.origin += Vector3(drift.x, 0.0, drift.z) * delta
+		alive.append(pulse)
+	_pulses = alive
+
+
+## The current with no waves, swirls or disturbances: what carries a pulse along.
+func _calm_velocity(distance: float, offset: float) -> Vector3:
+	var deepest: float = channel_depth()
+	var still_depth: float = deepest - street.profile_height(offset)
+	if still_depth <= 0.0:
+		return Vector3.ZERO
+	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
+	return street.tangent_at(distance) * channel_speed() * pow(depth_ratio, tuning.depth_speed_exponent)
 
 
 ## How tall the waves run in water this deep at the current storm strength.
