@@ -119,13 +119,15 @@ extends Resource
 ## How far back from the sidewalk the houses stand.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
 ## Colour of window glass.
-@export var window_color: Color = Color(0.5, 0.72, 0.88)
+@export var window_color: Color = Color(0.3, 0.38, 0.44)
 ## Colour of a window with a lamp on inside.
 @export var window_lit_color: Color = Color(1.0, 0.82, 0.45)
 ## Share of windows with a lamp on.
 @export_range(0.0, 1.0, 0.01) var window_lit_share: float = 0.25
 ## Flowers along the edge of each lawn.
 @export_range(0, 600, 1) var flower_count: int = 110
+## How many tufts of long grass stand along the lawn edges. 0 for none.
+@export_range(0, 6000, 10) var grass_tufts: int = 1400
 ## Distance along the gutter of the first streetlamp.
 @export_range(0.0, 40.0, 0.5, "suffix:m") var lamp_first_distance: float = 6.0
 ## Distance from one streetlamp to the next.

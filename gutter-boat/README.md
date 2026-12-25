@@ -294,8 +294,16 @@ far:
 - The camera has a lens: the far street is out of focus, which is what
   makes the boat read as small.
 
-Still blocks, to be modelled properly: houses, flowers, lamp posts, the
-tire, the car, frogs, rocks and floating junk.
+- Everything else that was a block is now a model made in Blender: three
+  houses with clapboards, porches and windows; a lamp post with a swept
+  arm; the fire hydrant with its flanges, bolts and caps; an old tyre with
+  a tread; the car and its wheels; a frog; four stones and a pebble for the
+  gravel; a drink can, a paper cup, a striped ball and a rubber duck;
+  daisies, tulips and tufts of long grass along the lawns. The garden hose
+  is a smooth hose with a brass end.
+
+Still simple: the clouds, the spray off the car's wheel and off the
+hydrant, and the kid, who is never seen.
 
 ## Art
 
@@ -313,6 +321,29 @@ rendered the three looks the diorama was chosen from:
     blender -b --python art/blender/build_scene.py -- diorama picture.png
     blender -b --python art/blender/build_scene.py -- lowpoly picture.png
     blender -b --python art/blender/build_scene.py -- story picture.png
+
+### The props
+
+`art/blender/build_props.py` builds every prop from nothing (no asset
+files) and writes each to `art/models/props/<name>.glb`:
+
+    blender -b --python art/blender/build_props.py -- art/models/props
+
+Then open the project in Godot, or run `godot --headless --path . --import`,
+to bring the new files in. Each prop is one mesh at real size, and its
+surfaces are named for their materials. The game fetches them by name
+through `Props` (`scenery/props.gd`) and repaints the named surfaces it
+wants to vary: `paint` on a house, the car, a can, a cup or a ball,
+`petal` on a flower, `glass_lit` for a window with a lamp on, `lens` on a
+street lamp. To change a shape, edit its function in the script and run
+it again. To swap in a model made by hand, save it over the `.glb` with
+the same material names.
+
+The props are imported with Godot's automatic simplifying turned off
+(`meshes/generate_lods=false` in each `.import` file), because it chewed
+up the wheels and tyre treads. Keep that setting for any new prop.
+
+### The street
 
 The three pictures are in `art/looks/`. Add `--draft` for a quick small picture. `art/blender/gutter_street.blend` is
 the diorama scene saved, to open and work on in Blender. The same script
@@ -402,7 +433,8 @@ After milestone one:
 - [x] Lifting a stranded boat back in, at a price
 - [x] Things to tie with: fishing line, butcher's twine, yo-yo string, super glue
 - [x] First pass at a realistic look: street, water, boat parts, leaves, lens
-- [ ] Realistic models for what is still blocks: houses, flowers, lamps, tire, car, frogs, rocks, junk
+- [x] Blender models for what was still blocks: houses, flowers, grass, lamps, hydrant, tyre, car, frog, rocks, junk
+- [ ] Sculpted or scanned models and painted textures, where the built-by-script ones fall short
 - [ ] More world effects: a second car lane, things washed in off the road
 - [x] Several gutters to work through, each with its own shape and trouble
 - [ ] More gutters, a night one among them, and things only one gutter has

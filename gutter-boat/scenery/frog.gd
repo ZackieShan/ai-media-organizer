@@ -6,8 +6,6 @@ extends Node3D
 
 enum State { SITTING, JUMPING_IN, SWIMMING, JUMPING_OUT }
 
-const GREEN: Color = Color(0.3, 0.72, 0.22)
-const BELLY: Color = Color(0.95, 0.92, 0.55)
 
 @export var tuning: Tuning
 @export var street: Street
@@ -121,21 +119,5 @@ func _level(vector: Vector3) -> Vector3:
 
 
 func _build() -> void:
-	var lump: SphereMesh = SphereMesh.new()
-	lump.radius = 1.0
-	lump.height = 2.0
-	lump.radial_segments = 6
-	lump.rings = 3
-	_add_part(Debris.shaped(lump, GREEN), Vector3(0.0, 0.02, 0.0), Vector3(0.028, 0.02, 0.036))
-	_add_part(Debris.shaped(lump, BELLY), Vector3(0.0, 0.012, -0.012), Vector3(0.022, 0.012, 0.024))
-	for side: float in [-1.0, 1.0]:
-		_add_part(Debris.shaped(lump, BELLY), Vector3(side * 0.014, 0.038, -0.02), Vector3.ONE * 0.008)
-		_add_part(Debris.shaped(lump, Color(0.05, 0.05, 0.05)), Vector3(side * 0.016, 0.04, -0.025), Vector3.ONE * 0.004)
-		_add_part(Debris.shaped(lump, GREEN), Vector3(side * 0.03, 0.01, 0.02), Vector3(0.012, 0.009, 0.024))
-
-
-func _add_part(mesh: ArrayMesh, at: Vector3, size: Vector3) -> void:
-	var part: MeshInstance3D = MeshInstance3D.new()
-	part.mesh = mesh
-	part.transform = Transform3D(Basis.from_scale(size), at)
-	add_child(part)
+	# Modelled in Blender, sitting, facing -Z.
+	add_child(Props.instance(&"frog"))

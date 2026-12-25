@@ -1,0 +1,64 @@
+class_name Props
+extends RefCounted
+## The models made in Blender (art/blender/build_props.py, written out to
+## art/models/props), fetched by name. Each is one mesh at real size. Its
+## surfaces are named after their materials, so a script can repaint one,
+## "paint" on a car or "petal" on a flower, without knowing the mesh.
+
+const FOLDER: String = "res://art/models/props/"
+
+static var _meshes: Dictionary[StringName, Mesh] = {}
+
+
+## The mesh of the prop called [param prop]. Shared: do not change it.
+static func mesh(prop: StringName) -> Mesh:
+	if not _meshes.has(prop):
+		var scene: PackedScene = load(FOLDER + String(prop) + ".glb") as PackedScene
+		var root: Node = scene.instantiate()
+		var found: MeshInstance3D = _first_mesh(root)
+		_meshes[prop] = found.mesh
+		root.free()
+	return _meshes[prop]
+
+
+## A new node showing the prop called [param prop].
+static func instance(prop: StringName) -> MeshInstance3D:
+	var made: MeshInstance3D = MeshInstance3D.new()
+	made.mesh = mesh(prop)
+	return made
+
+
+## Which surface of [param of] is made of the material called [param surface], or -1.
+static func surface(of: Mesh, surface_name: String) -> int:
+	for index: int in of.get_surface_count():
+		var material: Material = of.surface_get_material(index)
+		if material != null and material.resource_name == surface_name:
+			return index
+	return -1
+
+
+## Shows [param material] on one named surface of this node only.
+static func paint(on: MeshInstance3D, surface_name: String, material: Material) -> void:
+	var index: int = surface(on.mesh, surface_name)
+	if index >= 0:
+		on.set_surface_override_material(index, material)
+
+
+## A copy of the material a named surface was given in Blender, to recolour.
+static func material(prop: StringName, surface_name: String) -> StandardMaterial3D:
+	var of: Mesh = mesh(prop)
+	var index: int = surface(of, surface_name)
+	if index < 0:
+		return StandardMaterial3D.new()
+	return of.surface_get_material(index).duplicate() as StandardMaterial3D
+
+
+static func _first_mesh(node: Node) -> MeshInstance3D:
+	var here: MeshInstance3D = node as MeshInstance3D
+	if here != null:
+		return here
+	for child: Node in node.get_children():
+		var found: MeshInstance3D = _first_mesh(child)
+		if found != null:
+			return found
+	return null

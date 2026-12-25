@@ -14,10 +14,10 @@ const MATERIAL_IDS: Dictionary[Kind, StringName] = {
 	Kind.CUP: &"paper_cup",
 	Kind.DUCK: &"rubber_duck",
 }
-const TWIG_COLORS: Array[Color] = [Color(0.3, 0.2, 0.12), Color(0.22, 0.16, 0.1), Color(0.38, 0.27, 0.16)]
-const BALL_COLORS: Array[Color] = [Color(0.92, 0.14, 0.12), Color(0.98, 0.78, 0.1), Color(0.15, 0.6, 0.95)]
-const CAN_COLORS: Array[Color] = [Color(0.1, 0.65, 0.6), Color(0.85, 0.2, 0.3), Color(0.95, 0.5, 0.1)]
-const CUP_COLORS: Array[Color] = [Color(0.9, 0.88, 0.82), Color(0.85, 0.3, 0.25)]
+const TWIG_COLORS: Array[Color] = [Color(0.2, 0.14, 0.09), Color(0.15, 0.11, 0.08), Color(0.26, 0.19, 0.12)]
+const BALL_COLORS: Array[Color] = [Color(0.7, 0.1, 0.08), Color(0.85, 0.62, 0.08), Color(0.1, 0.36, 0.62)]
+const CAN_COLORS: Array[Color] = [Color(0.08, 0.42, 0.4), Color(0.6, 0.08, 0.1), Color(0.8, 0.4, 0.06)]
+const CUP_COLORS: Array[Color] = [Color(0.86, 0.84, 0.78), Color(0.65, 0.16, 0.12), Color(0.12, 0.3, 0.5)]
 
 ## Rounded and smooth (the diorama look) or flat facets (the low-poly look).
 static var soft: bool = true
@@ -37,9 +37,9 @@ func _ready() -> void:
 		Kind.BALL:
 			_build_ball(random)
 		Kind.CAN:
-			_build_tube(0.033, 0.033, 0.122, CAN_COLORS[variety % CAN_COLORS.size()], 1.0)
+			_build_tube(&"soda_can", 0.033, 0.033, 0.122, CAN_COLORS[variety % CAN_COLORS.size()], 1.0)
 		Kind.CUP:
-			_build_tube(0.042, 0.028, 0.095, CUP_COLORS[variety % CUP_COLORS.size()], 0.3)
+			_build_tube(&"paper_cup", 0.042, 0.028, 0.095, CUP_COLORS[variety % CUP_COLORS.size()], 0.3)
 		Kind.DUCK:
 			_build_duck()
 	super._ready()
@@ -86,22 +86,14 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	var length: float = random.randf_range(0.18, 0.34)
 	var radius: float = random.randf_range(0.005, 0.008)
 	var color: Color = TWIG_COLORS[variety % TWIG_COLORS.size()]
-	var stem: CylinderMesh = CylinderMesh.new()
-	stem.top_radius = radius * 0.55
-	stem.bottom_radius = radius
-	stem.height = length
-	stem.radial_segments = 5
-	stem.rings = 1
-	# A cylinder stands along Y. Lay it along the body's length, which is Z.
-	_add_mesh(shaped(stem, color), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-	var sprig: CylinderMesh = CylinderMesh.new()
-	sprig.top_radius = radius * 0.3
-	sprig.bottom_radius = radius * 0.6
-	sprig.height = length * 0.35
-	sprig.radial_segments = 4
-	sprig.rings = 1
-	var lean: Basis = Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, 0.7)
-	_add_mesh(shaped(sprig, color), Transform3D(lean, Vector3(length * 0.1, 0.0, length * 0.12)))
+	# The same crooked, barked twig the boats are built from, and a sprig off it.
+	var bark: ShaderMaterial = PartLook.look(PartLook.BARK, color)
+	var pith: ShaderMaterial = PartLook.look(PartLook.WOOD, PartLook.PITH)
+	_add_mesh(PartLook.twig_mesh(length, radius, variety, bark, pith), Transform3D.IDENTITY)
+	_add_mesh(
+		PartLook.twig_mesh(length * 0.35, radius * 0.55, variety + 1, bark, pith),
+		Transform3D(Basis(Vector3.UP, 0.7), Vector3(length * 0.1, 0.0, length * 0.12)),
+	)
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(radius * 2.0, radius * 2.0, length)
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -115,12 +107,7 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 
 func _build_ball(random: RandomNumberGenerator) -> void:
 	var radius: float = random.randf_range(0.045, 0.06)
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = radius
-	ball.height = radius * 2.0
-	ball.radial_segments = 8
-	ball.rings = 4
-	_add_mesh(shaped(ball, BALL_COLORS[variety % BALL_COLORS.size()]), Transform3D.IDENTITY)
+	_add_prop(&"rubber_ball", Transform3D(Basis.from_scale(Vector3.ONE * radius), Vector3.ZERO), BALL_COLORS[variety % BALL_COLORS.size()])
 	var shape: SphereShape3D = SphereShape3D.new()
 	shape.radius = radius
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -138,19 +125,8 @@ func _build_ball(random: RandomNumberGenerator) -> void:
 
 
 func _build_duck() -> void:
-	var yellow: Color = Color(1.0, 0.84, 0.1)
-	var lump: SphereMesh = SphereMesh.new()
-	lump.radius = 1.0
-	lump.height = 2.0
-	lump.radial_segments = 7
-	lump.rings = 4
-	# The duck faces down the body's -Z.
-	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.036, 0.028, 0.048)), Vector3.ZERO))
-	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3.ONE * 0.022), Vector3(0.0, 0.038, -0.03)))
-	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.02, 0.012, 0.016)), Vector3(0.0, 0.018, 0.045)))
-	_add_mesh(Debris.shaped(lump, Color(1.0, 0.45, 0.1)), Transform3D(Basis.from_scale(Vector3(0.012, 0.006, 0.014)), Vector3(0.0, 0.034, -0.054)))
-	for side: float in [-1.0, 1.0]:
-		_add_mesh(Debris.shaped(lump, Color(0.05, 0.05, 0.05)), Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(side * 0.016, 0.046, -0.044)))
+	# Modelled in Blender. The duck faces down the body's -Z.
+	_add_mesh(Props.mesh(&"rubber_duck"), Transform3D.IDENTITY)
 	var shape: SphereShape3D = SphereShape3D.new()
 	shape.radius = 0.034
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -166,16 +142,11 @@ func _build_duck() -> void:
 ## volume that still keeps water out: all of it for a sealed can, little for
 ## an open cup.
 func _build_tube(
-	top_radius: float, bottom_radius: float, height: float, color: Color, flooded: float
+	prop: StringName, top_radius: float, bottom_radius: float, height: float, color: Color, flooded: float
 ) -> void:
-	var tube: CylinderMesh = CylinderMesh.new()
-	tube.top_radius = top_radius
-	tube.bottom_radius = bottom_radius
-	tube.height = height
-	tube.radial_segments = 8
-	tube.rings = 1
+	# The model stands upright. Lay it along the body's length, which is Z.
 	var laid: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-	_add_mesh(shaped(tube, color), laid)
+	_add_prop(prop, laid, color)
 	var shape: CylinderShape3D = CylinderShape3D.new()
 	shape.radius = maxf(top_radius, bottom_radius)
 	shape.height = height
@@ -189,7 +160,17 @@ func _build_tube(
 	])
 
 
-func _add_mesh(mesh: ArrayMesh, placed: Transform3D) -> void:
+## Shows one of the Blender models with its "paint" surface in this colour.
+func _add_prop(prop: StringName, placed: Transform3D, color: Color) -> void:
+	var instance: MeshInstance3D = Props.instance(prop)
+	instance.transform = placed
+	var paint: StandardMaterial3D = Props.material(prop, "paint")
+	paint.albedo_color = color
+	Props.paint(instance, "paint", paint)
+	add_child(instance)
+
+
+func _add_mesh(mesh: Mesh, placed: Transform3D) -> void:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.transform = placed

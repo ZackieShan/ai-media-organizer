@@ -18,18 +18,10 @@ func _ready() -> void:
 		Basis(Vector3.UP, hash(course) % 628 * 0.01),
 		street.to_world(course.x, course.y, ground + radius * 0.5),
 	)
-	var stone: SphereMesh = SphereMesh.new()
-	stone.radius = radius
-	stone.height = radius * 2.0
-	stone.radial_segments = 14
-	stone.rings = 7
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = Color(0.5, 0.49, 0.53)
-	look.roughness = 0.35
-	stone.material = look
-	var mesh: MeshInstance3D = MeshInstance3D.new()
-	mesh.mesh = stone
-	mesh.scale = Vector3(1.15, 0.75, 0.9)
+	# One of four stones modelled in Blender, each set down its own way round.
+	var kinds: Array[StringName] = [&"rock_a", &"rock_b", &"rock_c", &"rock_d"]
+	var mesh: MeshInstance3D = Props.instance(kinds[absi(hash(course)) % kinds.size()])
+	mesh.scale = Vector3.ONE * radius
 	add_child(mesh)
 
 	var body: StaticBody3D = StaticBody3D.new()

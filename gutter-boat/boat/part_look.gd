@@ -37,7 +37,7 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 				head.material = _stuff(looks, MATCH, MATCH_HEAD)
 				_add(root, head, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, -kind.length * 0.5))
 			else:
-				_add(root, _twig(kind, variety, _stuff(looks, BARK, kind.color), _stuff(looks, WOOD, PITH)))
+				_add(root, twig_mesh(kind.length, kind.width * 0.5, variety, _stuff(looks, BARK, kind.color), _stuff(looks, WOOD, PITH)))
 		BoatPart.Shape.PLANK:
 			var wood: ShaderMaterial = _stuff(looks, WOOD, kind.color)
 			var strip: BoxMesh = BoxMesh.new()
@@ -101,12 +101,11 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 
 ## A twig: not straight, not round, not the same thickness all along, with
 ## a pale broken end. No two are alike.
-static func _twig(kind: BoatPart, variety: int, bark: Material, pith: Material) -> ArrayMesh:
+static func twig_mesh(length: float, radius: float, variety: int, bark: Material, pith: Material) -> ArrayMesh:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 1000 + variety * 37
 	var rings: int = 14
 	var sides: int = 10
-	var radius: float = kind.width * 0.5
 	var bend: Vector2 = Vector2(random.randf_range(-1.0, 1.0), random.randf_range(-0.3, 0.3)) * radius * 0.35
 	var knot_at: float = random.randf_range(0.25, 0.75)
 	var middles: PackedVector3Array = PackedVector3Array()
@@ -114,7 +113,7 @@ static func _twig(kind: BoatPart, variety: int, bark: Material, pith: Material) 
 	for ring: int in rings + 1:
 		var along: float = float(ring) / float(rings)
 		var sway: float = sin(along * PI)
-		middles.append(Vector3(bend.x * sway, bend.y * sway, (along - 0.5) * kind.length))
+		middles.append(Vector3(bend.x * sway, bend.y * sway, (along - 0.5) * length))
 		var knot: float = exp(-pow((along - knot_at) * 14.0, 2.0)) * 0.22
 		widths.append(radius * (lerpf(1.0, 0.8, along) + knot + random.randf_range(-0.05, 0.05)))
 	var surface: SurfaceTool = SurfaceTool.new()
@@ -182,6 +181,12 @@ static func leaf_look(color: Color, soak: float = 0.0) -> ShaderMaterial:
 	look.set_shader_parameter(&"color", color)
 	look.set_shader_parameter(&"soak", soak)
 	return look
+
+
+## One of the things parts are made of (BARK, WOOD and so on) in a colour,
+## for anything else in the game made of the same stuff.
+static func look(stuff: int, color: Color) -> ShaderMaterial:
+	return _stuff([], stuff, color)
 
 
 ## One of the materials parts are made of, remembered so it can be soaked and tinted.

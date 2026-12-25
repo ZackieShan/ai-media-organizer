@@ -48,12 +48,8 @@ func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 func _scatter_stones() -> void:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 31
-	var stone: BoxMesh = BoxMesh.new()
-	stone.size = Vector3.ONE
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.8
-	stone.material = material
+	# Each stone is the pebble modelled in Blender, tinted and turned.
+	var stone: Mesh = Props.mesh(&"pebble")
 	var stones: MultiMesh = MultiMesh.new()
 	stones.transform_format = MultiMesh.TRANSFORM_3D
 	stones.use_colors = true
@@ -73,7 +69,8 @@ func _scatter_stones() -> void:
 			random.randf_range(-0.5, 0.5), random.randf_range(0.0, TAU), random.randf_range(-0.5, 0.5)
 		))
 		stones.set_instance_transform(index, Transform3D(turn.scaled_local(size), at))
-		stones.set_instance_color(index, STONE_COLORS[index % STONE_COLORS.size()].srgb_to_linear())
+		# The pebble has its own mottling. This is only a tint, so keep it light.
+		stones.set_instance_color(index, STONE_COLORS[index % STONE_COLORS.size()].lightened(0.55).srgb_to_linear())
 	_stones.top_level = true
 	_stones.global_transform = Transform3D.IDENTITY
 	_stones.multimesh = stones

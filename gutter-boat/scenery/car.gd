@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	_distance += tuning.car_speed * delta
 	_place()
 	for wheel: MeshInstance3D in _wheels:
-		wheel.rotate_object_local(Vector3.UP, -tuning.car_speed * delta / WHEEL_RADIUS)
+		wheel.rotate_object_local(Vector3.RIGHT, -tuning.car_speed * delta / WHEEL_RADIUS)
 	_splash()
 	if _distance > street.length + 15.0:
 		_driving = false
@@ -111,48 +111,18 @@ func _splash() -> void:
 
 
 func _build() -> void:
-	_paint = StandardMaterial3D.new()
-	_paint.roughness = 0.25
-	_paint.metallic_specular = 0.7
-	var dark: StandardMaterial3D = StandardMaterial3D.new()
-	dark.albedo_color = Color(0.07, 0.07, 0.09)
-	dark.roughness = 0.7
-	var glass: StandardMaterial3D = StandardMaterial3D.new()
-	glass.albedo_color = Color(0.55, 0.75, 0.85)
-	glass.roughness = 0.1
-	var lamp: StandardMaterial3D = StandardMaterial3D.new()
-	lamp.albedo_color = Color(1.0, 0.97, 0.8)
-	lamp.emission_enabled = true
-	lamp.emission = Color(1.0, 0.95, 0.75)
-	lamp.emission_energy_multiplier = 3.0
-	var tail: StandardMaterial3D = StandardMaterial3D.new()
-	tail.albedo_color = Color(0.9, 0.1, 0.1)
-	tail.emission_enabled = true
-	tail.emission = Color(1.0, 0.1, 0.05)
-	tail.emission_energy_multiplier = 1.5
-
-	# Forward is -Z, the way the water runs. X is out toward the far side.
-	_add_box(Vector3(WIDTH, 0.5, LENGTH), Vector3(0.0, 0.47, 0.0), _paint)
-	_add_box(Vector3(WIDTH - 0.16, 0.46, LENGTH * 0.5), Vector3(0.0, 0.94, 0.25), _paint)
-	_add_box(Vector3(WIDTH - 0.12, 0.3, LENGTH * 0.5 - 0.3), Vector3(0.0, 0.92, 0.25), glass)
-	_add_box(Vector3(WIDTH - 0.3, 0.32, LENGTH * 0.5 + 0.02), Vector3(0.0, 0.92, 0.25), glass)
-	_add_box(Vector3(WIDTH + 0.04, 0.12, LENGTH + 0.08), Vector3(0.0, 0.27, 0.0), dark)
+	# The body and the wheels are modelled in Blender. Forward is -Z, the
+	# way the water runs. X is out toward the far side.
+	var body: MeshInstance3D = Props.instance(&"car_body")
+	_paint = Props.material(&"car_body", "paint")
+	Props.paint(body, "paint", _paint)
+	add_child(body)
 	for side: float in [-1.0, 1.0]:
-		_add_box(Vector3(0.3, 0.12, 0.05), Vector3(side * 0.55, 0.55, -LENGTH * 0.5), lamp)
-		_add_box(Vector3(0.3, 0.1, 0.05), Vector3(side * 0.55, 0.58, LENGTH * 0.5), tail)
 		for end: float in [-1.0, 1.0]:
-			var tyre: CylinderMesh = CylinderMesh.new()
-			tyre.top_radius = WHEEL_RADIUS
-			tyre.bottom_radius = WHEEL_RADIUS
-			tyre.height = 0.2
-			tyre.radial_segments = 20
-			tyre.material = dark
-			var wheel: MeshInstance3D = MeshInstance3D.new()
-			wheel.mesh = tyre
-			wheel.transform = Transform3D(
-				Basis(Vector3.FORWARD, PI * 0.5).rotated(Vector3.UP, PI * 0.5),
-				Vector3(side * TRACK * 0.5, WHEEL_RADIUS, end * WHEELBASE * 0.5),
-			)
+			var wheel: MeshInstance3D = Props.instance(&"car_wheel")
+			# The wheel model is one unit across each way, its axle along X.
+			wheel.scale = Vector3(0.2, WHEEL_RADIUS, WHEEL_RADIUS)
+			wheel.position = Vector3(side * TRACK * 0.5, WHEEL_RADIUS, end * WHEELBASE * 0.5)
 			add_child(wheel)
 			_wheels.append(wheel)
 
@@ -184,13 +154,3 @@ func _build() -> void:
 	_spray.mesh = drop
 	_spray.emitting = false
 	add_child(_spray)
-
-
-func _add_box(size: Vector3, at: Vector3, material: StandardMaterial3D) -> void:
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	box.material = material
-	var part: MeshInstance3D = MeshInstance3D.new()
-	part.mesh = box
-	part.position = at
-	add_child(part)

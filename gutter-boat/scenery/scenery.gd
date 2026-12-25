@@ -1,8 +1,9 @@
 class_name Scenery
 extends Node3D
-## The neighbourhood around the gutter: brightly painted houses, flowers
-## along the lawns and streetlamps. The lamps are off by day. Placeholder
-## art, built in code. Nothing here touches the water or the boats.
+## The neighbourhood around the gutter: painted houses, flowers and long
+## grass along the lawns, and streetlamps. The lamps are off by day. The
+## models come from Blender (see Props). Nothing here touches the water
+## or the boats.
 
 @export var tuning: Tuning
 @export var street: Street
@@ -33,9 +34,6 @@ func _process(delta: float) -> void:
 
 
 func _build_lamps() -> void:
-	var pole_material: StandardMaterial3D = StandardMaterial3D.new()
-	pole_material.albedo_color = Color(0.2, 0.33, 0.3)
-	pole_material.roughness = 0.6
 	var distance: float = tuning.lamp_first_distance
 	while distance < street.length:
 		var foot: Vector3 = street.to_world(distance, -1.2, tuning.curb_height)
@@ -45,40 +43,17 @@ func _build_lamps() -> void:
 		add_child(lamp)
 		lamp.global_transform = Transform3D(Basis(across, Vector3.UP, -along), foot)
 
-		var pole: MeshInstance3D = MeshInstance3D.new()
-		var pole_mesh: CylinderMesh = CylinderMesh.new()
-		pole_mesh.top_radius = 0.04
-		pole_mesh.bottom_radius = 0.07
-		pole_mesh.height = tuning.lamp_height
-		pole_mesh.radial_segments = 6
-		pole_mesh.rings = 1
-		pole.mesh = pole_mesh
-		pole.material_override = pole_material
-		pole.position = Vector3(0.0, tuning.lamp_height * 0.5, 0.0)
-		lamp.add_child(pole)
-
-		# The arm leans out over the gutter, with the lamp head at its end.
-		var arm: MeshInstance3D = MeshInstance3D.new()
-		var arm_mesh: BoxMesh = BoxMesh.new()
-		arm_mesh.size = Vector3(tuning.lamp_arm, 0.05, 0.05)
-		arm.mesh = arm_mesh
-		arm.material_override = pole_material
-		arm.position = Vector3(tuning.lamp_arm * 0.5, tuning.lamp_height, 0.0)
-		lamp.add_child(arm)
-
-		var head: MeshInstance3D = MeshInstance3D.new()
-		var head_mesh: BoxMesh = BoxMesh.new()
-		head_mesh.size = Vector3(0.34, 0.07, 0.16)
-		head.mesh = head_mesh
-		var bulb: StandardMaterial3D = StandardMaterial3D.new()
+		# A steel post with a swept arm and a lantern, modelled in Blender 6 m
+		# tall with a 2.2 m arm, and stretched to the height and reach asked for.
+		var post: MeshInstance3D = Props.instance(&"lamp_post")
+		post.scale = Vector3(tuning.lamp_arm / 2.2, tuning.lamp_height / 6.0, 1.0)
+		var bulb: StandardMaterial3D = Props.material(&"lamp_post", "lens")
 		bulb.albedo_color = tuning.lamp_color if tuning.lamps_lit else Color(0.85, 0.86, 0.8)
 		bulb.emission_enabled = tuning.lamps_lit
 		bulb.emission = tuning.lamp_color
 		bulb.emission_energy_multiplier = 3.0
-		head.material_override = bulb
-		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		head.position = Vector3(tuning.lamp_arm, tuning.lamp_height - 0.05, 0.0)
-		lamp.add_child(head)
+		Props.paint(post, "lens", bulb)
+		lamp.add_child(post)
 		distance += tuning.lamp_spacing
 		if not tuning.lamps_lit:
 			continue
@@ -98,175 +73,108 @@ func _build_lamps() -> void:
 		_bulbs.append(bulb)
 
 
-## A row of houses behind each sidewalk: a painted box, a roof and a few
-## windows, some with a lamp on inside against the gloom.
+## A row of houses behind each sidewalk. There are three, modelled in
+## Blender: a bungalow with a porch, a tall one with its gable to the
+## street, and one with a dormer and a garage. Each gets its own paint, and
+## some have a lamp on inside against the gloom.
 func _build_houses() -> void:
-	var walls: SurfaceTool = SurfaceTool.new()
-	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lit: SurfaceTool = SurfaceTool.new()
-	lit.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var to_local_space: Transform3D = global_transform.affine_inverse()
+	var kinds: Array[StringName] = [&"house_a", &"house_b", &"house_c"]
+	var widths: Array[float] = [7.7, 6.7, 8.6]
+	var paints: Dictionary[Color, StandardMaterial3D] = {}
+	var dark: StandardMaterial3D = Props.material(&"house_a", "glass")
+	dark.albedo_color = tuning.window_color
+	var lit: StandardMaterial3D = Props.material(&"house_a", "glass_lit")
+	lit.albedo_color = tuning.window_lit_color
+	lit.emission = tuning.window_lit_color
 	var near_edge: float = -tuning.sidewalk_width - tuning.house_setback
 	var far_edge: float = tuning.road_width + tuning.sidewalk_width + tuning.house_setback
-	for side: float in [-1.0, 1.0]:
-		var distance: float = _random.randf_range(1.0, 4.0)
-		while distance < street.length + 6.0:
-			var width: float = _random.randf_range(5.0, 7.5)
-			var height: float = _random.randf_range(2.8, 4.6)
-			var depth: float = _random.randf_range(4.0, 6.0)
-			var edge: float = near_edge if side < 0.0 else far_edge
-			var at: float = clampf(distance, 0.0, street.length)
-			var ground: Vector3 = street.to_world(at, edge + side * depth * 0.5, tuning.curb_height - 0.3)
-			ground -= street.tangent_at(at) * (at - distance)
-			# Local X runs along the street, local Z points at the street.
-			var frame: Transform3D = to_local_space * Transform3D(
-				Basis(street.tangent_at(at), Vector3.UP, street.road_dir_at(at) * -side).orthonormalized(),
-				ground,
-			)
-			var paint: Color = tuning.house_colors[_random.randi() % tuning.house_colors.size()]
-			_add_house(walls, frame, Vector3(width, height, depth), paint)
-			_add_windows(lit, frame, Vector3(width, height, depth))
-			distance += width + _random.randf_range(1.5, 4.0)
-
-	var wall_material: StandardMaterial3D = StandardMaterial3D.new()
-	wall_material.vertex_color_use_as_albedo = true
-	wall_material.vertex_color_is_srgb = true
-	wall_material.roughness = 1.0
-	wall_material.metallic_specular = 0.0
-	walls.set_material(wall_material)
-	var houses: MeshInstance3D = MeshInstance3D.new()
-	houses.mesh = walls.commit()
-	add_child(houses)
-
-	var window_material: StandardMaterial3D = StandardMaterial3D.new()
-	window_material.vertex_color_use_as_albedo = true
-	window_material.vertex_color_is_srgb = true
-	window_material.roughness = 0.3
-	lit.set_material(window_material)
-	var windows: MeshInstance3D = MeshInstance3D.new()
-	windows.mesh = lit.commit()
-	windows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(windows)
-
-
-func _add_house(surface: SurfaceTool, frame: Transform3D, size: Vector3, color: Color) -> void:
-	var half: Vector3 = size * 0.5
-	var corners: Array[Vector3] = []
-	for y: float in [0.0, size.y]:
-		for point: Vector2 in [
-			Vector2(-half.x, half.z), Vector2(half.x, half.z),
-			Vector2(half.x, -half.z), Vector2(-half.x, -half.z),
-		]:
-			corners.append(frame * Vector3(point.x, y, point.y))
-	var middle: Vector3 = frame * Vector3(0.0, half.y, 0.0)
-	for wall: int in 4:
-		var next: int = (wall + 1) % 4
-		_add_quad(
-			surface, corners[wall], corners[next], corners[next + 4], corners[wall + 4],
-			middle, color * (1.0 if wall % 2 == 0 else 0.8),
-		)
-	# A pitched roof with its ridge along the street.
-	var rise: float = size.x * 0.22
-	var ridge_left: Vector3 = frame * Vector3(-half.x, size.y + rise, 0.0)
-	var ridge_right: Vector3 = frame * Vector3(half.x, size.y + rise, 0.0)
-	var roof: Color = Color(0.36, 0.28, 0.33)
-	_add_quad(surface, corners[4], corners[5], ridge_right, ridge_left, middle, roof)
-	_add_quad(surface, corners[7], corners[6], ridge_right, ridge_left, middle, roof * 0.8)
-	_add_triangle(surface, corners[4], corners[7], ridge_left, middle, color * 0.9)
-	_add_triangle(surface, corners[5], corners[6], ridge_right, middle, color * 0.9)
-
-
-## Windows on the wall that faces the street.
-func _add_windows(surface: SurfaceTool, frame: Transform3D, size: Vector3) -> void:
-	var count: int = 3
-	var middle: Vector3 = frame * Vector3(0.0, size.y * 0.5, 0.0)
-	for index: int in count:
-		var x: float = size.x * (float(index) + 0.5) / float(count) - size.x * 0.5
-		var color: Color = tuning.window_color
-		if _random.randf() < tuning.window_lit_share:
-			color = tuning.window_lit_color
-		var low: float = 1.0
-		var high: float = minf(2.1, size.y - 0.4)
-		var z: float = size.z * 0.5 + 0.02
-		_add_quad(
-			surface,
-			frame * Vector3(x - 0.45, low, z), frame * Vector3(x + 0.45, low, z),
-			frame * Vector3(x + 0.45, high, z), frame * Vector3(x - 0.45, high, z),
-			middle, color,
-		)
-
-
-## Flowers on stalks along the edge of each lawn.
-func _build_flowers() -> void:
-	if tuning.flower_count <= 0:
-		return
-	var petal_colors: Array[Color] = [
-		Color(1.0, 0.85, 0.2), Color(1.0, 0.45, 0.6), Color(1.0, 1.0, 1.0),
-		Color(0.95, 0.3, 0.25), Color(0.65, 0.5, 0.95),
-	]
-	var blossom: BoxMesh = BoxMesh.new()
-	blossom.size = Vector3(0.06, 0.035, 0.06)
-	var petals: StandardMaterial3D = StandardMaterial3D.new()
-	petals.vertex_color_use_as_albedo = true
-	petals.roughness = 1.0
-	blossom.material = petals
-	var stalk: BoxMesh = BoxMesh.new()
-	stalk.size = Vector3(0.012, 0.5, 0.012)
-	var green: StandardMaterial3D = StandardMaterial3D.new()
-	green.albedo_color = Color(0.25, 0.5, 0.2)
-	green.roughness = 1.0
-	stalk.material = green
-	var heads: MultiMesh = MultiMesh.new()
-	heads.transform_format = MultiMesh.TRANSFORM_3D
-	heads.use_colors = true
-	heads.mesh = blossom
-	heads.instance_count = tuning.flower_count * 2
-	var stalks: MultiMesh = MultiMesh.new()
-	stalks.transform_format = MultiMesh.TRANSFORM_3D
-	stalks.mesh = stalk
-	stalks.instance_count = tuning.flower_count * 2
 	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
-	for flower: int in tuning.flower_count * 2:
-		var near_side: bool = flower % 2 == 0
-		var distance: float = _random.randf_range(0.5, street.length - 0.5)
-		var back: float = _random.randf_range(0.1, 0.9)
-		var offset: float = -tuning.sidewalk_width - back
-		var ground: float = tuning.curb_height
-		if not near_side:
-			offset = tuning.road_width + tuning.sidewalk_width + back
-			ground = far_height
-		var top: Vector3 = street.to_world(distance, offset, ground + _random.randf_range(0.14, 0.3))
-		var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
-		heads.set_instance_transform(flower, Transform3D(turn, top))
-		heads.set_instance_color(flower, petal_colors[flower % petal_colors.size()].srgb_to_linear())
-		stalks.set_instance_transform(flower, Transform3D(turn, top - Vector3.UP * 0.26))
-	for patch: MultiMesh in [heads, stalks]:
-		var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		instance.multimesh = patch
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(instance)
-		instance.global_transform = Transform3D.IDENTITY
+	for side: float in [-1.0, 1.0]:
+		var distance: float = _random.randf_range(-2.0, 1.0)
+		while distance < street.length + 6.0:
+			var kind: int = _random.randi() % kinds.size()
+			var edge: float = near_edge if side < 0.0 else far_edge
+			var lawn: float = tuning.curb_height if side < 0.0 else far_height
+			var middle: float = distance + widths[kind] * 0.5
+			var at: float = clampf(middle, 0.0, street.length)
+			var ground: Vector3 = street.to_world(at, edge + side * 3.0, lawn - 0.05)
+			ground -= street.tangent_at(at) * (at - middle)
+			# The front door looks at the street, whichever side it is on.
+			var along: Vector3 = street.tangent_at(at) * -side
+			var front: Vector3 = street.road_dir_at(at) * -side
+			var house: MeshInstance3D = Props.instance(kinds[kind])
+			var color: Color = tuning.house_colors[_random.randi() % tuning.house_colors.size()]
+			if not paints.has(color):
+				paints[color] = Props.material(kinds[kind], "paint")
+				paints[color].albedo_color = color
+			Props.paint(house, "paint", paints[color])
+			Props.paint(house, "glass", dark)
+			Props.paint(house, "glass_lit", lit if _random.randf() < tuning.window_lit_share else dark)
+			add_child(house)
+			var size: float = _random.randf_range(0.92, 1.08)
+			house.global_transform = Transform3D(Basis(along, Vector3.UP, front).orthonormalized().scaled_local(Vector3.ONE * size), ground)
+			distance += widths[kind] * size + _random.randf_range(1.5, 4.0)
 
 
-func _add_quad(
-	surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, inside: Vector3, color: Color
-) -> void:
-	_add_triangle(surface, a, b, c, inside, color)
-	_add_triangle(surface, a, c, d, inside, color)
+## Daisies and tulips along the edge of each lawn, and tufts of longer
+## grass where the mower does not reach, all modelled in Blender.
+func _build_flowers() -> void:
+	var petal_colors: Array[Color] = [
+		Color(0.92, 0.9, 0.84), Color(0.9, 0.7, 0.12), Color(0.85, 0.35, 0.5),
+		Color(0.75, 0.16, 0.12), Color(0.5, 0.38, 0.75),
+	]
+	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	if tuning.flower_count > 0:
+		for kind: StringName in [&"daisy", &"tulip"]:
+			# A copy of the model whose petals take each flower's own colour.
+			var bloom: Mesh = Props.mesh(kind).duplicate() as Mesh
+			var petals: StandardMaterial3D = Props.material(kind, "petal")
+			petals.albedo_color = Color.WHITE
+			petals.vertex_color_use_as_albedo = true
+			bloom.surface_set_material(Props.surface(bloom, "petal"), petals)
+			var patch: MultiMesh = MultiMesh.new()
+			patch.transform_format = MultiMesh.TRANSFORM_3D
+			patch.use_colors = true
+			patch.mesh = bloom
+			patch.instance_count = tuning.flower_count
+			for flower: int in tuning.flower_count:
+				var near_side: bool = flower % 2 == 0
+				var distance: float = _random.randf_range(0.5, street.length - 0.5)
+				var back: float = _random.randf_range(0.1, 0.9)
+				var offset: float = -tuning.sidewalk_width - back
+				var ground: float = tuning.curb_height
+				if not near_side:
+					offset = tuning.road_width + tuning.sidewalk_width + back
+					ground = far_height
+				# The models stand 20 cm tall.
+				var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
+				turn = turn.scaled_local(Vector3.ONE * _random.randf_range(0.7, 1.5))
+				patch.set_instance_transform(flower, Transform3D(turn, street.to_world(distance, offset, ground)))
+				patch.set_instance_color(flower, petal_colors[_random.randi() % petal_colors.size()].srgb_to_linear())
+			_show_patch(patch)
+	if tuning.grass_tufts > 0:
+		var tufts: MultiMesh = MultiMesh.new()
+		tufts.transform_format = MultiMesh.TRANSFORM_3D
+		tufts.mesh = Props.mesh(&"grass_tuft")
+		tufts.instance_count = tuning.grass_tufts
+		for tuft: int in tuning.grass_tufts:
+			# Thickest along the edge of the sidewalk, thinning out up the lawn.
+			var distance: float = _random.randf_range(0.0, street.length)
+			var back: float = 0.02 + 1.6 * pow(_random.randf(), 2.2)
+			var offset: float = -tuning.sidewalk_width - back
+			var ground: float = tuning.curb_height
+			if tuft % 4 == 0:
+				offset = tuning.road_width + tuning.sidewalk_width + back
+				ground = far_height
+			var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
+			turn = turn.scaled_local(Vector3.ONE * _random.randf_range(0.8, 1.9))
+			tufts.set_instance_transform(tuft, Transform3D(turn, street.to_world(distance, offset, ground)))
+		_show_patch(tufts)
 
 
-## Adds one flat-shaded triangle whose front faces away from [param inside].
-func _add_triangle(
-	surface: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, inside: Vector3, color: Color
-) -> void:
-	var normal: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
-	if normal.dot(p0 - inside) < 0.0:
-		var swap: Vector3 = p1
-		p1 = p2
-		p2 = swap
-		normal = -normal
-	color.a = 1.0
-	for point: Vector3 in [p0, p1, p2]:
-		surface.set_color(color)
-		surface.set_normal(normal)
-		surface.add_vertex(point)
+func _show_patch(patch: MultiMesh) -> void:
+	var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	instance.multimesh = patch
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+	instance.global_transform = Transform3D.IDENTITY

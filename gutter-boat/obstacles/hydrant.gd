@@ -6,8 +6,6 @@ extends Node3D
 ## whatever is passing out toward the road and floods the gutter below. A
 ## click on the hydrant opens or shuts it.
 
-const RED: Color = Color(0.5, 0.07, 0.05)
-const CAP: Color = Color(0.78, 0.76, 0.7)
 const JET: Color = Color(0.88, 0.92, 0.95, 0.7)
 const JET_PIECES: int = 10
 ## How high up the hydrant the nozzle is.
@@ -106,32 +104,8 @@ func _landing_offset(speed: float) -> float:
 
 
 func _build() -> void:
-	var red: StandardMaterial3D = StandardMaterial3D.new()
-	red.albedo_color = RED
-	red.roughness = 0.45
-	var pale: StandardMaterial3D = StandardMaterial3D.new()
-	pale.albedo_color = CAP
-	pale.roughness = 0.35
-	pale.metallic = 0.6
-	_add_round(0.085, 0.085, 0.5, Vector3(0.0, 0.25, 0.0), Basis.IDENTITY, red)
-	_add_round(0.11, 0.11, 0.03, Vector3(0.0, 0.015, 0.0), Basis.IDENTITY, red)
-	_add_round(0.1, 0.1, 0.025, Vector3(0.0, 0.5, 0.0), Basis.IDENTITY, red)
-	var dome: SphereMesh = SphereMesh.new()
-	dome.radius = 0.09
-	dome.height = 0.14
-	dome.is_hemisphere = true
-	dome.material = red
-	var top: MeshInstance3D = MeshInstance3D.new()
-	top.mesh = dome
-	top.position = Vector3(0.0, 0.51, 0.0)
-	add_child(top)
-	_add_round(0.02, 0.02, 0.04, Vector3(0.0, 0.6, 0.0), Basis.IDENTITY, pale)
-	# The nozzle that faces the road, and one on each side.
-	var sideways: Basis = Basis(Vector3.BACK, PI * 0.5)
-	_add_round(0.045, 0.05, 0.07, Vector3(0.105, NOZZLE_HEIGHT, 0.0), sideways, pale)
-	var lengthways: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	_add_round(0.035, 0.04, 0.06, Vector3(0.0, NOZZLE_HEIGHT, 0.1), lengthways, pale)
-	_add_round(0.035, 0.04, 0.06, Vector3(0.0, NOZZLE_HEIGHT, -0.1), lengthways, pale)
+	# Modelled in Blender, with its big nozzle toward the road (+X).
+	add_child(Props.instance(&"hydrant"))
 
 	var body: StaticBody3D = StaticBody3D.new()
 	body.collision_layer = 1 | Kid.TOUCHABLE_LAYER
@@ -198,16 +172,3 @@ func _build() -> void:
 	drop.material = wet
 	_spray.mesh = drop
 	add_child(_spray)
-
-
-func _add_round(top: float, bottom: float, height: float, at: Vector3, turned: Basis, look: Material) -> void:
-	var round_mesh: CylinderMesh = CylinderMesh.new()
-	round_mesh.top_radius = top
-	round_mesh.bottom_radius = bottom
-	round_mesh.height = height
-	round_mesh.radial_segments = 20
-	round_mesh.material = look
-	var piece: MeshInstance3D = MeshInstance3D.new()
-	piece.mesh = round_mesh
-	piece.transform = Transform3D(turned, at)
-	add_child(piece)
