@@ -4,8 +4,9 @@ extends Node3D
 ## height and a current velocity from the gutter curve and the storm value.
 ##
 ## The water sits level across the gutter, so it is deepest over the gutter's
-## low line and thins to nothing up the road. The current runs downstream,
-## fastest where the water is deepest, with a gentle pull back toward the low
+## low line and thins to nothing up the road. The current runs downstream at
+## the speed Manning's formula gives for the depth of water at that spot and
+## the slope of the street there, with a gentle pull back toward the low
 ## line and a slow sideways wander so nothing rides on rails. Obstacles bend
 ## all of that locally through a baked grid, hoses, pipes and cracks add or
 ## take water from where they sit on downstream, and the stick adds
@@ -88,9 +89,20 @@ func channel_depth() -> float:
 	return lerpf(tuning.depth_drizzle, tuning.depth_downpour, _storm)
 
 
-## Current speed over the gutter's low line in open flow at the current storm strength.
+## Current speed over the gutter's low line in open flow at the current
+## storm strength, on a stretch of average slope.
 func channel_speed() -> float:
-	return lerpf(tuning.speed_drizzle, tuning.speed_downpour, _storm)
+	return speed_for(channel_depth(), street.mean_slope)
+
+
+## Manning's formula: how fast water this deep runs down a bed this steep.
+func speed_for(depth: float, slope: float) -> float:
+	return manning() * pow(maxf(depth, 0.0), tuning.depth_speed_exponent) * sqrt(slope)
+
+
+## The constant in front of Manning's formula.
+func manning() -> float:
+	return tuning.surface_speed / tuning.manning_roughness
 
 
 ## Depth added to (or taken from) open flow at this distance by hoses, pipes and cracks.
@@ -109,16 +121,8 @@ func channel_depth_at(distance: float) -> float:
 
 
 ## Current speed over the gutter's low line in open flow at this distance.
-## Added water speeds the current up just as a stronger storm would.
 func channel_speed_at(distance: float) -> float:
-	return maxf(channel_speed() + added_depth(distance) * speed_per_depth(), tuning.speed_floor)
-
-
-## How much faster the current runs for each metre of extra depth.
-func speed_per_depth() -> float:
-	return (tuning.speed_downpour - tuning.speed_drizzle) / maxf(
-		tuning.depth_downpour - tuning.depth_drizzle, 0.001
-	)
+	return speed_for(channel_depth_at(distance), street.slope_at(distance))
 
 
 ## Where water joins or leaves the gutter, for the water surface to draw:
@@ -161,10 +165,8 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	result.wave_height = _wave_size(still_depth) * (1.0 + _cell.roughness)
 	result.surface_y += result.wave_height * _wave_shape(distance, offset)
 
-	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
-	var open_speed: float = maxf(
-		channel_speed() + added * speed_per_depth(), tuning.speed_floor
-	) * pow(depth_ratio, tuning.depth_speed_exponent)
+	# The extra depth of a hole in the bed is dead water. It does not add speed.
+	var open_speed: float = speed_for(minf(still_depth, deepest), street.slope_at(distance))
 	var speed: float = open_speed * _cell.speed_scale
 	var pull: float = clampf(
 		(tuning.channel_offset - offset) * tuning.channel_pull,
@@ -311,9 +313,8 @@ func _calm_velocity(distance: float, offset: float) -> Vector3:
 	var still_depth: float = deepest - street.profile_height(offset) + street.pit_depth(distance, offset)
 	if still_depth <= 0.0:
 		return Vector3.ZERO
-	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
 	var speed: float = (
-		channel_speed_at(distance) * pow(depth_ratio, tuning.depth_speed_exponent) * _cell.speed_scale
+		speed_for(minf(still_depth, deepest), street.slope_at(distance)) * _cell.speed_scale
 	)
 	return street.tangent_at(distance) * speed
 

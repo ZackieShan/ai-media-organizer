@@ -36,8 +36,9 @@ physics_material_override = SubResource("PhysicsMaterial_cube")
 script = ExtResource("1_body")
 tuning = ExtResource("2_tuning")
 material_id = &"test_block"
-float_points = PackedVector3Array(-0.04, -0.04, -0.04, 0.04, -0.04, -0.04, -0.04, -0.04, 0.04, 0.04, -0.04, 0.04, -0.04, 0.04, -0.04, 0.04, 0.04, -0.04, -0.04, 0.04, 0.04, 0.04, 0.04, 0.04)
+float_points = PackedVector3Array(-0.03, -0.02, -0.03, 0.03, -0.02, -0.03, -0.03, -0.02, 0.03, 0.03, -0.02, 0.03, -0.03, 0.02, -0.03, 0.03, 0.02, -0.03, -0.03, 0.02, 0.03, 0.03, 0.02, 0.03)
 float_depth = 0.04
+volume = 0.000512
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_cube")

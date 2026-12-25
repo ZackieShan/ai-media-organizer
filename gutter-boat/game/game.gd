@@ -144,11 +144,12 @@ func _readout_text() -> String:
 		int(Engine.get_frames_per_second()),
 	]
 	if _boat != null:
-		lines += "\n%s   %.1f of %.0f m   %.2f m/s   soggy %d%%   junk afloat: %d   boats down the drain: %d" % [
+		lines += "\n%s   %.1f of %.0f m   %.2f m/s   draws %.1f mm   soggy %d%%   junk afloat: %d   boats down the drain: %d" % [
 			_boat.material.display_name,
 			_boat.course.x,
 			_street.length,
 			_boat.linear_velocity.length(),
+			_boat.draft * 1000.0,
 			int(round(_boat.sogginess * 100.0)),
 			_debris.count(),
 			_boats_down_drain,

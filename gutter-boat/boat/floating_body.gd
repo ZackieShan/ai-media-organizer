@@ -1,17 +1,21 @@
 class_name FloatingBody
 extends RigidBody3D
-## A rigid body that floats on the flow field. The base for every boat.
+## A rigid body that floats on the flow field, in real units. The base for
+## every boat and every piece of junk.
 ##
-## The hull has a handful of float points. On each physics tick every point
-## asks the flow field what the water is doing right there, gets lifted by
-## how deep it sits, and gets dragged toward the current's velocity. Because
-## each point feels its own patch of water, the hull bobs, tips and turns by
-## itself.
+## The hull is split into a handful of float points, each standing for an
+## equal share of the hull's volume. On each physics tick every point asks
+## the flow field what the water is doing right there. It is lifted by the
+## weight of the water its share of the hull pushes aside (Archimedes), and
+## dragged toward the current by the square of the speed it is slipping
+## through the water at. Because each point feels its own patch of water,
+## the hull bobs, tips and turns by itself, and how deep it rides comes from
+## nothing but its weight and its size.
 ##
 ## A material that soaks (paper) also carries sogginess, from 0 to 1. It
-## climbs while the hull is wet, climbs faster in rough water and faster
-## still when water comes over the sides, and takes away lift until the hull
-## goes under.
+## climbs while the hull is wet, faster in rough water and faster still when
+## water comes over the sides. A soggy hull grows heavier and holds less and
+## less water out, until it goes under.
 
 ## The hull can no longer float.
 signal sank
@@ -22,21 +26,28 @@ signal stranded
 @export var flow: FlowField
 ## Which material in the tuning resource this body is made of.
 @export var material_id: StringName = &"test_block"
-## Float points in the body's own space. Spread them to the hull's corners.
+## Float points in the body's own space, each at the middle of its share of the hull.
 @export var float_points: PackedVector3Array = PackedVector3Array()
-## How far under water a float point is when it gives its full lift.
-## For a boat this is the height of the hull's sides.
-@export_range(0.005, 1.0, 0.005, "suffix:m") var float_depth: float = 0.05
+## How tall each float point's share of the hull is. For a boat this is the
+## height of its sides, for a solid thing its thickness.
+@export_range(0.002, 1.0, 0.001, "suffix:m") var float_depth: float = 0.05
+## Volume of water the hull pushes aside when it is pushed right under: for an
+## open boat everything below its rim, for a solid thing all of it.
+@export_range(0.0, 1.0, 0.000001, "suffix:m³") var volume: float = 0.0005
 
 var material: BoatMaterial = null
 ## How waterlogged the hull is, from 0 (dry) to 1 (soaked through).
 var sogginess: float = 0.0
-## How much of the hull is under water, from 0 (dry) to 1 (all float points fully under).
+## How much of the hull is under water, from 0 (dry) to 1 (right under).
 var wet_fraction: float = 0.0
 ## How much water is coming over the sides, from 0 (none) to 1 (every float point swamped).
 var swamped: float = 0.0
 ## How rough the water around the hull is, from 0 (flat) to 1 (waves as tall as its sides).
 var splashed: float = 0.0
+## How deep the hull is sitting in the water at its deepest float point.
+var draft: float = 0.0
+## Share of the hull's weight the water is carrying. 1 is floating free.
+var carried: float = 0.0
 ## Where the body is on the course: x is distance along the gutter, y is offset from the curb.
 var course: Vector2 = Vector2.ZERO
 ## Water depth under the middle of the body.
@@ -66,45 +77,70 @@ func _physics_process(delta: float) -> void:
 	var body_transform: Transform3D = global_transform
 	var mass_center: Vector3 = body_transform * center_of_mass
 	var share: float = mass / float(count)
-	var full_lift: float = share * _gravity * buoyancy_now()
+	# Each point's share of the hull, seen from above, and the lift it gains
+	# for every metre deeper it sits.
+	var footprint: float = dry_volume() / float(count) / float_depth
+	var stiffness: float = tuning.water_density * _gravity * footprint
+	# A step this long cannot follow a spring stiffer than this without shaking.
+	stiffness = minf(stiffness, share / (delta * delta))
+	var heave: float = tuning.water_density * footprint * tuning.heave_damping
 
 	var submerged_total: float = 0.0
 	var swamped_total: float = 0.0
 	var wave_total: float = 0.0
+	var lift_total: float = 0.0
+	draft = 0.0
 	for local_point: Vector3 in float_points:
 		var point: Vector3 = body_transform * local_point
 		var water: FlowSample = flow.sample(point)
-		var under: float = (water.surface_y - point.y) / float_depth
-		var submerged: float = clampf(under, 0.0, 1.0)
-		if submerged <= 0.0 or water.depth <= 0.0:
+		# How much of this point's share of the hull is below the surface.
+		var immersed: float = water.surface_y - (point.y - float_depth * 0.5)
+		if immersed <= 0.0 or water.depth <= 0.0:
 			continue
-		submerged_total += submerged
+		var fraction: float = minf(immersed / float_depth, 1.0)
+		draft = maxf(draft, minf(immersed, float_depth))
+		submerged_total += fraction
 		wave_total += water.wave_height
 		# Water above the top of the hull's side is coming aboard.
-		swamped_total += clampf((under - 1.0) * 2.0, 0.0, 1.0)
+		swamped_total += clampf((immersed / float_depth - 1.0) * 2.0, 0.0, 1.0)
 		var point_velocity: Vector3 = linear_velocity + angular_velocity.cross(point - mass_center)
 		var slip: Vector3 = water.velocity - point_velocity
 		var arm: Vector3 = point - body_transform.origin
-		# Lift and bobbing drag push straight up through the float point.
-		var vertical: float = full_lift * submerged
-		vertical += slip.y * tuning.water_drag_vertical * share * submerged
+
+		# Archimedes: the weight of the water pushed aside, straight up.
+		var lift: float = stiffness * fraction * float_depth
+		lift_total += lift
+		# Bobbing is damped by the water. Worked out so that even a very
+		# light hull cannot be thrown back the other way in one step.
+		var damping: float = heave * fraction
+		var vertical: float = lift + slip.y * damping / (1.0 + damping * delta / share)
 		apply_force(Vector3.UP * vertical, arm)
-		# The current's drag is applied part way up toward the centre of mass,
-		# so it turns the hull freely but only tips it as much as tuning allows.
-		var push: Vector3 = Vector3(slip.x, 0.0, slip.z) * tuning.water_drag_horizontal * share * submerged
+
+		# Drag toward the current. It grows with the square of the slip, as
+		# drag does, plus a little that keeps a slow hull from coasting for
+		# ever. A hull's whole bottom is wet long before it is deep.
+		var flat: Vector3 = Vector3(slip.x, 0.0, slip.z)
+		var wet: float = minf(fraction * tuning.wet_bottom_share, 1.0)
+		var rate: float = tuning.water_density * footprint * wet * (
+			0.5 * tuning.water_drag * flat.length() + tuning.water_drag_slow
+		) / share
+		var push: Vector3 = flat * share * rate / (1.0 + rate * delta)
+		# Applied part way up toward the centre of mass, so it turns the hull
+		# freely but only tips it as much as tuning allows.
 		arm.y = lerpf(mass_center.y, point.y, tuning.drag_tipping) - body_transform.origin.y
 		apply_force(push, arm)
 
 	wet_fraction = submerged_total / float(count)
 	swamped = swamped_total / float(count)
 	splashed = clampf(wave_total / float(count) / float_depth, 0.0, 1.0)
+	carried = lift_total / (mass * _gravity)
 	if body_transform.basis.y.y < 0.0 and wet_fraction > 0.0:
 		# Upside down in the water counts as fully swamped.
 		swamped = 1.0
 	angular_damp = lerpf(
 		tuning.air_spin_damping,
 		tuning.water_spin_damping + material.stability * tuning.stability_spin_damping,
-		wet_fraction,
+		minf(wet_fraction * tuning.wet_bottom_share, 1.0),
 	)
 
 	var middle: FlowSample = flow.sample(body_transform.origin)
@@ -128,9 +164,17 @@ func go_down_drain(into: Vector3) -> void:
 	slide.tween_callback(hide)
 
 
-## Lift when fully under water, as a multiple of the body's weight, after sogginess.
-func buoyancy_now() -> float:
-	return material.buoyancy * lerpf(1.0, tuning.soggy_lift, sogginess)
+## Volume of water the hull can still push aside. A soggy hull sags and
+## lets water in, so it holds less and less out. What is left at the end is
+## the lift of the soaked material itself.
+func dry_volume() -> float:
+	var own: float = material.buoyancy * material.weight / tuning.water_density
+	return maxf(volume * (1.0 - sogginess), own)
+
+
+## Most weight of water the hull could push aside right now, as a multiple of its own weight.
+func reserve() -> float:
+	return dry_volume() * tuning.water_density / mass
 
 
 func _soak(delta: float) -> void:
@@ -140,20 +184,24 @@ func _soak(delta: float) -> void:
 		1.0 + tuning.splash_soak_boost * splashed + tuning.swamp_soak_boost * swamped
 	)
 	sogginess = minf(sogginess + rate * delta, 1.0)
+	# Wet paper weighs more than dry.
+	var soaked: float = material.weight * (1.0 + tuning.soggy_weight_gain * sogginess)
+	if absf(soaked - mass) > material.weight * 0.02:
+		mass = soaked
 
 
 func _watch_for_the_end(delta: float) -> void:
 	if finished:
 		return
-	# Sunk: too soggy to float, for long enough that it is not just a dunking.
-	_sinking_for = _sinking_for + delta if buoyancy_now() < 1.0 else 0.0
+	# Sunk: it weighs more than all the water it can push aside, for long
+	# enough that it is not just a dunking.
+	_sinking_for = _sinking_for + delta if reserve() < 1.0 else 0.0
 	if _sinking_for >= tuning.sink_delay:
 		finished = true
 		sank.emit()
 		return
 	# Stranded: the ground, not the water, is carrying the hull, and it has stopped.
-	var carried_by_water: float = wet_fraction * buoyancy_now()
-	var aground: bool = carried_by_water < tuning.aground_share
+	var aground: bool = carried < tuning.aground_share
 	var stopped: bool = linear_velocity.length() < tuning.strand_speed
 	_aground_for = _aground_for + delta if aground and stopped else 0.0
 	if _aground_for >= tuning.strand_delay:

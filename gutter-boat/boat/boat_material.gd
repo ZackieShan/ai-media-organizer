@@ -8,12 +8,14 @@ extends Resource
 ## Name shown in debug text and, later, the build screen.
 @export var display_name: String = "Material"
 
-## Lift when fully underwater, as a multiple of the body's own weight.
-## 1.0 barely floats, 2.5 rides with about 40% of the hull under water.
+## Lift the soaked material keeps by itself, as a multiple of its dry
+## weight. Above 1 it never truly sinks, however swamped (wood, foam, an
+## empty can). Below 1 it goes down once the hull stops holding water out
+## (wet paper, foil).
 @export_range(0.0, 10.0, 0.05) var buoyancy: float = 2.5
 
-## Mass in kilograms of a hull made from this material.
-@export_range(0.005, 5.0, 0.005, "suffix:kg") var weight: float = 0.3
+## Dry weight in kilograms of a hull made from this material.
+@export_range(0.001, 5.0, 0.001, "suffix:kg") var weight: float = 0.3
 
 ## 0 tumbles freely, 1 strongly resists tipping. Lowers the centre of mass
 ## and adds roll damping while the hull is wet.

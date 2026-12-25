@@ -37,6 +37,9 @@ var length: float = 0.0
 var _positions: PackedVector3Array = PackedVector3Array()
 var _tangents: PackedVector3Array = PackedVector3Array()
 var _road_dirs: PackedVector3Array = PackedVector3Array()
+var _slopes: PackedFloat32Array = PackedFloat32Array()
+## How steeply the whole block falls, end to end.
+var mean_slope: float = 0.02
 
 @onready var _path: Path3D = $GutterPath
 @onready var _mesh_instance: MeshInstance3D = $Mesh
@@ -45,6 +48,7 @@ var _road_dirs: PackedVector3Array = PackedVector3Array()
 
 func _ready() -> void:
 	_bake_frames()
+	_measure_slope()
 	_build_mesh()
 
 
@@ -56,6 +60,13 @@ func position_at(distance: float) -> Vector3:
 ## Downstream direction at this distance, following the slope.
 func tangent_at(distance: float) -> Vector3:
 	return _lookup(_tangents, distance).normalized()
+
+
+## How steeply the gutter falls at this distance: metres down for each metre along.
+func slope_at(distance: float) -> float:
+	var scaled: float = clampf(distance, 0.0, length) / FRAME_STEP
+	var index: int = mini(int(scaled), _slopes.size() - 2)
+	return lerpf(_slopes[index], _slopes[index + 1], scaled - float(index))
 
 
 ## Level direction pointing from the curb out across the road.
@@ -145,6 +156,7 @@ func _bake_frames() -> void:
 	_positions.resize(count)
 	_tangents.resize(count)
 	_road_dirs.resize(count)
+	_slopes.resize(count)
 	var to_world_space: Transform3D = _path.global_transform
 	for i: int in count:
 		var distance: float = minf(float(i) * FRAME_STEP, length)
@@ -154,8 +166,14 @@ func _bake_frames() -> void:
 		_positions[i] = to_world_space * curve.sample_baked(distance, true)
 		_positions[i].y += bed_offset(distance)
 		_tangents[i] = tangent
+		_slopes[i] = maxf(-tangent.y, tuning.slope_floor)
 		# Looking downstream, the curb is on the right and the road on the left.
 		_road_dirs[i] = Vector3.UP.cross(tangent).normalized()
+
+
+func _measure_slope() -> void:
+	var fall: float = _positions[0].y - bed_offset(0.0) - _positions[_positions.size() - 1].y + bed_offset(length)
+	mean_slope = maxf(fall / length, tuning.slope_floor)
 
 
 func _build_mesh() -> void:

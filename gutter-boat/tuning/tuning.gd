@@ -11,9 +11,9 @@ extends Resource
 ## Distance from the curb face to the deepest line of the gutter.
 @export_range(0.05, 0.6, 0.01, "suffix:m") var channel_offset: float = 0.22
 ## Distance from the curb face to where the gutter pan meets the road.
-@export_range(0.3, 2.0, 0.01, "suffix:m") var pan_width: float = 0.75
+@export_range(0.3, 2.0, 0.01, "suffix:m") var pan_width: float = 0.6
 ## Rise per metre across the gutter pan. Steeper keeps the water narrow.
-@export_range(0.0, 0.5, 0.005) var pan_slope: float = 0.15
+@export_range(0.0, 0.5, 0.005) var pan_slope: float = 0.1
 ## Rise per metre across the road.
 @export_range(0.0, 0.2, 0.005) var road_slope: float = 0.04
 ## Width of road built beside the gutter.
@@ -126,9 +126,9 @@ extends Resource
 ## Distance from one streetlamp to the next.
 @export_range(4.0, 60.0, 0.5, "suffix:m") var lamp_spacing: float = 11.0
 ## Height of the lamp above the sidewalk.
-@export_range(1.5, 8.0, 0.1, "suffix:m") var lamp_height: float = 3.4
+@export_range(1.5, 8.0, 0.1, "suffix:m") var lamp_height: float = 6.0
 ## How far the lamp's arm reaches out over the gutter.
-@export_range(0.2, 3.0, 0.05, "suffix:m") var lamp_arm: float = 1.9
+@export_range(0.2, 3.0, 0.05, "suffix:m") var lamp_arm: float = 2.2
 ## Whether the streetlamps are on. Off by day. A night level would turn them on.
 @export var lamps_lit: bool = false
 ## Colour of the lamplight.
@@ -156,16 +156,20 @@ extends Resource
 
 @export_group("Water level and current")
 ## Water depth over the deepest line of the gutter in a drizzle.
-@export_range(0.0, 0.1, 0.001, "suffix:m") var depth_drizzle: float = 0.012
+@export_range(0.0, 0.1, 0.001, "suffix:m") var depth_drizzle: float = 0.005
 ## Water depth over the deepest line of the gutter in a downpour.
-@export_range(0.02, 0.3, 0.001, "suffix:m") var depth_downpour: float = 0.1
-## Current speed over the deepest line in a drizzle.
-@export_range(0.0, 2.0, 0.01, "suffix:m/s") var speed_drizzle: float = 0.25
-## Current speed over the deepest line in a downpour.
-@export_range(0.5, 6.0, 0.01, "suffix:m/s") var speed_downpour: float = 2.6
+@export_range(0.02, 0.3, 0.001, "suffix:m") var depth_downpour: float = 0.085
+## Roughness of the gutter in Manning's formula, which gives the current its
+## speed from the depth of the water and the slope of the street. 0.016 is
+## broom-finished concrete. Higher is rougher and slower.
+@export_range(0.008, 0.06, 0.001) var manning_roughness: float = 0.016
+## Speed of the water at the surface, where boats ride, as a multiple of Manning's speed.
+@export_range(0.5, 1.5, 0.01) var surface_speed: float = 1.0
+## The street is never treated as flatter than this, so water always drains.
+@export_range(0.0005, 0.02, 0.0005) var slope_floor: float = 0.003
 ## How quickly the current slows toward the shallow edges.
 ## 0 is the same speed everywhere, 1 is proportional to depth.
-@export_range(0.0, 2.0, 0.01) var depth_speed_exponent: float = 0.6
+@export_range(0.0, 2.0, 0.01) var depth_speed_exponent: float = 0.667
 ## Sideways pull back toward the deepest line, per metre off it.
 @export_range(0.0, 4.0, 0.01) var channel_pull: float = 0.9
 ## Cap on that sideways pull, as a fraction of the local current speed.
@@ -179,8 +183,6 @@ extends Resource
 
 ## Open flow never runs thinner than this, however many cracks drink from it.
 @export_range(0.0, 0.02, 0.0005, "suffix:m") var depth_floor: float = 0.003
-## Open flow never runs slower than this.
-@export_range(0.0, 0.5, 0.01, "suffix:m/s") var speed_floor: float = 0.05
 
 @export_group("Waves")
 ## Wave height in a drizzle.
@@ -239,13 +241,20 @@ extends Resource
 @export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.2
 
 @export_group("Floating")
-## How hard the water drags a hull sideways and downstream toward the current.
-@export_range(0.0, 20.0, 0.1) var water_drag_horizontal: float = 4.5
+## Weight of a cubic metre of water.
+@export_range(500.0, 1500.0, 1.0, "suffix:kg/m³") var water_density: float = 1000.0
+## How hard the water drags a hull toward the current: the drag coefficient
+## on the hull's footprint. Drag grows with the square of the slip.
+@export_range(0.0, 2.0, 0.005) var water_drag: float = 0.1
+## A little extra drag at low speed, so a slow hull settles into the current and does not coast for ever.
+@export_range(0.0, 0.2, 0.0005, "suffix:m/s") var water_drag_slow: float = 0.004
+## How quickly a hull's whole bottom gets wet as it settles in. At 8, an eighth of the hull under water is enough for full drag.
+@export_range(1.0, 30.0, 0.5) var wet_bottom_share: float = 8.0
+## How hard the water damps bobbing up and down.
+@export_range(0.0, 5.0, 0.01, "suffix:m/s") var heave_damping: float = 0.5
 ## How much the current's drag tips a hull over, as well as turning it.
 ## 0 only turns it, 1 is full physical tipping (things roll over at launch).
 @export_range(0.0, 1.0, 0.01) var drag_tipping: float = 0.25
-## How hard the water damps bobbing up and down.
-@export_range(0.0, 80.0, 0.5) var water_drag_vertical: float = 30.0
 ## Spin damping while fully wet. Stability adds to this.
 @export_range(0.0, 20.0, 0.1) var water_spin_damping: float = 2.0
 ## Spin damping in the air.
@@ -261,7 +270,7 @@ extends Resource
 ## How far out from the curb the dam reaches.
 @export_range(0.3, 3.0, 0.05, "suffix:m") var leaf_dam_width: float = 1.3
 ## Height of the heap of leaves.
-@export_range(0.03, 0.4, 0.005, "suffix:m") var leaf_dam_height: float = 0.17
+@export_range(0.03, 0.4, 0.005, "suffix:m") var leaf_dam_height: float = 0.11
 ## Thickness of the heap along the gutter.
 @export_range(0.05, 1.0, 0.01, "suffix:m") var leaf_dam_thickness: float = 0.3
 ## How far upstream the water backs up behind the dam.
@@ -379,9 +388,9 @@ extends Resource
 ## How hard it turns, as a share of the current's speed at its rim.
 @export_range(0.0, 3.0, 0.01) var whirlpool_spin: float = 1.0
 ## How hard it draws toward its middle.
-@export_range(0.0, 2.0, 0.01) var whirlpool_pull: float = 0.45
+@export_range(0.0, 2.0, 0.01) var whirlpool_pull: float = 0.35
 ## Share of the current that carries on straight through the middle in a downpour. The rest goes down the grate.
-@export_range(0.0, 1.0, 0.01) var whirlpool_through: float = 0.2
+@export_range(0.0, 1.0, 0.01) var whirlpool_through: float = 0.35
 ## How much of its strength the whirlpool keeps in a drizzle.
 @export_range(0.0, 1.0, 0.01) var whirlpool_calm: float = 0.55
 ## How far the surface dips in the middle, as a share of the depth.
@@ -425,7 +434,7 @@ extends Resource
 
 @export_group("Stick")
 ## How far from the camera the stick can reach.
-@export_range(0.5, 10.0, 0.1, "suffix:m") var stick_reach: float = 2.6
+@export_range(0.5, 10.0, 0.1, "suffix:m") var stick_reach: float = 1.6
 ## How high above the water the stick's tip waits.
 @export_range(0.0, 0.5, 0.005, "suffix:m") var stick_hover: float = 0.07
 ## How long a jab takes to go down and come back.
@@ -458,10 +467,10 @@ extends Resource
 @export_range(0.005, 0.1, 0.001, "suffix:m") var pulse_full_depth: float = 0.02
 
 @export_group("Sogginess")
-## Share of its lift a hull keeps when soaked through. Low enough and it sinks.
-@export_range(0.0, 1.0, 0.01) var soggy_lift: float = 0.15
+## How much heavier a hull is when soaked through, as a share of its dry weight.
+@export_range(0.0, 5.0, 0.05) var soggy_weight_gain: float = 1.5
 ## How many times faster a hull soaks when the waves are as tall as its sides.
-@export_range(0.0, 50.0, 0.5) var splash_soak_boost: float = 5.0
+@export_range(0.0, 50.0, 0.5) var splash_soak_boost: float = 4.5
 ## How many times faster a hull soaks when water is pouring over every side.
 @export_range(0.0, 50.0, 0.5) var swamp_soak_boost: float = 12.0
 ## How long a hull must be too soggy to float before it counts as sunk.
@@ -477,11 +486,11 @@ extends Resource
 
 @export_group("Paper boat")
 ## Length of the paper boat, tip to tip.
-@export_range(0.05, 0.5, 0.005, "suffix:m") var paper_boat_length: float = 0.22
+@export_range(0.05, 0.5, 0.005, "suffix:m") var paper_boat_length: float = 0.15
 ## Width of the paper boat at the middle.
-@export_range(0.03, 0.3, 0.005, "suffix:m") var paper_boat_beam: float = 0.095
+@export_range(0.03, 0.3, 0.005, "suffix:m") var paper_boat_beam: float = 0.065
 ## Height of the paper boat's sides.
-@export_range(0.01, 0.1, 0.001, "suffix:m") var paper_boat_side_height: float = 0.038
+@export_range(0.01, 0.1, 0.001, "suffix:m") var paper_boat_side_height: float = 0.026
 
 @export_group("Launch")
 ## Distance from the top of the block where a boat is dropped in.
@@ -491,13 +500,13 @@ extends Resource
 
 @export_group("Camera")
 ## Camera height above the gutter.
-@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.32
+@export_range(0.1, 3.0, 0.01, "suffix:m") var camera_height: float = 0.24
 ## How far out from the curb, on the road, the camera runs.
-@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 0.6
+@export_range(0.5, 6.0, 0.01, "suffix:m") var camera_side_distance: float = 0.45
 ## How far upstream of the boat the camera runs.
-@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.7
+@export_range(-3.0, 3.0, 0.01, "suffix:m") var camera_trail_distance: float = 0.5
 ## How far downstream of the boat the camera looks.
-@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.45
+@export_range(0.0, 4.0, 0.01, "suffix:m") var camera_look_ahead: float = 0.32
 ## Top speed of the camera, a kid's running pace.
 @export_range(0.5, 8.0, 0.05, "suffix:m/s") var camera_run_speed: float = 3.2
 ## How eagerly the camera closes the gap to the boat.

@@ -83,9 +83,8 @@ func _update_inflows() -> void:
 	_material.set_shader_parameter(&"inflow_start", starts)
 	_material.set_shader_parameter(&"inflow_mix", mixes)
 	_material.set_shader_parameter(&"inflow_amount", amounts)
-	_material.set_shader_parameter(&"speed_per_depth", flow.speed_per_depth())
+	_material.set_shader_parameter(&"manning", flow.manning())
 	_material.set_shader_parameter(&"depth_floor", tuning.depth_floor)
-	_material.set_shader_parameter(&"speed_floor", tuning.speed_floor)
 
 
 ## Hands the stick's disturbances to the shader so the surface shows them.
@@ -157,6 +156,7 @@ func _add_facet(surface: SurfaceTool, street: Street, p0: Vector2, p1: Vector2, 
 	for corner: Vector2 in [p0, p1, p2]:
 		surface.set_uv(corner)
 		surface.set_uv2(Vector2(
-			street.profile_height(corner.y) - street.pit_depth(corner.x, corner.y), 0.0
+			street.profile_height(corner.y) - street.pit_depth(corner.x, corner.y),
+			sqrt(street.slope_at(corner.x)),
 		))
 		surface.add_vertex(street.to_world(corner.x, corner.y))

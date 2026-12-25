@@ -87,16 +87,21 @@ func _build() -> void:
 	])
 	_collision.shape = shape
 
-	# Float points along the bottom: the ends, the sides and the quarters.
+	# The hull is a diamond that widens from its small flat bottom to its rim.
+	var rim_area: float = tuning.paper_boat_length * tuning.paper_boat_beam * 0.5
+	var bottom_area: float = rim_area * 0.55 * 0.5
+	volume = side / 3.0 * (rim_area + bottom_area + sqrt(rim_area * bottom_area))
+
+	# Float points at half the height of the sides: the ends, the sides and the quarters.
 	float_points = PackedVector3Array([
-		Vector3(0.0, bottom, -half_length * 0.8),
-		Vector3(0.0, bottom, half_length * 0.8),
-		Vector3(-half_beam * 0.85, bottom, 0.0),
-		Vector3(half_beam * 0.85, bottom, 0.0),
-		Vector3(-half_beam * 0.5, bottom, -half_length * 0.45),
-		Vector3(half_beam * 0.5, bottom, -half_length * 0.45),
-		Vector3(-half_beam * 0.5, bottom, half_length * 0.45),
-		Vector3(half_beam * 0.5, bottom, half_length * 0.45),
+		Vector3(0.0, 0.0, -half_length * 0.8),
+		Vector3(0.0, 0.0, half_length * 0.8),
+		Vector3(-half_beam * 0.85, 0.0, 0.0),
+		Vector3(half_beam * 0.85, 0.0, 0.0),
+		Vector3(-half_beam * 0.5, 0.0, -half_length * 0.45),
+		Vector3(half_beam * 0.5, 0.0, -half_length * 0.45),
+		Vector3(-half_beam * 0.5, 0.0, half_length * 0.45),
+		Vector3(half_beam * 0.5, 0.0, half_length * 0.45),
 	])
 
 

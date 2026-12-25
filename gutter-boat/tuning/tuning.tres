@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Material_test_block"]
 script = ExtResource("2_material")
 display_name = "Test block"
-buoyancy = 2.5
+buoyancy = 1.45
 weight = 0.35
 stability = 0.7
 soak_rate = 0.0
@@ -14,15 +14,15 @@ soak_rate = 0.0
 [sub_resource type="Resource" id="Material_paper"]
 script = ExtResource("2_material")
 display_name = "Paper boat"
-buoyancy = 4.0
-weight = 0.02
+buoyancy = 0.5
+weight = 0.005
 stability = 0.6
-soak_rate = 0.006
+soak_rate = 0.004
 
 [sub_resource type="Resource" id="Material_twig"]
 script = ExtResource("2_material")
 display_name = "Twig"
-buoyancy = 2.2
+buoyancy = 1.5
 weight = 0.012
 stability = 0.4
 soak_rate = 0.0
@@ -30,31 +30,31 @@ soak_rate = 0.0
 [sub_resource type="Resource" id="Material_rubber_ball"]
 script = ExtResource("2_material")
 display_name = "Rubber ball"
-buoyancy = 3.0
-weight = 0.06
+buoyancy = 8.0
+weight = 0.07
 stability = 0.05
 soak_rate = 0.0
 
 [sub_resource type="Resource" id="Material_soda_can"]
 script = ExtResource("2_material")
 display_name = "Drink can"
-buoyancy = 5.0
-weight = 0.016
+buoyancy = 10.0
+weight = 0.03
 stability = 0.15
 soak_rate = 0.0
 
 [sub_resource type="Resource" id="Material_paper_cup"]
 script = ExtResource("2_material")
 display_name = "Paper cup"
-buoyancy = 6.0
-weight = 0.006
+buoyancy = 3.0
+weight = 0.008
 stability = 0.2
 soak_rate = 0.0
 
 [sub_resource type="Resource" id="Material_rubber_duck"]
 script = ExtResource("2_material")
 display_name = "Rubber duck"
-buoyancy = 6.0
+buoyancy = 3.0
 weight = 0.03
 stability = 1.0
 soak_rate = 0.0

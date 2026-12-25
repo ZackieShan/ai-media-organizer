@@ -64,7 +64,7 @@ func _resize() -> void:
 
 func _refresh_row(row: int) -> void:
 	var street: Street = flow.street
-	var top_speed: float = tuning.speed_downpour
+	var top_speed: float = flow.speed_for(tuning.depth_downpour, street.mean_slope)
 	var longest: float = tuning.arrow_spacing_along * 0.95
 	var hidden: Transform3D = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
 	var distance: float = float(row) * tuning.arrow_spacing_along

@@ -34,9 +34,9 @@ func _ready() -> void:
 		Kind.BALL:
 			_build_ball(random)
 		Kind.CAN:
-			_build_tube(0.033, 0.033, 0.12, CAN_COLORS[variety % CAN_COLORS.size()])
+			_build_tube(0.033, 0.033, 0.122, CAN_COLORS[variety % CAN_COLORS.size()], 1.0)
 		Kind.CUP:
-			_build_tube(0.042, 0.028, 0.095, CUP_COLORS[variety % CUP_COLORS.size()])
+			_build_tube(0.042, 0.028, 0.095, CUP_COLORS[variety % CUP_COLORS.size()], 0.3)
 		Kind.DUCK:
 			_build_duck()
 	super._ready()
@@ -66,7 +66,7 @@ static func faceted(source: PrimitiveMesh, color: Color) -> ArrayMesh:
 
 func _build_twig(random: RandomNumberGenerator) -> void:
 	var length: float = random.randf_range(0.18, 0.34)
-	var radius: float = random.randf_range(0.008, 0.012)
+	var radius: float = random.randf_range(0.005, 0.008)
 	var color: Color = TWIG_COLORS[variety % TWIG_COLORS.size()]
 	var stem: CylinderMesh = CylinderMesh.new()
 	stem.top_radius = radius * 0.55
@@ -88,6 +88,7 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	shape.size = Vector3(radius * 2.0, radius * 2.0, length)
 	_add_shape(shape, Transform3D.IDENTITY)
 	float_depth = radius * 2.0
+	volume = PI * radius * radius * length * 0.6
 	float_points = PackedVector3Array([
 		Vector3(0.0, 0.0, length * 0.45), Vector3(0.0, 0.0, length * 0.15),
 		Vector3(0.0, 0.0, -length * 0.15), Vector3(0.0, 0.0, -length * 0.45),
@@ -110,7 +111,8 @@ func _build_ball(random: RandomNumberGenerator) -> void:
 	bounce.friction = 0.6
 	physics_material_override = bounce
 	float_depth = radius
-	var reach: float = radius * 0.6
+	volume = 4.0 / 3.0 * PI * radius * radius * radius
+	var reach: float = radius * 0.5
 	float_points = PackedVector3Array([
 		Vector3(reach, 0.0, 0.0), Vector3(-reach, 0.0, 0.0), Vector3(0.0, reach, 0.0),
 		Vector3(0.0, -reach, 0.0), Vector3(0.0, 0.0, reach), Vector3(0.0, 0.0, -reach),
@@ -135,14 +137,19 @@ func _build_duck() -> void:
 	shape.radius = 0.034
 	_add_shape(shape, Transform3D.IDENTITY)
 	float_depth = 0.05
+	volume = 0.0001
 	float_points = PackedVector3Array([
 		Vector3(0.022, -0.012, 0.03), Vector3(-0.022, -0.012, 0.03),
 		Vector3(0.022, -0.012, -0.03), Vector3(-0.022, -0.012, -0.03),
 	])
 
 
-## A can or a cup, lying on its side.
-func _build_tube(top_radius: float, bottom_radius: float, height: float, color: Color) -> void:
+## A can or a cup, lying on its side. [param flooded] is the share of its
+## volume that still keeps water out: all of it for a sealed can, little for
+## an open cup.
+func _build_tube(
+	top_radius: float, bottom_radius: float, height: float, color: Color, flooded: float
+) -> void:
 	var tube: CylinderMesh = CylinderMesh.new()
 	tube.top_radius = top_radius
 	tube.bottom_radius = bottom_radius
@@ -156,12 +163,11 @@ func _build_tube(top_radius: float, bottom_radius: float, height: float, color: 
 	shape.height = height
 	_add_shape(shape, laid)
 	var radius: float = maxf(top_radius, bottom_radius)
-	float_depth = radius * 1.5
-	# Low float points, so an empty can rides high like the real thing.
-	var low: float = -radius * 0.6
+	float_depth = radius * 2.0
+	volume = PI * radius * radius * height * flooded
 	float_points = PackedVector3Array([
-		Vector3(radius * 0.6, low, height * 0.4), Vector3(-radius * 0.6, low, height * 0.4),
-		Vector3(radius * 0.6, low, -height * 0.4), Vector3(-radius * 0.6, low, -height * 0.4),
+		Vector3(radius * 0.5, 0.0, height * 0.4), Vector3(-radius * 0.5, 0.0, height * 0.4),
+		Vector3(radius * 0.5, 0.0, -height * 0.4), Vector3(-radius * 0.5, 0.0, -height * 0.4),
 	])
 
 
