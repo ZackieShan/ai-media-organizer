@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Mall World</title>
+<meta name="claude:search" content="The Mall World is a small first-person liminal space game set in an empty 1980s shopping mall from a shared dream. You walk the concourse, fountain, food court, arcade and department store, collect five glowing test cards while mannequins move only when you are not looking, then find the door with daylight around its edges and reach the beach. 3D walking simulator, dreamcore, backrooms-style dead mall, built with Blender and three.js.">
+<style>
+  :root { --ink: #f3efe6; --dim: rgba(243, 239, 230, .55); --pink: #ff5aa8; --teal: #39e0d2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0b0a10; color: var(--ink); overflow: hidden;
+    font-family: Georgia, 'Times New Roman', serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+
+  .layer { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; transition: opacity .9s ease; }
+  .hidden { opacity: 0; pointer-events: none; }
+
+  #title { background: radial-gradient(130% 95% at 50% 45%, rgba(22, 12, 38, .6), rgba(8, 7, 14, .94) 75%); z-index: 5; }
+  #title h1 { margin: 0; font: 300 clamp(30px, 7.4vw, 84px)/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    letter-spacing: .34em; text-indent: .34em; text-transform: uppercase; color: #fff;
+    text-shadow: 0 0 18px rgba(255, 90, 168, .75), 0 0 60px rgba(57, 224, 210, .45); }
+  #title h1 small { display: block; font-size: .26em; letter-spacing: .9em; text-indent: .9em; margin-bottom: 1.4em; color: var(--teal);
+    text-shadow: 0 0 12px rgba(57, 224, 210, .8); }
+  #title p.tag { margin: 30px 0 34px; font-style: italic; font-size: clamp(15px, 2.2vw, 20px); color: var(--dim); min-height: 1.4em; }
+  button { font: 400 15px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .32em; text-indent: .32em; text-transform: uppercase;
+    color: #fff; background: transparent; border: 1px solid rgba(255, 255, 255, .55); padding: 16px 34px; cursor: pointer;
+    transition: background .25s, box-shadow .25s, border-color .25s; }
+  button:hover, button:focus-visible { background: rgba(255, 90, 168, .16); border-color: var(--pink); box-shadow: 0 0 24px rgba(255, 90, 168, .45); outline: none; }
+  button[disabled] { opacity: .45; cursor: default; box-shadow: none; background: transparent; border-color: rgba(255, 255, 255, .3); }
+  #title .keys { margin-top: 34px; font: 12px/1.9 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+  #bar { width: min(260px, 60vw); height: 1px; background: rgba(255, 255, 255, .15); margin: 0 0 26px; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--teal); box-shadow: 0 0 8px var(--teal); transition: width .3s; }
+
+  #vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(115% 100% at 50% 50%, rgba(0,0,0,0) 55%, rgba(12, 6, 20, .42) 100%); }
+  #fade { background: #000; z-index: 3; transition: opacity 1.4s ease, background-color .2s; pointer-events: none; }
+  #msg { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 4; text-align: center; padding: 0 22px;
+    font-style: italic; font-size: clamp(17px, 2.5vw, 24px); line-height: 1.4; color: #fff; pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 18px rgba(0, 0, 0, .8); opacity: 0; transition: opacity .8s ease; }
+  #msg.on { opacity: 1; }
+  #cards { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2; display: flex; gap: 12px;
+    opacity: 0; transition: opacity 1s; pointer-events: none; }
+  #cards.on { opacity: 1; }
+  #cards svg { width: 34px; height: 46px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 3px; background: rgba(10, 10, 16, .35);
+    stroke: rgba(255, 255, 255, .28); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: all .6s; }
+  #cards svg.got { stroke: #1a1a1e; background: #f6f1e4; border-color: #fff; box-shadow: 0 0 16px rgba(255, 244, 200, .8); }
+
+  #pause { z-index: 4; background: rgba(8, 7, 14, .55); font: 13px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .3em; text-transform: uppercase; cursor: pointer; }
+  #end { z-index: 6; background: #f4f1ea; color: #1d1b20; }
+  #end p { margin: 0 0 12px; font-style: italic; font-size: clamp(18px, 3vw, 28px); max-width: 30em; }
+  #end p.small { font-size: clamp(13px, 1.7vw, 16px); color: rgba(29, 27, 32, .6); margin: 18px 0 34px; font-style: normal; letter-spacing: .04em; }
+  #end button { color: #1d1b20; border-color: rgba(29, 27, 32, .5); }
+  #end button:hover { background: rgba(57, 224, 210, .2); border-color: #1d1b20; box-shadow: none; }
+
+  #stick { position: fixed; z-index: 2; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35);
+    pointer-events: none; display: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .35); }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="vignette"></div>
+<div id="cards" aria-label="cards found">
+  <svg viewBox="0 0 34 46" data-k="circle"><circle cx="17" cy="23" r="8.5"/></svg>
+  <svg viewBox="0 0 34 46" data-k="cross"><path d="M17 13v20M7 23h20"/></svg>
+  <svg viewBox="0 0 34 46" data-k="waves"><path d="M10 13c4 6-4 14 0 20M17 13c4 6-4 14 0 20M24 13c4 6-4 14 0 20"/></svg>
+  <svg viewBox="0 0 34 46" data-k="square"><rect x="9" y="15" width="16" height="16"/></svg>
+  <svg viewBox="0 0 34 46" data-k="star"><path d="M17 12l3.2 7 7.6.8-5.7 5.1 1.6 7.5L17 28.6l-6.7 3.8 1.6-7.5-5.7-5.1 7.6-.8z"/></svg>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="stick"><i></i></div>
+<div id="fade" class="layer"></div>
+<div id="pause" class="layer hidden">click to keep dreaming</div>
+
+<div id="title" class="layer">
+  <h1><small>the</small>Mall World</h1>
+  <p class="tag" id="tag">you don't remember falling asleep.</p>
+  <div id="bar"><i></i></div>
+  <button id="enter" disabled>loading</button>
+  <div class="keys" id="keys">W A S D to walk &nbsp;·&nbsp; mouse to look &nbsp;·&nbsp; shift to hurry<br>find the five cards. don't turn your back on the mannequins.</div>
+</div>
+
+<div id="end" class="layer hidden">
+  <p>you made it outside.</p>
+  <p>you didn't make it out.</p>
+  <p class="small" id="endstat"></p>
+  <button id="again">dream again</button>
+</div>
+
+<script>
+  // three.js r188: the vendored copy when run from a local checkout, the same pinned release from a CDN when hosted.
+  (function () {
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])?$/.test(location.hostname);
+    var base = local ? './vendor/three/' : 'https://cdn.jsdelivr.net/npm/three@0.188.0/';
+    document.write('<script type="importmap">' + JSON.stringify({ imports: { 'three': base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } }) + '<\/script>');
+  })();
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
