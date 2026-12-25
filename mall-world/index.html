@@ -96,6 +96,6 @@
     document.write('<script type="importmap">' + JSON.stringify({ imports: { 'three': base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } }) + '<\/script>');
   })();
 </script>
-<script type="module" src="./game.js"></script>
+<script type="module" src="./game.js" onerror="document.getElementById('tag').textContent='the mall would not load: three.js could not be fetched. check your connection and reload.'"></script>
 </body>
 </html>
