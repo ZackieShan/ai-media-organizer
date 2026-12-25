@@ -123,7 +123,7 @@ func show_gutter(gutter: Gutter, index: int, open_count: int) -> void:
 		_where.text = "Gutter %d of %d open: %s\n%s" % [index + 1, open_count, gutter.display_name, gutter.blurb]
 	_earlier.disabled = index <= 0
 	_later.disabled = index >= open_count - 1
-	_later.text = "Next gutter" if not _later.disabled or tuning.gutters.size() <= open_count else "Next gutter (reach the drain)"
+	_later.text = "Next gutter" if not _later.disabled or tuning.gutters.size() <= open_count else "Next gutter (reach the drain first)"
 
 
 ## A new day: the pocket is full again.
@@ -281,6 +281,8 @@ func _build_tray() -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	help.offset_left = 60.0
 	help.offset_top = 100.0
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.offset_right = 900.0
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -304,7 +306,8 @@ func _build_tray() -> void:
 
 	var side: VBoxContainer = VBoxContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	side.offset_left = -640.0
+	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	side.offset_left = -820.0
 	side.offset_right = -60.0
 	side.offset_top = -400.0
 	side.add_theme_constant_override(&"separation", 24)
@@ -328,7 +331,7 @@ func _build_tray() -> void:
 	_where = _label(40, "")
 	_where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_where.position = Vector2(60.0, 330.0)
-	_where.size = Vector2(1000.0, 500.0)
+	_where.size = Vector2(840.0, 500.0)
 	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
