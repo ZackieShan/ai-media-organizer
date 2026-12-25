@@ -8,6 +8,8 @@ extends Resource
 @export_range(0.05, 0.4, 0.005, "suffix:m") var curb_height: float = 0.15
 ## How far the gutter bed rises where it meets the curb face.
 @export_range(0.0, 0.1, 0.005, "suffix:m") var curb_fillet_height: float = 0.03
+## How round the corners of the curb are. 0 leaves them sharp.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var curb_rounding: float = 0.014
 ## Distance from the curb face to the deepest line of the gutter.
 @export_range(0.05, 0.6, 0.01, "suffix:m") var channel_offset: float = 0.22
 ## Distance from the curb face to where the gutter pan meets the road.
@@ -104,6 +106,10 @@ extends Resource
 @export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 14.0
 ## How bright a lightning flash is. 0 turns lightning off.
 @export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 1.0
+
+## Brightness of the whole picture on the Compatibility renderer (phones, old
+## graphics cards), which lights shiny things brighter than Forward+ does.
+@export_range(0.2, 1.5, 0.01) var compatibility_exposure: float = 0.62
 
 @export_group("Street scenery")
 ## Colours the houses are painted.
@@ -206,25 +212,25 @@ extends Resource
 ## How far out from the curb the water surface is built.
 @export_range(0.5, 5.0, 0.05, "suffix:m") var water_reach: float = 2.0
 ## Length of each chunky facet of water along the gutter.
-@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_length: float = 0.14
+@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_length: float = 0.08
 ## Width of each facet across the gutter.
-@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_width: float = 0.1
+@export_range(0.05, 1.0, 0.01, "suffix:m") var facet_width: float = 0.05
 ## How uneven the facets are. 0 is a neat grid.
-@export_range(0.0, 0.45, 0.01) var facet_jitter: float = 0.3
+@export_range(0.0, 0.45, 0.01) var facet_jitter: float = 0.0
 ## How strongly facets are pushed lighter or darker by their tilt.
 @export_range(0.0, 1.0, 0.01) var facet_contrast: float = 0.5
 ## Colour of deep water.
-@export var water_deep_color: Color = Color(0.07, 0.44, 0.6)
+@export var water_deep_color: Color = Color(0.06, 0.47, 0.55)
 ## Colour of shallow water.
-@export var water_shallow_color: Color = Color(0.4, 0.8, 0.78)
+@export var water_shallow_color: Color = Color(0.36, 0.82, 0.8)
 ## Colour of foam and streaks.
 @export var foam_color: Color = Color(0.95, 0.98, 0.97)
 ## Depth at which the water reaches its deep colour.
-@export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.07
+@export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.05
 ## How see-through deep water is. 1 is solid.
-@export_range(0.0, 1.0, 0.01) var water_opacity_deep: float = 0.9
+@export_range(0.0, 1.0, 0.01) var water_opacity_deep: float = 0.88
 ## How see-through shallow water is.
-@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.6
+@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.42
 ## Water shallower than this shows as a foam line along the shore.
 @export_range(0.0, 0.03, 0.0005, "suffix:m") var shore_foam_depth: float = 0.005
 ## How much of the surface carries foam streaks, from none to crowded.
@@ -234,11 +240,17 @@ extends Resource
 ## Width of a foam streak.
 @export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.016
 ## How solid the foam streaks are.
-@export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.3
+@export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.0
 ## How readily rough water turns white. Lower shows more white water.
 @export_range(0.1, 4.0, 0.05) var white_water_threshold: float = 0.9
 ## How glossy the water is. Lower is shinier.
-@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.2
+@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.06
+## 1 is smooth, glossy, see-through water (the diorama look). 0 is flat-shaded
+## chunky facets (the low-poly look): for that also raise facet_length,
+## facet_width, facet_jitter, streak_strength and the two opacities.
+@export_range(0.0, 1.0, 1.0) var water_glassy: float = 1.0
+## How lively the small ripples that catch the light are, on glassy water.
+@export_range(0.0, 2.0, 0.05) var water_ripple_detail: float = 0.6
 
 @export_group("Floating")
 ## Weight of a cubic metre of water.
@@ -432,14 +444,60 @@ extends Resource
 ## How long a boat takes to slip down the drain.
 @export_range(0.1, 3.0, 0.05, "suffix:s") var drain_swallow_time: float = 0.6
 
-@export_group("Stick")
-## How far from the camera the stick can reach.
-@export_range(0.5, 10.0, 0.1, "suffix:m") var stick_reach: float = 1.6
-## How high above the water the stick's tip waits.
-@export_range(0.0, 0.5, 0.005, "suffix:m") var stick_hover: float = 0.07
-## How long a jab takes to go down and come back.
-@export_range(0.05, 1.0, 0.01, "suffix:s") var stick_jab_time: float = 0.22
-## How hard a poke's ring pushes the water outward.
+@export_group("Kid")
+## How far from the camera the kid can reach, to blow or to set a rock down.
+@export_range(0.5, 10.0, 0.1, "suffix:m") var kid_reach: float = 1.6
+
+@export_group("Breath")
+## Speed of the air where a breath starts. Pursed lips manage about 4 m/s at arm's length.
+@export_range(0.5, 12.0, 0.1, "suffix:m/s") var breath_speed: float = 4.0
+## Half the width of the breath where it starts.
+@export_range(0.02, 0.5, 0.005, "suffix:m") var breath_radius: float = 0.07
+## How far a breath carries before it is spent.
+@export_range(0.1, 3.0, 0.05, "suffix:m") var breath_length: float = 0.8
+## How quickly a breath widens: metres wider for each metre it travels.
+@export_range(0.0, 1.0, 0.01) var breath_spread: float = 0.22
+## How long one lungful lasts.
+@export_range(0.5, 20.0, 0.1, "suffix:s") var breath_lungs: float = 3.0
+## How long empty lungs take to fill again.
+@export_range(0.2, 20.0, 0.1, "suffix:s") var breath_refill: float = 2.0
+## How far the pointer must be dragged before it counts as blowing and not a click.
+@export_range(0.01, 0.3, 0.005, "suffix:m") var breath_min_stroke: float = 0.05
+## Time between the ripples a breath raises on the water.
+@export_range(0.03, 1.0, 0.01, "suffix:s") var breath_ripple_gap: float = 0.14
+## Weight of a cubic metre of air.
+@export_range(0.5, 2.0, 0.01, "suffix:kg/m³") var air_density: float = 1.2
+## How hard moving air drags on what stands above the water: the drag coefficient on the side it shows.
+@export_range(0.0, 3.0, 0.05) var air_drag: float = 1.2
+## How far above its middle the air pushes a hull, in float depths. Higher heels it over more.
+@export_range(0.0, 2.0, 0.05) var wind_heel: float = 0.4
+
+@export_group("Rocks")
+## How many rocks the kid has to set down.
+@export_range(0, 20, 1) var rock_count: int = 5
+## Half the width of a rock.
+@export_range(0.02, 0.2, 0.005, "suffix:m") var rock_radius: float = 0.05
+## Rocks can be set down this far out from the curb.
+@export_range(0.2, 2.0, 0.05, "suffix:m") var rock_place_width: float = 0.75
+## How far ahead of a rock the water starts to part.
+@export_range(0.1, 2.0, 0.05, "suffix:m") var rock_reach: float = 0.5
+## Length of the wake behind a rock.
+@export_range(0.1, 3.0, 0.05, "suffix:m") var rock_wake: float = 0.7
+## How slack the wake is. 0 flows as if the rock were not there, 1 is dead water.
+@export_range(0.0, 1.0, 0.01) var rock_slack: float = 0.8
+## How much faster the water runs down a rock's flanks.
+@export_range(0.0, 1.0, 0.01) var rock_squeeze: float = 0.25
+## How hard a rock turns the water aside, as a share of the current's speed.
+@export_range(0.0, 2.0, 0.01) var rock_turn: float = 0.6
+## How far to each side a rock turns the water.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var rock_spread: float = 0.3
+## Extra chop in a rock's wake.
+@export_range(0.0, 4.0, 0.05) var rock_roughness: float = 0.8
+## How much the water piles up in front of a rock, as a share of its depth.
+@export_range(0.0, 0.5, 0.01) var rock_backup: float = 0.08
+
+@export_group("Splashes and ripples")
+## How hard a splash's ring pushes the water outward. A frog jumping in makes one.
 @export_range(0.0, 10.0, 0.1, "suffix:m/s") var poke_push: float = 2.4
 ## Height of a poke's ring.
 @export_range(0.0, 0.05, 0.001, "suffix:m") var poke_height: float = 0.012
@@ -449,21 +507,19 @@ extends Resource
 @export_range(0.01, 0.5, 0.005, "suffix:m") var poke_ring_thickness: float = 0.08
 ## How long a poke's ring lasts.
 @export_range(0.1, 3.0, 0.05, "suffix:s") var poke_life: float = 0.7
-## How hard a dragged wave pushes the water along.
-@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wave_push: float = 2.0
-## Height of a dragged wave.
-@export_range(0.0, 0.05, 0.001, "suffix:m") var wave_height: float = 0.014
-## How fast a dragged wave travels.
+## How hard each ripple raised by a breath pushes the water along.
+@export_range(0.0, 10.0, 0.05, "suffix:m/s") var wave_push: float = 0.2
+## Height of a breath's ripples.
+@export_range(0.0, 0.05, 0.0005, "suffix:m") var wave_height: float = 0.003
+## How fast a breath's ripples travel.
 @export_range(0.1, 5.0, 0.05, "suffix:m/s") var wave_speed: float = 1.1
-## Thickness of a dragged wave's crest.
-@export_range(0.01, 0.5, 0.005, "suffix:m") var wave_thickness: float = 0.07
-## Half the length of a dragged wave's front.
-@export_range(0.05, 1.0, 0.01, "suffix:m") var wave_half_length: float = 0.2
-## How long a dragged wave lasts.
-@export_range(0.1, 3.0, 0.05, "suffix:s") var wave_life: float = 0.9
-## How far the stick must drag across the water to send each wave.
-@export_range(0.02, 1.0, 0.01, "suffix:m") var wave_spacing: float = 0.14
-## Pokes and waves reach full strength in water at least this deep.
+## Thickness of a ripple's crest.
+@export_range(0.01, 0.5, 0.005, "suffix:m") var wave_thickness: float = 0.035
+## Half the length of a ripple's front.
+@export_range(0.05, 1.0, 0.01, "suffix:m") var wave_half_length: float = 0.1
+## How long a ripple lasts.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var wave_life: float = 0.6
+## Splashes and ripples reach full strength in water at least this deep.
 @export_range(0.005, 0.1, 0.001, "suffix:m") var pulse_full_depth: float = 0.02
 
 @export_group("Sogginess")
@@ -515,6 +571,14 @@ extends Resource
 @export_range(0.5, 20.0, 0.1) var camera_aim_smoothing: float = 6.0
 ## Vertical field of view.
 @export_range(20.0, 100.0, 0.5, "suffix:deg") var camera_fov: float = 42.0
+## Things nearer than this are soft, out of focus. 0 turns it off. Forward+ only.
+@export_range(0.0, 2.0, 0.01, "suffix:m") var camera_blur_near: float = 0.3
+## Things farther than this start to go out of focus. 0 turns it off. Forward+ only.
+@export_range(0.0, 50.0, 0.1, "suffix:m") var camera_blur_far: float = 2.2
+## How far past that until they are fully out of focus.
+@export_range(0.1, 50.0, 0.1, "suffix:m") var camera_blur_far_fade: float = 5.0
+## How strong the blur is. It is what makes the street look like a tiny model.
+@export_range(0.0, 1.0, 0.005) var camera_blur_amount: float = 0.07
 
 @export_group("Debug arrows")
 ## Spacing of flow arrows along the gutter.

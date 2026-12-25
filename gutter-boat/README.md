@@ -1,7 +1,7 @@
 # Gutter Boat
 
 A kid sails homemade boats down a rain gutter. This is the milestone one
-prototype: one block, one storm, one paper boat and a stick. The only question it
+prototype: one block, one storm, one paper boat, a lungful of air and a pocket of rocks. The only question it
 answers is whether the water feels good.
 
 ## How to run
@@ -12,14 +12,25 @@ answers is whether the water feels good.
 
 ## Controls
 
-You never steer the boat. The mouse moves a stick.
+You never steer the boat. You are a kid crouched beside the gutter, and there
+are only two ways to change where the boat goes: blow on it, or change the
+water's path by putting things in it.
 
 | Input | What it does |
 | --- | --- |
-| Click on the water | Poke: a ring spreads out and pushes the boat away from that spot |
-| Drag across the water | Sends small waves in the direction of the drag |
-| Click on the leaf dam | Pokes it clear so the water and the boat can get through |
-| Space | Launch a fresh boat at the top of the block |
+| Press and drag | Blow. The breath starts where you pressed and blows toward where you drag, for as long as you hold and have air. It keeps pace with you as you run beside the boat |
+| Click on the gutter | Set a rock down. The water parts around it, runs faster down its flanks and leaves a slack wake |
+| Click on a rock | Pick it back up |
+| Click on the leaf dam | Pull it apart so the water and the boat can get through |
+| R | Gather all your rocks |
+| Space | Launch a fresh boat at the top of the block. Rocks stay where you put them |
+
+A lungful lasts three seconds and takes two to get back. You have five rocks.
+You can only reach about a metre and a half from where you are.
+
+| Key | What it does |
+| --- | --- |
+| F11 | Toggle fullscreen |
 | F11 | Toggle fullscreen |
 
 Debug keys, for feeling out the water:
@@ -49,7 +60,7 @@ From the top of the block to the storm drain:
 | --- | --- | --- |
 | 5.5 m | Gravel bar | White, fast water. In thin water the stones stand clear and a boat grounds on them until a wave lifts it over |
 | 9 m | Crack | A heaved lip that trips a low boat, and a leak: the gutter runs thinner below every crack |
-| 12 m | Leaf dam | Pools the water and blocks everything, junk included, until it is poked clear |
+| 12 m | Leaf dam | Pools the water and blocks everything, junk included, until you pull it apart |
 | 15 m | Garden hose | A steady stream whatever the weather. Deeper, faster water from there down, and a shove out from the curb |
 | 18 m | Pothole | A hole in the gutter bed: slack, turning water with a boil at its far rim, and the last puddle when the gutter runs dry |
 | 21 m | Parked car tire | Pinches the water into a fast chute against the curb |
@@ -97,6 +108,10 @@ a tape measure and a kitchen scale.
   and rides high; a twig rides low.
 - **Drag.** The pull of the current on a hull grows with the square of how
   fast the water slips past it (`water_drag`).
+- **Breath.** A breath is a jet of air at about 4 m/s that widens and fades
+  over 80 cm. It pushes on the side a hull shows above the water, the same
+  way drag does, so a paper boat with its peak up catches far more of it
+  than a twig lying low.
 - **Sinking.** Wet paper gets heavier and lets water in. The boat goes down
   when it weighs more than the water it can still push aside.
 
@@ -105,8 +120,16 @@ millimetres the boat draws.
 
 ## Art
 
-The look is not settled. `art/blender/build_scene.py` builds the gutter in
-Blender at true size and renders it in three looks, to choose between:
+The look is the diorama: soft rounded shapes, wet glossy surfaces and shallow
+focus, so the street reads as a tiny model seen from a child's height. In
+the game that is smooth shading, a rounded curb, glassy see-through water
+that turns to a mirror at a low angle, wet reflections and focus blur. The
+blur and the wet reflections need the Forward+ renderer; on Compatibility the
+picture is the same without them. Setting `water_glassy` to 0 in the tuning
+file brings back the chunky flat-shaded water.
+
+`art/blender/build_scene.py` builds the gutter in Blender at true size. It
+rendered the three looks the diorama was chosen from:
 
     blender -b --python art/blender/build_scene.py -- diorama picture.png
     blender -b --python art/blender/build_scene.py -- lowpoly picture.png
@@ -131,7 +154,7 @@ in that folder are ready but not placed yet.
 | `boat/` | Floating bodies and boat materials |
 | `storm/` | The storm clock, the rain and the lightning |
 | `input/` | The pointer input layer: position, press, drag and release |
-| `stick/` | The stick: poke and wave |
+| `kid/` | The player: blowing, and rocks set down in the gutter |
 | `obstacles/` | Everything in the table above, and how each bends the flow |
 | `debris/` | Floating junk and the spawner that feeds it in |
 | `scenery/` | Houses, flowers, streetlamps, the sky and weather, and the frogs |
@@ -163,7 +186,7 @@ boat back upstream so you can time how long it takes to soak and sink.
 - [x] 2. A test cube that floats and rides the current
 - [x] 3. Water surface and shader
 - [x] 4. Paper boat with sogginess
-- [x] 5. Stick: poke and wave
+- [x] 5. Stick: poke and wave (since replaced by breath and rocks)
 - [x] 6. Leaf dam, tire and driveway dip
 - [x] 7. Storm cycle with rain
 - [x] 8. Storm drain, end of run and restart
@@ -174,5 +197,7 @@ After milestone one:
 - [x] More hazards: gravel, cracks, pothole, whirlpool, hose and curb pipe
 - [x] Floating junk: twigs, cans, cups and balls
 - [x] Water and floating in real units at true scale
-- [ ] Settle the art direction (three looks built in Blender to choose from)
+- [x] Art direction chosen: the diorama look, now in the game
+- [x] Steering by breath and by rocks set down in the gutter (the stick is gone)
+- [ ] Bring the Blender props (leaves, can, hydrant, houses, trees) into the game
 - [ ] Ship building

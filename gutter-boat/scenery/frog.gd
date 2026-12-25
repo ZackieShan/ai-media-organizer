@@ -126,12 +126,12 @@ func _build() -> void:
 	lump.height = 2.0
 	lump.radial_segments = 6
 	lump.rings = 3
-	_add_part(Debris.faceted(lump, GREEN), Vector3(0.0, 0.02, 0.0), Vector3(0.028, 0.02, 0.036))
-	_add_part(Debris.faceted(lump, BELLY), Vector3(0.0, 0.012, -0.012), Vector3(0.022, 0.012, 0.024))
+	_add_part(Debris.shaped(lump, GREEN), Vector3(0.0, 0.02, 0.0), Vector3(0.028, 0.02, 0.036))
+	_add_part(Debris.shaped(lump, BELLY), Vector3(0.0, 0.012, -0.012), Vector3(0.022, 0.012, 0.024))
 	for side: float in [-1.0, 1.0]:
-		_add_part(Debris.faceted(lump, BELLY), Vector3(side * 0.014, 0.038, -0.02), Vector3.ONE * 0.008)
-		_add_part(Debris.faceted(lump, Color(0.05, 0.05, 0.05)), Vector3(side * 0.016, 0.04, -0.025), Vector3.ONE * 0.004)
-		_add_part(Debris.faceted(lump, GREEN), Vector3(side * 0.03, 0.01, 0.02), Vector3(0.012, 0.009, 0.024))
+		_add_part(Debris.shaped(lump, BELLY), Vector3(side * 0.014, 0.038, -0.02), Vector3.ONE * 0.008)
+		_add_part(Debris.shaped(lump, Color(0.05, 0.05, 0.05)), Vector3(side * 0.016, 0.04, -0.025), Vector3.ONE * 0.004)
+		_add_part(Debris.shaped(lump, GREEN), Vector3(side * 0.03, 0.01, 0.02), Vector3(0.012, 0.009, 0.024))
 
 
 func _add_part(mesh: ArrayMesh, at: Vector3, size: Vector3) -> void:

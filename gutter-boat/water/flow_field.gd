@@ -9,10 +9,11 @@ extends Node3D
 ## the slope of the street there, with a gentle pull back toward the low
 ## line and a slow sideways wander so nothing rides on rails. Obstacles bend
 ## all of that locally through a baked grid, hoses, pipes and cracks add or
-## take water from where they sit on downstream, and the stick adds
-## short-lived pokes and waves on top.
+## take water from where they sit on downstream, and splashes and ripples
+## ride on top for a moment. It also knows about the one moving bit of air
+## above the water: the kid's breath.
 
-## The most stick disturbances alive at once. Matches the water shader.
+## The most splashes and ripples alive at once. Matches the water shader.
 const MAX_PULSES: int = 8
 ## The most places water can join or leave the gutter. Matches the water shader.
 const MAX_INFLOWS: int = 8
@@ -36,6 +37,9 @@ var _sources: Array[FlowObstacle] = []
 var _inflow_starts: PackedFloat32Array = PackedFloat32Array()
 var _inflow_mixes: PackedFloat32Array = PackedFloat32Array()
 var _inflow_amounts: PackedFloat32Array = PackedFloat32Array()
+## The kid's breath: where it starts and how fast it blows there. Zero when nobody is blowing.
+var _wind_origin: Vector3 = Vector3.ZERO
+var _wind_velocity: Vector3 = Vector3.ZERO
 ## Scratch cell reused by every sample.
 var _cell: FlowCell = FlowCell.new()
 
@@ -71,6 +75,58 @@ func prepare() -> void:
 func _physics_process(delta: float) -> void:
 	time += delta
 	_age_pulses(delta)
+
+
+## Adds an obstacle that was not there at the start, such as a rock the kid sets down.
+func add_obstacle(obstacle: FlowObstacle) -> void:
+	if _obstacles.has(obstacle):
+		return
+	_obstacles.append(obstacle)
+	obstacle.flow_changed.connect(_on_obstacle_flow_changed)
+	_on_obstacle_flow_changed(obstacle)
+
+
+## Takes an obstacle away again and lets the water close over where it was.
+func remove_obstacle(obstacle: FlowObstacle) -> void:
+	if not _obstacles.has(obstacle):
+		return
+	_obstacles.erase(obstacle)
+	obstacle.flow_changed.disconnect(_on_obstacle_flow_changed)
+	_on_obstacle_flow_changed(obstacle)
+
+
+## Starts or moves the breath: air leaving [param origin] at [param velocity].
+func set_wind(origin: Vector3, velocity: Vector3) -> void:
+	_wind_origin = origin
+	_wind_velocity = Vector3(velocity.x, 0.0, velocity.z)
+
+
+## Stops the breath.
+func clear_wind() -> void:
+	_wind_velocity = Vector3.ZERO
+
+
+## How fast the air is moving at a world position. A breath is a narrow jet
+## that widens and slows as it goes, and is spent a short way out.
+func air_velocity(at: Vector3) -> Vector3:
+	var speed: float = _wind_velocity.length()
+	if speed < 0.001:
+		return Vector3.ZERO
+	var direction: Vector3 = _wind_velocity / speed
+	var x: float = at.x - _wind_origin.x
+	var z: float = at.z - _wind_origin.z
+	var along: float = x * direction.x + z * direction.z
+	if along < -tuning.breath_radius or along > tuning.breath_length:
+		return Vector3.ZERO
+	var across_squared: float = maxf(x * x + z * z - along * along, 0.0)
+	var width: float = tuning.breath_radius + maxf(along, 0.0) * tuning.breath_spread
+	var strength: float = (
+		exp(-across_squared / (width * width))
+		* (1.0 - maxf(along, 0.0) / tuning.breath_length)
+		* smoothstep(-tuning.breath_radius, 0.0, along)
+		* tuning.breath_radius / width
+	)
+	return _wind_velocity * strength
 
 
 ## Storm strength the water is currently responding to.
@@ -180,7 +236,7 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	result.velocity = street.tangent_at(distance) * speed + street.road_dir_at(distance) * sideways
 
 	if not _pulses.is_empty():
-		# Stick disturbances lift the surface and shove the current as they pass.
+		# Splashes and ripples lift the surface and shove the current as they pass.
 		var at: Vector3 = street.to_world(distance, offset)
 		var room: float = clampf(still_depth / tuning.pulse_full_depth, 0.0, 1.0)
 		for pulse: FlowPulse in _pulses:
@@ -195,7 +251,7 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	return result
 
 
-## Pokes the water at a world position: a ring spreads out and pushes
+## Splashes the water at a world position: a ring spreads out and pushes
 ## anything floating nearby away from the spot.
 func poke(world_position: Vector3) -> void:
 	var pulse: FlowPulse = FlowPulse.new()
@@ -226,7 +282,7 @@ func push_wave(world_position: Vector3, direction: Vector3) -> void:
 	_add_pulse(pulse)
 
 
-## The stick disturbances alive right now, for the water surface to draw.
+## The splashes and ripples alive right now, for the water surface to draw.
 func pulses() -> Array[FlowPulse]:
 	return _pulses
 

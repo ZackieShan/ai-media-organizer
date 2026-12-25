@@ -12,10 +12,16 @@ extends RigidBody3D
 ## the hull bobs, tips and turns by itself, and how deep it rides comes from
 ## nothing but its weight and its size.
 ##
+## The only other thing that moves a hull is air: the kid's breath pushes
+## on the side it shows above the water.
+##
 ## A material that soaks (paper) also carries sogginess, from 0 to 1. It
 ## climbs while the hull is wet, faster in rough water and faster still when
 ## water comes over the sides. A soggy hull grows heavier and holds less and
 ## less water out, until it goes under.
+
+## Everything afloat joins this group.
+const GROUP: StringName = &"floating"
 
 ## The hull can no longer float.
 signal sank
@@ -34,6 +40,9 @@ signal stranded
 ## Volume of water the hull pushes aside when it is pushed right under: for an
 ## open boat everything below its rim, for a solid thing all of it.
 @export_range(0.0, 1.0, 0.000001, "suffix:m³") var volume: float = 0.0005
+
+## Area the hull shows to the wind, side on. 0 works it out from the volume.
+@export_range(0.0, 1.0, 0.0001, "suffix:m²") var windage: float = 0.0
 
 var material: BoatMaterial = null
 ## How waterlogged the hull is, from 0 (dry) to 1 (soaked through).
@@ -61,7 +70,10 @@ var _aground_for: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	material = tuning.get(material_id) as BoatMaterial
+	if windage <= 0.0:
+		windage = pow(volume, 2.0 / 3.0) * 0.5
 	mass = material.weight
 	can_sleep = false
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -129,6 +141,17 @@ func _physics_process(delta: float) -> void:
 		# freely but only tips it as much as tuning allows.
 		arm.y = lerpf(mass_center.y, point.y, tuning.drag_tipping) - body_transform.origin.y
 		apply_force(push, arm)
+
+	# Moving air pushes on what stands above the water, a little above the
+	# middle, so a breath heels a boat over as well as moving it.
+	var air: Vector3 = flow.air_velocity(body_transform.origin)
+	if air != Vector3.ZERO:
+		var gust: Vector3 = air - Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+		var blow: float = 0.5 * tuning.air_density * tuning.air_drag * windage * gust.length() / mass
+		apply_force(
+			gust * mass * blow / (1.0 + blow * delta),
+			body_transform.basis.y * float_depth * tuning.wind_heel,
+		)
 
 	wet_fraction = submerged_total / float(count)
 	swamped = swamped_total / float(count)

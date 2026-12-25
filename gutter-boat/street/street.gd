@@ -14,22 +14,22 @@ const FRAME_STEP: float = 0.1
 const PIT_GRAIN: float = 0.07
 
 @export var tuning: Tuning
-@export var sidewalk_color: Color = Color(0.7, 0.64, 0.54)
-@export var curb_color: Color = Color(0.78, 0.72, 0.61)
-@export var gutter_color: Color = Color(0.47, 0.44, 0.46)
-@export var road_color: Color = Color(0.3, 0.28, 0.37)
-@export var lawn_color: Color = Color(0.42, 0.66, 0.24)
+@export var sidewalk_color: Color = Color(0.8, 0.78, 0.73)
+@export var curb_color: Color = Color(0.83, 0.81, 0.76)
+@export var gutter_color: Color = Color(0.64, 0.62, 0.6)
+@export var road_color: Color = Color(0.23, 0.22, 0.28)
+@export var lawn_color: Color = Color(0.37, 0.68, 0.24)
 @export var driveway_color: Color = Color(0.6, 0.58, 0.63)
 @export var pothole_color: Color = Color(0.1, 0.09, 0.13)
 @export var drain_color: Color = Color(0.04, 0.03, 0.06)
 ## How shiny the wet street is. Lower is shinier.
-@export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.55
+@export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.36
 ## Width of the bumpy lawn built behind each sidewalk.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
 @export_range(0.0, 1.0, 0.01, "suffix:m") var lawn_bumpiness: float = 0.22
 ## How much alternate slabs differ in shade, so movement reads without textures.
-@export_range(0.0, 0.3, 0.01) var slab_contrast: float = 0.07
+@export_range(0.0, 0.3, 0.01) var slab_contrast: float = 0.035
 
 ## Length of the gutter in metres.
 var length: float = 0.0
@@ -179,8 +179,6 @@ func _measure_slope() -> void:
 func _build_mesh() -> void:
 	var curb_top: float = tuning.curb_height
 	var far_walk: float = profile_height(tuning.road_width) + tuning.curb_height
-	# The strip of curb face that turns into the dark mouth of the storm drain.
-	var drain_strip: int = 3
 
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -200,7 +198,13 @@ func _build_mesh() -> void:
 		# The street's cross-section here, from the back of the near sidewalk
 		# to the back of the far one, as (offset from curb, height) pairs.
 		# Around the pothole it is cut much finer so the hole has a shape.
-		var section: Array[Vector2] = _section(absf(middle - tuning.pothole_distance) < pit_reach)
+		var section: Array[Vector2] = _rounded(
+			_section(absf(middle - tuning.pothole_distance) < pit_reach)
+		)
+		var slopes: Array[Vector2] = _section_normals(section)
+		var across_start: Vector3 = to_local_space.basis * road_dir_at(start)
+		var across_end: Vector3 = to_local_space.basis * road_dir_at(end)
+		var up: Vector3 = to_local_space.basis * Vector3.UP
 		for strip: int in section.size() - 1:
 			var near: Vector2 = section[strip]
 			var far: Vector2 = section[strip + 1]
@@ -217,8 +221,12 @@ func _build_mesh() -> void:
 			if across < -0.16:
 				color = driveway_color if on_driveway else sidewalk_color
 			elif across <= 0.0:
-				color = driveway_color if on_driveway and strip < 2 else curb_color
-				if at_drain and strip == drain_strip:
+				color = driveway_color if on_driveway and near.x < -0.0005 else curb_color
+				var in_mouth: bool = (
+					is_zero_approx(near.x) and is_zero_approx(far.x)
+					and maxf(near.y, far.y) <= tuning.drain_height + 0.001
+				)
+				if at_drain and in_mouth:
 					color = drain_color / shade
 			elif across < tuning.pan_width:
 				color = gutter_color
@@ -232,8 +240,17 @@ func _build_mesh() -> void:
 				# Broken asphalt: darker the deeper it goes, in uneven chips.
 				var chip: float = 0.8 + 0.4 * absf(sin(across * 91.0 + middle * 57.0))
 				color = color.lerp(pothole_color * chip, clampf(hole * 1.6, 0.0, 1.0))
-			_add_triangle(surface, a, c, d, color)
-			_add_triangle(surface, a, b, c, color)
+			if hole > 0.0:
+				# Broken ground stays sharp.
+				_add_triangle(surface, a, c, d, color)
+				_add_triangle(surface, a, b, c, color)
+			else:
+				var na: Vector3 = across_start * slopes[strip].x + up * slopes[strip].y
+				var nb: Vector3 = across_start * slopes[strip + 1].x + up * slopes[strip + 1].y
+				var nc: Vector3 = across_end * slopes[strip + 1].x + up * slopes[strip + 1].y
+				var nd: Vector3 = across_end * slopes[strip].x + up * slopes[strip].y
+				_add_smooth_triangle(surface, [a, c, d], [na, nc, nd], color)
+				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], color)
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
 
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
@@ -246,9 +263,9 @@ func _build_mesh() -> void:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
-	# Everything is wet, so it has a little shine.
+	# Everything is wet, so it shines.
 	material.roughness = wet_roughness
-	material.metallic_specular = 0.25
+	material.metallic_specular = 0.4
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
 
@@ -283,6 +300,45 @@ func _section(fine: bool) -> Array[Vector2]:
 	section.append(Vector2(tuning.road_width, far_walk))
 	section.append(Vector2(tuning.road_width + tuning.sidewalk_width, far_walk))
 	return section
+
+
+## Rounds off the sharp corners of a cross-section, the way a poured curb is finished.
+func _rounded(section: Array[Vector2]) -> Array[Vector2]:
+	var radius: float = tuning.curb_rounding
+	if radius <= 0.0:
+		return section
+	var result: Array[Vector2] = [section[0]]
+	for index: int in range(1, section.size() - 1):
+		var corner: Vector2 = section[index]
+		var into: Vector2 = corner - section[index - 1]
+		var onward: Vector2 = section[index + 1] - corner
+		var room: float = minf(into.length(), onward.length())
+		if absf(into.angle_to(onward)) < 0.5 or room < radius * 2.2:
+			result.append(corner)
+			continue
+		var from: Vector2 = corner - into.normalized() * radius
+		var to: Vector2 = corner + onward.normalized() * radius
+		for step: int in 5:
+			var t: float = float(step) / 4.0
+			result.append(from.lerp(corner, t).lerp(corner.lerp(to, t), t))
+	result.append(section[section.size() - 1])
+	return result
+
+
+## Which way each point of a cross-section faces, as (out from the curb, up).
+## Long flat stretches outweigh short ones, so only the rounded corners shade round.
+func _section_normals(section: Array[Vector2]) -> Array[Vector2]:
+	var normals: Array[Vector2] = []
+	for index: int in section.size():
+		var sum: Vector2 = Vector2.ZERO
+		if index > 0:
+			var before: Vector2 = section[index] - section[index - 1]
+			sum += Vector2(-before.y, before.x)
+		if index < section.size() - 1:
+			var after: Vector2 = section[index + 1] - section[index]
+			sum += Vector2(-after.y, after.x)
+		normals.append(sum.normalized())
+	return normals
 
 
 ## Distances where one slab of street ends and the next begins. Evenly spaced,
@@ -327,7 +383,18 @@ func _add_triangle(surface: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, 
 		surface.add_vertex(point)
 
 
-## A lumpy, faceted lawn running along the back of a sidewalk. Scenery only.
+## Adds one smooth-shaded triangle, each corner with its own normal.
+func _add_smooth_triangle(
+	surface: SurfaceTool, points: Array[Vector3], normals: Array[Vector3], color: Color
+) -> void:
+	color.a = 1.0
+	for corner: int in 3:
+		surface.set_color(color)
+		surface.set_normal(normals[corner].normalized())
+		surface.add_vertex(points[corner])
+
+
+## A lumpy lawn running along the back of a sidewalk. Scenery only.
 ## [param side] is -1 behind the near sidewalk and 1 behind the far one.
 func _add_lawn(
 	surface: SurfaceTool, to_local_space: Transform3D, edge: float, edge_height: float, side: float
@@ -351,17 +418,29 @@ func _add_lawn(
 				height += out * 0.06 + random.randf_range(-1.0, 1.0) * lawn_bumpiness
 			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
 		grid.append(line)
+	# Each grid point faces the way its neighbours say the ground slopes.
+	var facing: Array[PackedVector3Array] = []
+	for row: int in rows + 1:
+		var line: PackedVector3Array = PackedVector3Array()
+		for column: int in columns + 1:
+			var along: Vector3 = grid[mini(row + 1, rows)][column] - grid[maxi(row - 1, 0)][column]
+			var out: Vector3 = grid[row][mini(column + 1, columns)] - grid[row][maxi(column - 1, 0)]
+			var normal: Vector3 = along.cross(out).normalized()
+			line.append(normal if normal.y > 0.0 else -normal)
+		facing.append(line)
 	for row: int in rows:
 		for column: int in columns:
 			var a: Vector3 = grid[row][column]
 			var b: Vector3 = grid[row][column + 1]
 			var c: Vector3 = grid[row + 1][column + 1]
 			var d: Vector3 = grid[row + 1][column]
-			var first: Color = lawn_color * random.randf_range(0.88, 1.1)
-			var second: Color = lawn_color * random.randf_range(0.88, 1.1)
+			var na: Vector3 = facing[row][column]
+			var nb: Vector3 = facing[row][column + 1]
+			var nc: Vector3 = facing[row + 1][column + 1]
+			var nd: Vector3 = facing[row + 1][column]
 			if side < 0.0:
-				_add_triangle(surface, a, d, c, first)
-				_add_triangle(surface, a, c, b, second)
+				_add_smooth_triangle(surface, [a, d, c], [na, nd, nc], lawn_color)
+				_add_smooth_triangle(surface, [a, c, b], [na, nc, nb], lawn_color)
 			else:
-				_add_triangle(surface, a, c, d, first)
-				_add_triangle(surface, a, b, c, second)
+				_add_smooth_triangle(surface, [a, c, d], [na, nc, nd], lawn_color)
+				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], lawn_color)

@@ -29,6 +29,10 @@ var _middle: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	# The Compatibility renderer lights wet, shiny things brighter than
+	# Forward+ does. Bring it back in line.
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		sky.environment.tonemap_exposure = tuning.compatibility_exposure
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_middle = street.position_at(street.length * 0.5)
 	_build_clouds()
@@ -80,7 +84,7 @@ func _build_clouds() -> void:
 	_cloud_look.metallic_specular = 0.0
 	_clouds = MultiMesh.new()
 	_clouds.transform_format = MultiMesh.TRANSFORM_3D
-	_clouds.mesh = Debris.faceted(lump, Color.WHITE)
+	_clouds.mesh = Debris.shaped(lump, Color.WHITE)
 	_clouds.instance_count = tuning.cloud_count * CLOUD_PUFFS
 	for cloud: int in tuning.cloud_count:
 		var heart: Vector3 = Vector3(

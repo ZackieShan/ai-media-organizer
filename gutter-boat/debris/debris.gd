@@ -19,6 +19,9 @@ const BALL_COLORS: Array[Color] = [Color(0.92, 0.14, 0.12), Color(0.98, 0.78, 0.
 const CAN_COLORS: Array[Color] = [Color(0.1, 0.65, 0.6), Color(0.85, 0.2, 0.3), Color(0.95, 0.5, 0.1)]
 const CUP_COLORS: Array[Color] = [Color(0.9, 0.88, 0.82), Color(0.85, 0.3, 0.25)]
 
+## Rounded and smooth (the diorama look) or flat facets (the low-poly look).
+static var soft: bool = true
+
 var kind: Kind = Kind.TWIG
 ## Picks the size and colour, so the same number always gives the same piece.
 var variety: int = 0
@@ -42,8 +45,25 @@ func _ready() -> void:
 	super._ready()
 
 
-## Turns one of Godot's smooth built-in shapes into flat-shaded facets.
-static func faceted(source: PrimitiveMesh, color: Color) -> ArrayMesh:
+## Turns a built-in shape into a mesh in the game's look. With [member soft]
+## it is rounded, smooth and a little glossy, like painted clay. Without, it
+## is shaded one flat facet at a time.
+static func shaped(source: PrimitiveMesh, color: Color) -> ArrayMesh:
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.albedo_color = color
+	if soft:
+		var ball: SphereMesh = source as SphereMesh
+		if ball != null:
+			ball.radial_segments = maxi(ball.radial_segments, 16)
+			ball.rings = maxi(ball.rings, 8)
+		var drum: CylinderMesh = source as CylinderMesh
+		if drum != null:
+			drum.radial_segments = maxi(drum.radial_segments, 14)
+		var smooth: ArrayMesh = ArrayMesh.new()
+		smooth.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.get_mesh_arrays())
+		look.roughness = 0.35
+		smooth.surface_set_material(0, look)
+		return smooth
 	var arrays: Array = source.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -57,8 +77,6 @@ static func faceted(source: PrimitiveMesh, color: Color) -> ArrayMesh:
 		for point: Vector3 in [p0, p1, p2]:
 			surface.set_normal(normal)
 			surface.add_vertex(point)
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = color
 	look.roughness = 0.45
 	surface.set_material(look)
 	return surface.commit()
@@ -75,7 +93,7 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	stem.radial_segments = 5
 	stem.rings = 1
 	# A cylinder stands along Y. Lay it along the body's length, which is Z.
-	_add_mesh(faceted(stem, color), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	_add_mesh(shaped(stem, color), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 	var sprig: CylinderMesh = CylinderMesh.new()
 	sprig.top_radius = radius * 0.3
 	sprig.bottom_radius = radius * 0.6
@@ -83,7 +101,7 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	sprig.radial_segments = 4
 	sprig.rings = 1
 	var lean: Basis = Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, 0.7)
-	_add_mesh(faceted(sprig, color), Transform3D(lean, Vector3(length * 0.1, 0.0, length * 0.12)))
+	_add_mesh(shaped(sprig, color), Transform3D(lean, Vector3(length * 0.1, 0.0, length * 0.12)))
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(radius * 2.0, radius * 2.0, length)
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -102,7 +120,7 @@ func _build_ball(random: RandomNumberGenerator) -> void:
 	ball.height = radius * 2.0
 	ball.radial_segments = 8
 	ball.rings = 4
-	_add_mesh(faceted(ball, BALL_COLORS[variety % BALL_COLORS.size()]), Transform3D.IDENTITY)
+	_add_mesh(shaped(ball, BALL_COLORS[variety % BALL_COLORS.size()]), Transform3D.IDENTITY)
 	var shape: SphereShape3D = SphereShape3D.new()
 	shape.radius = radius
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -127,12 +145,12 @@ func _build_duck() -> void:
 	lump.radial_segments = 7
 	lump.rings = 4
 	# The duck faces down the body's -Z.
-	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.036, 0.028, 0.048)), Vector3.ZERO))
-	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3.ONE * 0.022), Vector3(0.0, 0.038, -0.03)))
-	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.02, 0.012, 0.016)), Vector3(0.0, 0.018, 0.045)))
-	_add_mesh(Debris.faceted(lump, Color(1.0, 0.45, 0.1)), Transform3D(Basis.from_scale(Vector3(0.012, 0.006, 0.014)), Vector3(0.0, 0.034, -0.054)))
+	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.036, 0.028, 0.048)), Vector3.ZERO))
+	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3.ONE * 0.022), Vector3(0.0, 0.038, -0.03)))
+	_add_mesh(Debris.shaped(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.02, 0.012, 0.016)), Vector3(0.0, 0.018, 0.045)))
+	_add_mesh(Debris.shaped(lump, Color(1.0, 0.45, 0.1)), Transform3D(Basis.from_scale(Vector3(0.012, 0.006, 0.014)), Vector3(0.0, 0.034, -0.054)))
 	for side: float in [-1.0, 1.0]:
-		_add_mesh(Debris.faceted(lump, Color(0.05, 0.05, 0.05)), Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(side * 0.016, 0.046, -0.044)))
+		_add_mesh(Debris.shaped(lump, Color(0.05, 0.05, 0.05)), Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(side * 0.016, 0.046, -0.044)))
 	var shape: SphereShape3D = SphereShape3D.new()
 	shape.radius = 0.034
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -157,7 +175,7 @@ func _build_tube(
 	tube.radial_segments = 8
 	tube.rings = 1
 	var laid: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-	_add_mesh(faceted(tube, color), laid)
+	_add_mesh(shaped(tube, color), laid)
 	var shape: CylinderShape3D = CylinderShape3D.new()
 	shape.radius = maxf(top_radius, bottom_radius)
 	shape.height = height

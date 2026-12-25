@@ -101,6 +101,9 @@ func _build() -> void:
 	var bottom_area: float = rim_area * 0.55 * 0.5
 	volume = side / 3.0 * (rim_area + bottom_area + sqrt(rim_area * bottom_area))
 
+	# Side on, the wind sees the hull and the peak standing in it.
+	windage = tuning.paper_boat_length * side * 1.7
+
 	# Float points at half the height of the sides: the ends, the sides and the quarters.
 	float_points = PackedVector3Array([
 		Vector3(0.0, 0.0, -half_length * 0.8),

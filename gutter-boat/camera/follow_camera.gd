@@ -18,6 +18,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
 	fov = tuning.camera_fov
+	_set_focus()
 	_run_distance = tuning.launch_distance - tuning.camera_trail_distance
 	_aim = _aim_point(street.to_world(tuning.launch_distance, tuning.channel_offset))
 	_place()
@@ -46,6 +47,19 @@ func follow(target: Node3D, snap: bool = false) -> void:
 		_run_distance = street.to_course(target.global_position).x - tuning.camera_trail_distance
 		_aim = _aim_point(target.global_position)
 		_place()
+
+
+## Soft focus near and far, sharp around the boat, like a photo of a model.
+func _set_focus() -> void:
+	var lens: CameraAttributesPractical = CameraAttributesPractical.new()
+	lens.dof_blur_near_enabled = tuning.camera_blur_near > 0.0 and tuning.camera_blur_amount > 0.0
+	lens.dof_blur_near_distance = tuning.camera_blur_near
+	lens.dof_blur_near_transition = tuning.camera_blur_near * 0.7
+	lens.dof_blur_far_enabled = tuning.camera_blur_far > 0.0 and tuning.camera_blur_amount > 0.0
+	lens.dof_blur_far_distance = tuning.camera_blur_far
+	lens.dof_blur_far_transition = tuning.camera_blur_far_fade
+	lens.dof_blur_amount = tuning.camera_blur_amount
+	attributes = lens
 
 
 func _aim_point(target_position: Vector3) -> Vector3:

@@ -20,6 +20,7 @@ var _boats_down_drain: int = 0
 @onready var _leaf_dam: LeafDam = $LeafDam
 @onready var _drain: StormDrain = $StormDrain
 @onready var _debris: DebrisSpawner = $Debris
+@onready var _kid: Kid = $Kid
 @onready var _camera: FollowCamera = $Camera
 @onready var _readout: Label = $Hud/Readout
 @onready var _message: Label = $Hud/Message
@@ -58,6 +59,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_T:
 			if not key.echo:
 				_storm.toggle_auto()
+		KEY_R:
+			if not key.echo:
+				_kid.gather_rocks()
 		KEY_F1:
 			if not key.echo:
 				_arrows.visible = not _arrows.visible
@@ -154,6 +158,10 @@ func _readout_text() -> String:
 			_debris.count(),
 			_boats_down_drain,
 		]
+	lines += "\nBreath %s   rocks in hand: %d" % [
+		"#".repeat(int(round(_kid.lungs * 10.0))).rpad(10, "."), _kid.rocks_in_hand
+	]
+	lines += "\nDrag to blow   click to set a rock down or pick it up   R gather rocks"
 	lines += "\nSpace new boat   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
 	return lines
 

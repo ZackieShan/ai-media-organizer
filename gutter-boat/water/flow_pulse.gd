@@ -1,7 +1,7 @@
 class_name FlowPulse
 extends RefCounted
-## A short-lived disturbance in the water, made by the stick. Either a ring
-## spreading out from a poke, or a straight wave front sent by a drag.
+## A short-lived disturbance in the water. Either a ring spreading out from
+## a splash, or a straight ripple raised by a breath.
 ## It lifts the surface and pushes the current as it passes, then fades.
 
 ## Where it started. Drifts downstream with the water.

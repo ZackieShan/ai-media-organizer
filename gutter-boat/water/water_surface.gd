@@ -1,6 +1,6 @@
 class_name WaterSurface
 extends MeshInstance3D
-## The water you see: a strip of chunky facets lying along the gutter, drawn
+## The water you see: a strip of small triangles lying along the gutter, drawn
 ## with water_surface.gdshader. This script builds the strip once and then
 ## feeds the shader the same numbers the flow field uses, so the picture and
 ## the physics stay in step.
@@ -56,6 +56,8 @@ func _update_shader() -> void:
 	_material.set_shader_parameter(&"streak_strength", tuning.streak_strength)
 	_material.set_shader_parameter(&"roughness", tuning.water_roughness)
 	_material.set_shader_parameter(&"facet_contrast", tuning.facet_contrast)
+	_material.set_shader_parameter(&"glassy", tuning.water_glassy)
+	_material.set_shader_parameter(&"ripple_detail", tuning.water_ripple_detail)
 	_material.set_shader_parameter(&"pulse_full_depth", tuning.pulse_full_depth)
 	_material.set_shader_parameter(&"white_water_threshold", tuning.white_water_threshold)
 	_material.set_shader_parameter(&"rain_speckle", tuning.rain_speckle * storm)
@@ -87,7 +89,7 @@ func _update_inflows() -> void:
 	_material.set_shader_parameter(&"depth_floor", tuning.depth_floor)
 
 
-## Hands the stick's disturbances to the shader so the surface shows them.
+## Hands the splashes and ripples to the shader so the surface shows them.
 func _update_pulses() -> void:
 	var shapes: PackedVector4Array = PackedVector4Array()
 	var states: PackedVector4Array = PackedVector4Array()
@@ -154,6 +156,9 @@ func _build_mesh() -> ArrayMesh:
 
 func _add_facet(surface: SurfaceTool, street: Street, p0: Vector2, p1: Vector2, p2: Vector2) -> void:
 	for corner: Vector2 in [p0, p1, p2]:
+		var downstream: Vector3 = street.tangent_at(corner.x)
+		surface.set_normal(Vector3.UP)
+		surface.set_tangent(Plane(downstream, 1.0))
 		surface.set_uv(corner)
 		surface.set_uv2(Vector2(
 			street.profile_height(corner.y) - street.pit_depth(corner.x, corner.y),

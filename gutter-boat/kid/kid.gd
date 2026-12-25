@@ -1,0 +1,289 @@
+class_name Kid
+extends Node3D
+## The player: a kid crouched beside the gutter. There is no steering. The
+## kid can do two things to the water, both through the one pointer:
+##
+## - Blow. Press near the boat and drag. The breath starts where the pointer
+##   went down and blows toward where it is now, for as long as it is held
+##   and there is air in the lungs. The kid is running beside the boat, so
+##   the breath keeps pace with the camera.
+## - Set a rock down. A click on the gutter puts a rock there, and the water
+##   parts around it. A click on a rock picks it back up. A click on the leaf
+##   dam pulls it apart.
+
+## Physics layer of things a click can touch. They, or a parent, must have a poke() method.
+const TOUCHABLE_LAYER: int = 1 << 3
+const RAY_STEP: float = 0.2
+const RAY_LENGTH: float = 14.0
+
+@export var tuning: Tuning
+@export var flow: FlowField
+@export var street: Street
+@export var pointer: PointerInput
+
+## Air left in the lungs, from 0 (empty) to 1 (full).
+var lungs: float = 1.0
+## Rocks not yet set down.
+var rocks_in_hand: int = 0
+
+## Where the pointer meets the water or the ground.
+var _target: Vector3 = Vector3.ZERO
+var _target_found: bool = false
+var _target_in_reach: bool = false
+var _press_screen: Vector2 = Vector2.ZERO
+var _press_point: Vector3 = Vector3.ZERO
+## Where the breath starts, measured from the camera so it runs along with the kid.
+var _breath_from_camera: Vector3 = Vector3.ZERO
+var _press_in_reach: bool = false
+var _blowing: bool = false
+## Out of breath. Lasts until the pointer is let go.
+var _winded: bool = false
+var _wind_direction: Vector3 = Vector3.ZERO
+var _ripple_wait: float = 0.0
+var _puffs: CPUParticles3D = null
+var _marker: MeshInstance3D = null
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	rocks_in_hand = tuning.rock_count
+	_build_marker()
+	_build_puffs()
+	pointer.pressed.connect(_on_pointer_pressed)
+	pointer.dragged.connect(_on_pointer_dragged)
+	pointer.released.connect(_on_pointer_released)
+
+
+func _physics_process(delta: float) -> void:
+	if is_blowing():
+		lungs = maxf(lungs - delta / tuning.breath_lungs, 0.0)
+		if lungs <= 0.0:
+			_winded = true
+		var mouth: Vector3 = _breath_origin()
+		flow.set_wind(mouth, _wind_direction * tuning.breath_speed)
+		# The breath ruffles the water it crosses.
+		_ripple_wait -= delta
+		if _ripple_wait <= 0.0:
+			_ripple_wait = tuning.breath_ripple_gap
+			flow.push_wave(mouth + _wind_direction * tuning.breath_radius, _wind_direction)
+	else:
+		flow.clear_wind()
+		if not _blowing:
+			lungs = minf(lungs + delta / tuning.breath_refill, 1.0)
+
+
+func _process(_delta: float) -> void:
+	_aim(pointer.screen_position)
+	var blowing: bool = is_blowing()
+	_puffs.emitting = blowing
+	if blowing:
+		_puffs.global_position = _breath_origin() + Vector3.UP * 0.035
+		_puffs.direction = _wind_direction
+	_marker.visible = _target_in_reach and not _blowing
+	if _marker.visible:
+		_marker.global_position = _target + Vector3.UP * 0.004
+
+
+## True while air is actually coming out.
+func is_blowing() -> bool:
+	return _blowing and not _winded
+
+
+## Picks every rock back up.
+func gather_rocks() -> void:
+	for rock: Rock in _rocks():
+		_take(rock)
+
+
+func _on_pointer_pressed(screen_position: Vector2) -> void:
+	_aim(screen_position)
+	_press_screen = screen_position
+	_press_point = _target
+	_press_in_reach = _target_in_reach
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null:
+		_breath_from_camera = _target - camera.global_position
+	_blowing = false
+	_winded = false
+
+
+func _on_pointer_dragged(screen_position: Vector2, _movement: Vector2) -> void:
+	_aim(screen_position)
+	if not _press_in_reach or not _target_found:
+		return
+	var stroke: Vector3 = _target - _breath_origin()
+	stroke.y = 0.0
+	if stroke.length() >= tuning.breath_min_stroke:
+		_blowing = true
+		_wind_direction = stroke.normalized()
+
+
+func _on_pointer_released(_screen_position: Vector2) -> void:
+	var was_blowing: bool = _blowing
+	_blowing = false
+	_winded = false
+	if not was_blowing and _press_in_reach:
+		_touch()
+
+
+## Where the breath starts right now, on the water or the ground.
+func _breath_origin() -> Vector3:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return _press_point
+	var at: Vector3 = camera.global_position + _breath_from_camera
+	var water: FlowSample = flow.sample(at)
+	at.y = maxf(water.surface_y, water.ground_y)
+	return at
+
+
+## A click: pick up or pull apart whatever is under the pointer, or else set a rock down.
+func _touch() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var from: Vector3 = camera.project_ray_origin(_press_screen)
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		from, from + camera.project_ray_normal(_press_screen) * RAY_LENGTH, TOUCHABLE_LAYER
+	)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var at: Vector3 = hit["position"]
+		if from.distance_to(at) <= tuning.kid_reach + 0.3:
+			var node: Node = hit["collider"]
+			while node != null and not node.has_method(&"poke"):
+				node = node.get_parent()
+			if node != null:
+				node.call(&"poke", at)
+				return
+	_place_rock(_press_point)
+
+
+func _place_rock(at: Vector3) -> void:
+	if rocks_in_hand <= 0:
+		return
+	var course: Vector2 = street.to_course(at)
+	if course.y < tuning.rock_radius * 0.5 or course.y > tuning.rock_place_width:
+		return
+	if course.x < 0.3 or course.x > street.drain_start() - 0.3:
+		return
+	# Not on top of something floating.
+	for node: Node in get_tree().get_nodes_in_group(FloatingBody.GROUP):
+		if (node as Node3D).global_position.distance_to(at) < tuning.rock_radius + 0.1:
+			return
+	var rock: Rock = Rock.new()
+	rock.tuning = tuning
+	rock.street = street
+	rock.course = course
+	rock.taken.connect(_take.bind(rock))
+	add_child(rock)
+	flow.add_obstacle(rock)
+	rocks_in_hand -= 1
+
+
+func _take(rock: Rock) -> void:
+	flow.remove_obstacle(rock)
+	rock.queue_free()
+	rocks_in_hand += 1
+
+
+func _rocks() -> Array[Rock]:
+	var found: Array[Rock] = []
+	for child: Node in get_children():
+		if child is Rock and not child.is_queued_for_deletion():
+			found.append(child as Rock)
+	return found
+
+
+## Finds where the pointer's line of sight first meets the water or the ground.
+func _aim(screen_position: Vector2) -> void:
+	_target_found = false
+	_target_in_reach = false
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var from: Vector3 = camera.project_ray_origin(screen_position)
+	var along: Vector3 = camera.project_ray_normal(screen_position)
+	var near: float = 0.0
+	var far: float = 0.0
+	# Only look as far as the kid could reach, with a little to spare.
+	var limit: float = minf(RAY_LENGTH, tuning.kid_reach + 0.8)
+	while far < limit:
+		far += RAY_STEP
+		if _height_above_surface(from + along * far) <= 0.0:
+			_target_found = true
+			break
+		near = far
+	if not _target_found:
+		return
+	for i: int in 8:
+		var middle: float = (near + far) * 0.5
+		if _height_above_surface(from + along * middle) > 0.0:
+			near = middle
+		else:
+			far = middle
+	_target = from + along * far
+	var water: FlowSample = flow.sample(_target)
+	_target.y = maxf(water.surface_y, water.ground_y)
+	_target_in_reach = far <= tuning.kid_reach
+
+
+func _height_above_surface(at: Vector3) -> float:
+	var water: FlowSample = flow.sample(at)
+	return at.y - maxf(water.surface_y, water.ground_y)
+
+
+## A faint ring on the ground under the pointer, where a click or a breath would land.
+func _build_marker() -> void:
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = tuning.rock_radius * 0.85
+	ring.outer_radius = tuning.rock_radius
+	ring.rings = 24
+	ring.ring_segments = 4
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.albedo_color = Color(1.0, 1.0, 1.0, 0.35)
+	ring.material = look
+	_marker = MeshInstance3D.new()
+	_marker.mesh = ring
+	_marker.scale = Vector3(1.0, 0.1, 1.0)
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_marker)
+
+
+## Soft white puffs that show the breath and where it is going.
+func _build_puffs() -> void:
+	var puff: SphereMesh = SphereMesh.new()
+	puff.radius = 0.006
+	puff.height = 0.012
+	puff.radial_segments = 8
+	puff.rings = 4
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.albedo_color = Color(1.0, 1.0, 1.0, 0.22)
+	puff.material = look
+	var fade: Curve = Curve.new()
+	fade.add_point(Vector2(0.0, 0.4))
+	fade.add_point(Vector2(0.6, 1.6))
+	fade.add_point(Vector2(1.0, 0.0))
+	_puffs = CPUParticles3D.new()
+	_puffs.mesh = puff
+	_puffs.amount = 28
+	_puffs.local_coords = false
+	_puffs.emitting = false
+	_puffs.gravity = Vector3.ZERO
+	_puffs.spread = rad_to_deg(atan(tuning.breath_spread))
+	_puffs.initial_velocity_min = tuning.breath_speed * 0.3
+	_puffs.initial_velocity_max = tuning.breath_speed * 0.45
+	_puffs.lifetime = tuning.breath_length / (tuning.breath_speed * 0.4)
+	_puffs.damping_min = 1.5
+	_puffs.damping_max = 2.5
+	_puffs.scale_amount_curve = fade
+	_puffs.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_puffs.emission_sphere_radius = tuning.breath_radius * 0.5
+	_puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_puffs)

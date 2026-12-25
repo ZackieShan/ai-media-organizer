@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://camera/follow_camera.tscn" id="6_camera"]
 [ext_resource type="PackedScene" path="res://boat/paper_boat.tscn" id="7_boat"]
 [ext_resource type="Script" path="res://input/pointer_input.gd" id="8_pointer"]
-[ext_resource type="PackedScene" path="res://stick/stick.tscn" id="9_stick"]
+[ext_resource type="PackedScene" path="res://kid/kid.tscn" id="9_kid"]
 [ext_resource type="PackedScene" path="res://obstacles/leaf_dam.tscn" id="10_dam"]
 [ext_resource type="PackedScene" path="res://obstacles/tire.tscn" id="11_tire"]
 [ext_resource type="PackedScene" path="res://obstacles/driveway_dip.tscn" id="12_dip"]
@@ -44,6 +44,18 @@ fog_enabled = true
 fog_light_color = Color(0.93, 0.88, 0.74, 1)
 fog_density = 0.002
 fog_sky_affect = 0.0
+tonemap_mode = 2
+tonemap_white = 4.0
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.2
+ssr_enabled = true
+ssr_max_steps = 48
+ssr_fade_in = 0.2
+ssr_fade_out = 2.5
+ssao_enabled = true
+ssao_radius = 0.25
+ssao_intensity = 1.2
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_game")
@@ -57,7 +69,9 @@ environment = SubResource("Environment_day")
 transform = Transform3D(0.692532, 0.519711, -0.5003, -0, 0.693525, 0.720432, 0.721387, -0.498922, 0.480288, 0, 6, 0)
 light_color = Color(1, 0.92, 0.74, 1)
 light_energy = 1.5
+light_angular_distance = 2.5
 shadow_enabled = true
+shadow_blur = 1.5
 directional_shadow_max_distance = 30.0
 
 [node name="Street" parent="." instance=ExtResource("3_street")]
@@ -153,8 +167,9 @@ street = NodePath("../Street")
 [node name="Pointer" type="Node" parent="."]
 script = ExtResource("8_pointer")
 
-[node name="Stick" parent="." node_paths=PackedStringArray("flow", "pointer") instance=ExtResource("9_stick")]
+[node name="Kid" parent="." node_paths=PackedStringArray("flow", "street", "pointer") instance=ExtResource("9_kid")]
 flow = NodePath("../Water")
+street = NodePath("../Street")
 pointer = NodePath("../Pointer")
 
 [node name="Hud" type="CanvasLayer" parent="."]

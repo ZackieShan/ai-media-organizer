@@ -1,7 +1,7 @@
 class_name LeafDam
 extends FlowObstacle
 ## A heap of wet leaves across the gutter. Water pools behind it and only
-## trickles through, and nothing floats past, until the stick pokes it clear.
+## trickles through, and nothing floats past, until the kid pulls it apart.
 
 ## The dam has been poked and is washing away.
 signal cleared
@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-## Called by the stick when the dam is poked.
+## Called by the kid when the dam is clicked.
 func poke(_at: Vector3) -> void:
 	clear()
 
@@ -80,7 +80,7 @@ func restore() -> void:
 	_hold = 1.0
 	set_process(false)
 	_collision.set_deferred(&"disabled", false)
-	_body.collision_layer = 1 | Stick.POKEABLE_LAYER
+	_body.collision_layer = 1 | Kid.TOUCHABLE_LAYER
 	for index: int in _leaves.size():
 		_leaves[index].transform = _leaf_homes[index]
 		_leaves[index].visible = true

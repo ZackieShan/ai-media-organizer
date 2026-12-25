@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 
-// Chunky stylized water. The mesh is a strip of flat facets lying along the
-// gutter. The vertex stage lifts it to the water level and adds the same
-// waves the physics uses. The fragment stage shades every facet flat,
-// colours it by depth, and scrolls foam streaks along the current.
+// Stylized water. The mesh is a strip lying along the gutter. The vertex
+// stage lifts it to the water level and adds the same waves the physics
+// uses. The fragment stage colours it by depth and carries ripples and foam
+// along the current. With glassy at 1 the surface is smooth and wet: clear
+// where it is shallow, tinted where it is deep, mirror-bright at a low angle.
+// With glassy at 0 every facet is shaded flat, for a chunky low-poly look.
 // Uses no screen or depth textures, so it runs on the Compatibility renderer.
 
 // Each vertex carries UV = (distance along the gutter, offset from the curb)
-// in metres, UV2.x = height of the ground above the gutter's low line and
+// in metres, TANGENT = the downstream direction, UV2.x = height of the ground above the gutter's low line and
 // UV2.y = the square root of the street's slope there.
 
 // How obstacles bend the flow, baked by the flow field into one texture:
@@ -53,11 +55,15 @@ uniform float streak_width = 0.045;
 uniform float streak_strength = 0.6;
 uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
+// 1 is smooth, glossy water. 0 is flat-shaded facets.
+uniform float glassy = 1.0;
+// How lively the small ripples that catch the light are.
+uniform float ripple_detail = 0.6;
 uniform float white_water_threshold = 0.9;
 uniform float rain_speckle = 0.0;
 uniform float sparkle = 0.0;
 
-// Stick disturbances, the same ones the flow field feels.
+// Splashes and ripples, the same ones the flow field feels.
 const int PULSES = 8;
 // origin x, origin z, direction x, direction z
 uniform vec4 pulse_shape[PULSES];
@@ -129,28 +135,54 @@ float streaks(vec2 at) {
 	return smoothstep(0.5, 0.44, along + across * 0.55);
 }
 
+// Still water level above the gutter's low line at a spot on the course.
+float level_at(vec2 at, vec4 flow) {
+	float added = 0.0;
+	for (int i = 0; i < INFLOWS; i++) {
+		added += inflow_amount[i] * smoothstep(inflow_start[i], inflow_start[i] + inflow_mix[i], at.x);
+	}
+	return max(water_level + added, depth_floor) * flow.r;
+}
+
+// Height of the moving surface above the gutter's low line.
+float surface_at(vec2 at, float ground, vec2 world_xz) {
+	vec4 flow = flow_at(at);
+	float level = level_at(at, flow);
+	float depth = max(level - ground, 0.0);
+	return level + wave_at(at.x, at.y, depth, flow.b)
+			+ pulses_at(world_xz) * clamp(depth / pulse_full_depth, 0.0, 1.0);
+}
+
 void vertex() {
 	course = UV;
 	vec4 flow = flow_at(UV);
-	float added = 0.0;
-	for (int i = 0; i < INFLOWS; i++) {
-		added += inflow_amount[i] * smoothstep(inflow_start[i], inflow_start[i] + inflow_mix[i], UV.x);
-	}
-	local_level = max(water_level + added, depth_floor) * flow.r;
+	local_level = level_at(UV, flow);
 	root_slope = UV2.y;
 	still_depth = local_level - UV2.x;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	pulse_lift = pulses_at(world.xz) * clamp(still_depth / pulse_full_depth, 0.0, 1.0);
-	VERTEX.y += local_level + wave_at(UV.x, UV.y, max(still_depth, 0.0), flow.b) + pulse_lift;
+	float here = local_level + wave_at(UV.x, UV.y, max(still_depth, 0.0), flow.b) + pulse_lift;
+	// The slope of the surface, from a little way downstream and a little way out.
+	const float STEP = 0.025;
+	vec3 downstream = TANGENT;
+	vec3 outward = cross(vec3(0.0, 1.0, 0.0), downstream);
+	float ahead = surface_at(UV + vec2(STEP, 0.0), UV2.x, world.xz + downstream.xz * STEP);
+	float aside = surface_at(UV + vec2(0.0, STEP), UV2.x, world.xz + outward.xz * STEP);
+	NORMAL = normalize(vec3(0.0, 1.0, 0.0)
+			- downstream * clamp((ahead - here) / STEP, -1.0, 1.0)
+			- outward * clamp((aside - here) / STEP, -1.0, 1.0));
+	BINORMAL = outward;
+	VERTEX.y += here;
 }
 
 void fragment() {
-	// One flat normal per facet, turned to face the camera.
+	// Chunky water has one flat normal per facet, turned to face the camera.
+	// Glassy water keeps the smooth slope worked out for each corner.
 	vec3 facet_normal = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (facet_normal.z < 0.0) {
 		facet_normal = -facet_normal;
 	}
-	NORMAL = facet_normal;
+	vec3 surface_normal = normalize(mix(facet_normal, normalize(NORMAL), glassy));
 
 	float depth = max(still_depth, 0.0);
 	float deepness = clamp(depth / deep_depth, 0.0, 1.0);
@@ -162,6 +194,7 @@ void fragment() {
 	// so the pattern never stretches, however the speed varies from place to place.
 	const float CYCLE = 3.0;
 	float foam = 0.0;
+	vec2 wiggle = vec2(0.0);
 	for (int layer = 0; layer < 2; layer++) {
 		float phase = fract(flow_time / CYCLE + float(layer) * 0.5);
 		float weight = 1.0 - abs(phase * 2.0 - 1.0);
@@ -169,9 +202,20 @@ void fragment() {
 		vec2 at = vec2(course.x - speed * (phase - 0.5) * CYCLE, course.y);
 		at += vec2(turn * 3.71 + float(layer) * 11.3, turn * 0.37);
 		foam += streaks(at) * weight;
+		// Small ripples riding the current, to catch the light.
+		// Slow swells a hand wide, and fine ones on top of them.
+		wiggle += weight * vec2(
+				1.4 * cos(at.x * 17.0 + at.y * 9.0 + flow_time * 1.1)
+				+ cos(at.x * 43.0 - at.y * 27.0 + flow_time * 2.3) + 0.5 * cos(at.x * 97.0 + at.y * 71.0 + 1.7),
+				1.4 * cos(at.y * 23.0 - at.x * 11.0 - flow_time * 0.9)
+				+ cos(at.y * 61.0 + at.x * 31.0 - flow_time * 1.9) + 0.5 * cos(at.y * 127.0 - at.x * 47.0 + 0.4));
 	}
+	float lively = ripple_detail * glassy * smoothstep(0.002, 0.015, depth)
+			* (0.3 + 0.5 * rain_speckle + 0.6 * clamp(flow.b, 0.0, 1.5) + 0.25 * clamp(speed, 0.0, 2.0));
+	surface_normal = normalize(surface_normal + (TANGENT * wiggle.x + BINORMAL * wiggle.y) * 0.11 * lively);
+	NORMAL = surface_normal;
 	foam *= streak_strength * smoothstep(0.004, 0.02, depth);
-	foam = max(foam, 1.0 - smoothstep(0.0, shore_foam_depth, depth));
+	foam = max(foam, (1.0 - smoothstep(0.0, shore_foam_depth, depth)) * mix(1.0, 0.5, glassy));
 	// Rough water below chutes and drops breaks up into white water.
 	float churn = hash(floor(vec2(course.x - flow_time * speed * 0.5, course.y) * vec2(9.0, 14.0)));
 	float white_water = smoothstep(white_water_threshold * 0.5, white_water_threshold * 1.4, flow.b);
@@ -182,7 +226,9 @@ void fragment() {
 	vec2 drop_cell = floor(drop_grid);
 	float drop_turn = floor(flow_time * 9.0 + hash(drop_cell) * 9.0);
 	float drop = step(1.0 - rain_speckle * 0.06, hash(drop_cell + drop_turn * 0.173));
-	drop *= 1.0 - smoothstep(0.2, 0.4, length(fract(drop_grid) - 0.5));
+	float drop_reach = length(fract(drop_grid) - 0.5);
+	// Dots on chunky water, little rings on glassy water.
+	drop *= (1.0 - smoothstep(0.2, 0.4, drop_reach)) * mix(1.0, smoothstep(0.12, 0.24, drop_reach), glassy);
 	foam = max(foam, drop * 0.75 * smoothstep(0.002, 0.01, depth));
 	// The crest of a poke ring or dragged wave shows as foam.
 	foam = max(foam, 0.8 * smoothstep(0.005, 0.011, pulse_lift));
@@ -192,9 +238,12 @@ void fragment() {
 	// Push each facet lighter or darker by how it tilts, so the chunks read.
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(facet_normal, 0.0)).xyz;
 	float tilt = clamp(dot(world_normal.xz, vec2(0.55, -0.83)) * 9.0, -1.0, 1.0);
-	water *= 1.0 + tilt * facet_contrast * 0.35;
+	water *= 1.0 + tilt * facet_contrast * 0.35 * (1.0 - glassy);
 	ALBEDO = mix(water, foam_color, foam);
-	ALPHA = mix(mix(opacity_shallow, opacity_deep, deepness), 0.96, foam);
+	// Seen at a low angle, water stops being see-through and turns into a mirror.
+	float grazing = pow(1.0 - clamp(dot(surface_normal, VIEW), 0.0, 1.0), 4.0) * glassy;
+	float body = mix(mix(opacity_shallow, opacity_deep, deepness), 1.0, grazing * 0.5);
+	ALPHA = mix(body, 0.96, foam);
 	// Sun glints: small diamonds of light that wink on and off.
 	vec2 glint_grid = vec2(course.x - speed * flow_time * 0.3, course.y) * vec2(34.0, 46.0);
 	vec2 glint_cell = floor(glint_grid);
@@ -202,7 +251,7 @@ void fragment() {
 	float glint = step(1.0 - sparkle * 0.05, hash(glint_cell + glint_turn * 0.291));
 	vec2 glint_at = abs(fract(glint_grid) - 0.5);
 	glint *= 1.0 - smoothstep(0.2, 0.45, glint_at.x + glint_at.y);
-	glint *= smoothstep(0.006, 0.02, depth);
+	glint *= smoothstep(0.006, 0.02, depth) * (1.0 - glassy);
 	ALBEDO = mix(ALBEDO, vec3(1.0, 0.98, 0.9), glint);
 	// Foam glows a little so it stays bright on a dark day.
 	EMISSION = foam_color * foam * 0.25 + vec3(1.0, 0.96, 0.8) * glint * 1.2;
