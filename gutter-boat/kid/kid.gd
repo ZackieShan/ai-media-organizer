@@ -16,6 +16,11 @@ const TOUCHABLE_LAYER: int = 1 << 3
 const RAY_STEP: float = 0.2
 const RAY_LENGTH: float = 14.0
 
+## The kid started to blow.
+signal blew
+## The kid set a rock down.
+signal rock_set
+
 @export var tuning: Tuning
 @export var flow: FlowField
 @export var street: Street
@@ -93,6 +98,11 @@ func is_blowing() -> bool:
 	return _blowing and not _winded
 
 
+## Where on the screen the pointer went down.
+func press_screen() -> Vector2:
+	return _press_screen
+
+
 ## Picks every rock back up.
 func gather_rocks() -> void:
 	for rock: Rock in _rocks():
@@ -122,6 +132,8 @@ func _on_pointer_dragged(screen_position: Vector2, _movement: Vector2) -> void:
 	var stroke: Vector3 = _target - _breath_origin()
 	stroke.y = 0.0
 	if stroke.length() >= tuning.breath_min_stroke:
+		if not _blowing:
+			blew.emit()
 		_blowing = true
 		_wind_direction = stroke.normalized()
 
@@ -190,6 +202,7 @@ func _place_rock(at: Vector3) -> void:
 	add_child(rock)
 	flow.add_obstacle(rock)
 	rocks_in_hand -= 1
+	rock_set.emit()
 
 
 func _take(rock: Rock) -> void:
@@ -254,7 +267,7 @@ func _build_marker() -> void:
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = Color(1.0, 1.0, 1.0, 0.35)
+	look.albedo_color = Color(1.0, 1.0, 1.0, 0.6)
 	ring.material = look
 	_marker = MeshInstance3D.new()
 	_marker.mesh = ring

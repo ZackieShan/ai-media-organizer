@@ -460,6 +460,8 @@ extends Resource
 @export_range(0.1, 3.0, 0.05, "suffix:s") var drain_swallow_time: float = 0.6
 
 @export_group("Kid")
+## How tall the mouse pointer is, as a share of the screen's height. Big, so it is hard to lose.
+@export_range(0.02, 0.12, 0.005) var cursor_size: float = 0.055
 ## How far from the camera the kid can reach, to blow or to set a rock down.
 @export_range(0.5, 10.0, 0.1, "suffix:m") var kid_reach: float = 1.6
 

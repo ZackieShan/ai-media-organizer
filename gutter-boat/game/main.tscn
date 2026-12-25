@@ -204,6 +204,7 @@ street = NodePath("../Street")
 
 [node name="Pointer" type="Node" parent="."]
 script = ExtResource("8_pointer")
+tuning = ExtResource("2_tuning")
 
 [node name="Kid" parent="." node_paths=PackedStringArray("flow", "street", "pointer") instance=ExtResource("9_kid")]
 flow = NodePath("../Water")
@@ -220,9 +221,9 @@ pointer = NodePath("../Pointer")
 
 [node name="Readout" type="Label" parent="Hud"]
 offset_left = 48.0
-offset_top = 36.0
+offset_top = 520.0
 offset_right = 2400.0
-offset_bottom = 260.0
+offset_bottom = 760.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.14, 1)
 theme_override_constants/outline_size = 14

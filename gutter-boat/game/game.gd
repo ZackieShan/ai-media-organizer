@@ -50,6 +50,14 @@ var _boats_down_drain: int = 0
 @onready var _message: Label = $Hud/Message
 @onready var _bench: BuildBench = $Bench
 @onready var _report: RunReport = $Hud/Report
+@onready var _hud_layer: CanvasLayer = $Hud
+@onready var _pointer: PointerInput = $Pointer
+@onready var _wind: Wind = get_node_or_null(^"Wind") as Wind
+
+## What the kid sees over the gutter: breath, rocks, speed, the boat's state.
+var _hud: Hud = null
+## The line of numbers for tuning by. F3 shows it.
+var _numbers_shown: bool = false
 
 
 func _notification(what: int) -> void:
@@ -63,6 +71,15 @@ func _ready() -> void:
 	_bench.launch_requested.connect(launch_design)
 	_bench.paper_boat_requested.connect(launch)
 	_bench.gutter_requested.connect(change_gutter)
+	_hud = Hud.new()
+	_hud.tuning = tuning
+	_hud.kid = _kid
+	_hud.pointer = _pointer
+	_hud.street = _street
+	_hud.wind = _wind
+	_hud_layer.add_child(_hud)
+	_hud_layer.move_child(_hud, 0)
+	add_child(PausePanel.new())
 	_design = _design_kept if _design_kept != null else BoatDesign.starter(tuning)
 	_bench.spent = _spent_kept
 	_open_bench()
@@ -138,9 +155,12 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	_readout.visible = not _report.visible
-	_readout.text = _readout_text()
+	_readout.visible = _numbers_shown and not _report.visible
+	if _readout.visible:
+		_readout.text = _readout_text()
 	_message.text = _message_text()
+	_hud.boat = _boat if _outcome.is_empty() else null
+	_hud.hints_allowed = _message.text.is_empty()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -184,6 +204,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F1:
 			if not key.echo:
 				_arrows.visible = not _arrows.visible
+		KEY_F3:
+			if not key.echo:
+				_numbers_shown = not _numbers_shown
 		KEY_F11:
 			if not key.echo:
 				_toggle_fullscreen()
@@ -400,11 +423,7 @@ func _readout_text() -> String:
 			_debris.count(),
 			_boats_down_drain,
 		]
-	lines += "\nBreath %s   rocks in hand: %d" % [
-		"#".repeat(int(round(_kid.lungs * 10.0))).rpad(10, "."), _kid.rocks_in_hand
-	]
-	lines += "\nDrag to blow   click to set a rock down or pick it up   R gather rocks"
-	lines += "\nSpace back to the bench   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
+	lines += "\nUp/Down hold storm   T storm clock   F1 arrows   F3 these numbers   F11 window   [ ] any gutter"
 	return lines
 
 
