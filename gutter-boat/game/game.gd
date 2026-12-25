@@ -25,6 +25,10 @@ static var _spent_kept: Dictionary[BoatPart, int] = {}
 
 ## The boat the kid is working on, as laid out on the bench.
 var _design: BoatDesign = null
+## True while the boat sits stranded, waiting to be lifted back in.
+var _aground: bool = false
+var _nudges_left: int = 0
+var _handle: BoatHandle = null
 ## Good news to go at the top of the next report.
 var _news: String = ""
 var _boat: FloatingBody = null
@@ -144,9 +148,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed:
 		return
 	match key.keycode:
+		KEY_N:
+			if not key.echo:
+				nudge()
 		KEY_SPACE:
 			if key.echo:
 				pass
+			elif _aground:
+				# Leave it where it lies.
+				_let_go_of_handle()
+				_end_run("Your boat is stranded.")
 			elif _bench.is_open():
 				_bench.request_launch()
 			else:
@@ -210,6 +221,7 @@ func _open_bench() -> void:
 
 
 func _clear_boats() -> void:
+	_let_go_of_handle()
 	if _boat != null:
 		_boat.queue_free()
 		_boat = null
@@ -236,6 +248,8 @@ func _put_in(boat: FloatingBody) -> void:
 	_boat = boat
 	_boat.tuning = tuning
 	_boat.flow = _water
+	_let_go_of_handle()
+	_nudges_left = tuning.nudge_count
 	_boat.sank.connect(_on_boat_sank)
 	_boat.stranded.connect(_on_boat_stranded)
 	_outcome = ""
@@ -258,7 +272,7 @@ func _end_run(outcome: String) -> void:
 	_outcome = outcome
 	var built: BuiltBoat = _boat as BuiltBoat
 	if built != null:
-		_report.show_run(built.ship, outcome, _news)
+		_report.show_run(built.ship, outcome, _news, tuning.nudge_time_cost)
 	_news = ""
 
 
@@ -267,7 +281,49 @@ func _on_boat_sank() -> void:
 
 
 func _on_boat_stranded() -> void:
-	_end_run("Your boat is stranded.")
+	if _nudges_left <= 0:
+		_end_run("Your boat is stranded.")
+		return
+	# The kid can lift it back in, at a price.
+	_aground = true
+	_handle = BoatHandle.new()
+	add_child(_handle)
+	_handle.global_position = _boat.global_position
+	_handle.poked.connect(nudge)
+
+
+## Lifts a stranded boat back into the water beside where it lies. It
+## costs time, and handling: fingers work a lashing loose on a built boat
+## and leave a paper one soggier.
+func nudge() -> void:
+	if not _aground or _boat == null:
+		return
+	_let_go_of_handle()
+	_nudges_left -= 1
+	var along: float = clampf(_boat.course.x, tuning.launch_distance, _street.length - 1.0)
+	var water: FlowSample = _water.sample_course(along, tuning.channel_offset)
+	var drop_point: Vector3 = _street.to_world(along, tuning.channel_offset)
+	drop_point.y = maxf(water.surface_y, water.ground_y) + tuning.launch_drop_height + _boat.float_depth
+	_boat.global_transform = Transform3D(Basis.looking_at(_street.tangent_at(along), Vector3.UP), drop_point)
+	_boat.linear_velocity = Vector3.ZERO
+	_boat.angular_velocity = Vector3.ZERO
+	_boat.reset_physics_interpolation()
+	_boat.refloat()
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null:
+		built.ship.nudges += 1
+		built.ship.time += tuning.nudge_time_cost
+		if built.handle() >= 0:
+			built.ship.fumbled += 1
+	else:
+		_boat.sogginess = minf(_boat.sogginess + tuning.nudge_soggy, 1.0)
+
+
+func _let_go_of_handle() -> void:
+	_aground = false
+	if _handle != null:
+		_handle.queue_free()
+		_handle = null
 
 
 func _on_piece_broke(piece: BuiltBoat) -> void:
@@ -302,6 +358,13 @@ func _toggle_fullscreen() -> void:
 
 
 func _message_text() -> String:
+	if _aground:
+		var price: String = "%.0f s and a lashing worked loose" % tuning.nudge_time_cost
+		if not _boat is BuiltBoat:
+			price = "it gets soggier in your hands"
+		return "Stranded. Click your boat or press N to lift it back in.\nIt costs you: %s. %d left.   Space: leave it." % [
+			price, _nudges_left,
+		]
 	if _outcome.is_empty() or _report.visible:
 		return ""
 	if _storm.is_over():

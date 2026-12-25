@@ -39,6 +39,9 @@ var _lost: Array[Array] = []
 var _is_open: bool = false
 var _tool: BoatPart = null
 var _tool_turn: float = 0.0
+## What parts set down or picked up are tied on with.
+var _tie: Binder = null
+var _tie_tray: Dictionary[Binder, Button] = {}
 var _held: int = -1
 var _grab: Vector2 = Vector2.ZERO
 var _moved: bool = false
@@ -172,18 +175,18 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 		var place: Transform2D = Transform2D(-(_lost[index][2] as float), _lost[index][1] as Vector2)
 		if Geometry2D.is_point_in_polygon(place.affine_inverse() * spot, outline):
 			if left(kind) > 0:
-				design.add(kind, _lost[index][1], _lost[index][2])
+				design.add(kind, _lost[index][1], _lost[index][2], _tie)
 				_lost.remove_at(index)
 				_refresh()
 			return
 	var under: int = design.part_at(spot)
 	if under >= 0:
 		_grab = design.spots[under] - spot
-		_held = design.bring_to_top(under)
+		_held = design.bring_to_top(under, _tie)
 		_moved = false
 	elif _tool != null and _on_cardboard(spot) and left(_tool) > 0:
 		_grab = Vector2.ZERO
-		_held = design.add(_tool, _snapped(spot), _tool_turn)
+		_held = design.add(_tool, _snapped(spot), _tool_turn, _tie)
 		_moved = true
 	_refresh()
 
@@ -230,6 +233,10 @@ func _refresh() -> void:
 		elif design.loose[index] != 0:
 			PartLook.tint(look, LOOSE_TINT, 0.65)
 		_parts.add_child(look)
+	for index: int in design.lashings.size():
+		var wrap: Node3D = PartLook.lashing(design.lashing_ties[index])
+		wrap.position = design.lashing_spot(index)
+		_parts.add_child(wrap)
 	for gone: Array in _lost:
 		var kind: BoatPart = gone[0]
 		var ghost: Node3D = PartLook.build(kind)
@@ -242,6 +249,8 @@ func _refresh() -> void:
 	for kind: BoatPart in _tray:
 		_tray[kind].text = "%s  x%d" % [kind.display_name, left(kind)]
 		_tray[kind].disabled = left(kind) <= 0 and kind != _tool
+	for tie: Binder in _tie_tray:
+		_tie_tray[tie].text = "%s  x%d" % [tie.display_name, tie.supply - design.used_tie(tie)]
 	var whole: PackedInt32Array = PackedInt32Array(range(design.count()))
 	var pieces: int = design.groups(whole, design.lashings).size()
 	var text: String = "%d parts, %d lashings, %.1f g. Afloat it can carry %.1f g." % [
@@ -253,6 +262,10 @@ func _refresh() -> void:
 		text += "  One bit is not tied to the rest and will float off alone."
 	elif pieces > 2:
 		text += "  %d bits are not tied to the rest and will float off alone." % (pieces - 1)
+	if design.untied > 0:
+		text += "  You have run out of what you were tying with: %d place%s not tied." % [
+			design.untied, "" if design.untied == 1 else "s",
+		]
 	if not _lost.is_empty():
 		text += "\n%d lost on the last run. Click a red outline to put a new one there." % _lost.size()
 	if design.loose.count(1) > 0:
@@ -276,7 +289,8 @@ func _build_tray() -> void:
 		"Pick a part below, then press on the cardboard to set one down.\n"
 		+ "Drag a part to move it. Click it to turn it.\n"
 		+ "Drag it off the cardboard to put it back in your pocket.\n"
-		+ "Parts that touch are lashed together.\nThe bow is at the top.",
+		+ "Parts that touch are tied together with whatever is picked in the Tie with row. "
+		+ "Pick a part up and set it down to tie it afresh.\nThe bow is at the top.",
 	)
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	help.offset_left = 60.0
@@ -302,6 +316,29 @@ func _build_tray() -> void:
 		_tray[kind] = pick
 		if _tool == null:
 			_tool = kind
+			pick.button_pressed = true
+
+	# What to tie with, in a row above the parts.
+	var ties: HBoxContainer = HBoxContainer.new()
+	ties.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	ties.offset_top = -370.0
+	ties.offset_bottom = -240.0
+	ties.alignment = BoxContainer.ALIGNMENT_CENTER
+	ties.add_theme_constant_override(&"separation", 24)
+	_layer.add_child(ties)
+	var tie_label: Label = _label(44, "Tie with")
+	tie_label.reparent(ties)
+	var tie_group: ButtonGroup = ButtonGroup.new()
+	for id: StringName in tuning.binders:
+		var tie: Binder = tuning.binders[id]
+		var pick: Button = _button(tie.display_name)
+		pick.toggle_mode = true
+		pick.button_group = tie_group
+		pick.pressed.connect(func() -> void: _tie = tie)
+		ties.add_child(pick)
+		_tie_tray[tie] = pick
+		if _tie == null:
+			_tie = tie
 			pick.button_pressed = true
 
 	var side: VBoxContainer = VBoxContainer.new()

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://boat/boat_material.gd" id="2_material"]
 [ext_resource type="Script" path="res://boat/boat_part.gd" id="3_part"]
 [ext_resource type="Script" path="res://gutter/gutter.gd" id="4_gutter"]
+[ext_resource type="Script" path="res://boat/binder.gd" id="5_binder"]
 
 [sub_resource type="Resource" id="Material_test_block"]
 script = ExtResource("2_material")
@@ -228,6 +229,44 @@ changes = Dictionary[StringName, Variant]({
 })
 without = Array[StringName]([&"Tire"])
 
+[sub_resource type="Resource" id="Binder_fishing_line"]
+script = ExtResource("5_binder")
+display_name = "Fishing line"
+weight = 3e-05
+strength = 1.25
+grip = 0.7
+supply = 40
+color = Color(0.78, 0.9, 0.95, 1)
+
+[sub_resource type="Resource" id="Binder_butcher_twine"]
+script = ExtResource("5_binder")
+display_name = "Butcher's twine"
+weight = 0.00012
+strength = 1.0
+grip = 1.25
+soak_gain = 1.0
+supply = 30
+color = Color(0.93, 0.88, 0.76, 1)
+
+[sub_resource type="Resource" id="Binder_yoyo_string"]
+script = ExtResource("5_binder")
+display_name = "Yo-yo string"
+weight = 0.00025
+strength = 1.4
+grip = 1.0
+soak_gain = 0.8
+supply = 10
+color = Color(0.95, 0.8, 0.2, 1)
+
+[sub_resource type="Resource" id="Binder_super_glue"]
+script = ExtResource("5_binder")
+display_name = "Super glue"
+weight = 5e-05
+strength = 1.8
+brittle = true
+supply = 12
+color = Color(0.95, 0.97, 1, 1)
+
 [resource]
 script = ExtResource("1_tuning")
 storm_curve = SubResource("Curve_storm")
@@ -238,6 +277,12 @@ rubber_ball = SubResource("Material_rubber_ball")
 soda_can = SubResource("Material_soda_can")
 paper_cup = SubResource("Material_paper_cup")
 rubber_duck = SubResource("Material_rubber_duck")
+binders = Dictionary[StringName, ExtResource("5_binder")]({
+&"butcher_twine": SubResource("Binder_butcher_twine"),
+&"fishing_line": SubResource("Binder_fishing_line"),
+&"yoyo_string": SubResource("Binder_yoyo_string"),
+&"super_glue": SubResource("Binder_super_glue")
+})
 gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_hill"), SubResource("Gutter_low")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),

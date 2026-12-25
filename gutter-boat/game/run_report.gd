@@ -15,6 +15,8 @@ const EDGE: Color = Color(0.05, 0.06, 0.08)
 ## A part this soaked or more is worth a mention.
 const WORTH_SAYING: float = 0.3
 
+## What each lift back into the water adds to the time, to say so.
+var _nudge_cost: float = 5.0
 var _ship: ShipLog = null
 var _text: Label = null
 var _title: Label = null
@@ -33,8 +35,9 @@ func _ready() -> void:
 
 
 ## Shows what became of a boat.
-func show_run(ship: ShipLog, outcome: String, news: String = "") -> void:
+func show_run(ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0) -> void:
 	_ship = ship
+	_nudge_cost = nudge_cost
 	_title.text = outcome
 	_text.text = _write(ship) if news.is_empty() else "%s\n\n%s" % [news, _write(ship)]
 	visible = true
@@ -96,6 +99,11 @@ func _write(ship: ShipLog) -> String:
 		ship.distance, ship.time, ship.top_speed,
 	]
 	text += "%d of %d parts came home.\n" % [ship.kept(), design.count()]
+	if ship.nudges > 0:
+		text += "You lifted it back in %s: %.0f s added" % [_times(ship.nudges), float(ship.nudges) * _nudge_cost]
+		if ship.fumbled > 0:
+			text += ", and your fingers worked %d lashing%s loose" % [ship.fumbled, "" if ship.fumbled == 1 else "s"]
+		text += ".\n"
 
 	# What was lost, by kind and by what did it. A part that was torn off
 	# may have taken others with it, and those have no story of their own.
@@ -199,6 +207,13 @@ func _write(ship: ShipLog) -> String:
 			text += "    Tip the water out of: %s\n" % ", ".join(empty_out)
 	text += "\nSpace: back to the bench"
 	return text
+
+
+## "once", "twice", "3 times".
+func _times(count: int) -> String:
+	if count == 1:
+		return "once"
+	return "twice" if count == 2 else "%d times" % count
 
 
 ## "1 twig", "3 twigs".

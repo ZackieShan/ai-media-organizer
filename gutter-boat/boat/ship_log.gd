@@ -14,6 +14,12 @@ const SWAMPED: StringName = &"swamped"
 var design: BoatDesign = null
 ## The lashings still holding.
 var holding: Array[Vector2i] = []
+## What each lashing was made with.
+var tie_of: Dictionary[Vector2i, Binder] = {}
+## How many times the kid had to lift the boat back into the water.
+var nudges: int = 0
+## How many of those lifts worked a lashing loose.
+var fumbled: int = 0
 ## How soaked each part is, from 0 to 1.
 var soak: PackedFloat32Array = PackedFloat32Array()
 ## True for each open part that has filled with water.
@@ -38,6 +44,8 @@ var distance: float = 0.0
 func _init(from: BoatDesign) -> void:
 	design = from
 	holding = from.lashings.duplicate()
+	for index: int in from.lashings.size():
+		tie_of[from.lashings[index]] = from.lashing_ties[index]
 	soak.resize(from.count())
 	flooded.resize(from.count())
 	loose = from.loose.duplicate()
@@ -60,7 +68,7 @@ func what_is_left(lost: Array[Array]) -> BoatDesign:
 		if gone[part] != 0:
 			lost.append([design.kinds[part], design.spots[part], design.turns[part]])
 			continue
-		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part])
+		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part])
 		left.loose[index] = loose[part]
 	return left
 
@@ -72,6 +80,15 @@ func lashings_on(part: int) -> int:
 		if lashing.x == part or lashing.y == part:
 			total += 1
 	return total
+
+
+## What the lashings still holding a part on are made with.
+func ties_on(part: int) -> Array[Binder]:
+	var found: Array[Binder] = []
+	for lashing: Vector2i in holding:
+		if lashing.x == part or lashing.y == part:
+			found.append(tie_of.get(lashing))
+	return found
 
 
 ## Cuts every lashing on a part.

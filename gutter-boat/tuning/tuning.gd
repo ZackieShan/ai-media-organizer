@@ -501,7 +501,17 @@ extends Resource
 ## The gutters to work through, in order.
 @export var gutters: Array[Gutter] = []
 
+@export_group("Nudging")
+## How many times in a run the kid can lift a stranded boat back into the water.
+@export_range(0, 10, 1) var nudge_count: int = 3
+## What each lift adds to the run's time.
+@export_range(0.0, 60.0, 0.5, "suffix:s") var nudge_time_cost: float = 5.0
+## How much soggier wet hands leave a paper boat.
+@export_range(0.0, 1.0, 0.01) var nudge_soggy: float = 0.1
+
 @export_group("Ship building")
+## What there is to tie and stick parts together with.
+@export var binders: Dictionary[StringName, Binder] = {}
 ## Everything a boat can be built from. Each one is a BoatPart: add a new
 ## one here and it turns up on the build bench.
 @export var parts: Dictionary[StringName, BoatPart] = {}
@@ -549,6 +559,10 @@ extends Resource
 
 ## How much the sun is out at this storm strength, from 0 (gone) to 1 (a sun shower).
 ## The part kind with this name, or null.
+func binder(id: StringName) -> Binder:
+	return binders.get(id)
+
+
 func part(id: StringName) -> BoatPart:
 	return parts.get(id) as BoatPart
 

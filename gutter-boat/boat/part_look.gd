@@ -81,6 +81,36 @@ static func build(kind: BoatPart) -> Node3D:
 	return root
 
 
+## A lashing: a wrap of string, or a blob of glue.
+static func lashing(tie: Binder) -> Node3D:
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.albedo_color = tie.color if tie != null else Color(0.85, 0.82, 0.75)
+	var wrap: MeshInstance3D = MeshInstance3D.new()
+	if tie != null and tie.brittle:
+		var blob: SphereMesh = SphereMesh.new()
+		blob.radius = 0.0028
+		blob.height = 0.003
+		blob.radial_segments = 10
+		blob.rings = 5
+		look.roughness = 0.08
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color.a = 0.75
+		blob.material = look
+		wrap.mesh = blob
+	else:
+		var turns: TorusMesh = TorusMesh.new()
+		turns.inner_radius = 0.0022
+		turns.outer_radius = 0.0036
+		turns.rings = 12
+		turns.ring_segments = 6
+		look.roughness = 0.9
+		turns.material = look
+		wrap.mesh = turns
+		wrap.scale = Vector3(1.0, 0.8, 1.0)
+	wrap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return wrap
+
+
 ## Darkens a part as it soaks.
 static func show_soak(part: Node3D, soak: float) -> void:
 	var look: StandardMaterial3D = part.get_meta(&"look")

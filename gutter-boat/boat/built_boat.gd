@@ -181,6 +181,12 @@ func _assemble() -> void:
 			point_footprints.append(displaced / float(spots.size()) / tall)
 			point_depths.append(tall)
 			_point_part.append(member)
+	for index: int in design.lashings.size():
+		var pair: Vector2i = design.lashings[index]
+		if ship.holding.has(pair) and members.has(pair.x) and members.has(pair.y):
+			var wrap: Node3D = PartLook.lashing(design.lashing_ties[index])
+			wrap.position = design.lashing_spot(index) - balance
+			add_child(wrap)
 	float_depth = maxf(highest - lowest, 0.004) if highest > lowest else 0.01
 	volume = holds_out
 	windage = maxf(catches_wind, 0.00001)
@@ -190,7 +196,12 @@ func _assemble() -> void:
 ## What a part weighs right now, soaked as it is.
 func _weight(member: int) -> float:
 	var kind: BoatPart = ship.design.kinds[member]
-	return kind.weight * (1.0 + kind.soak_gain * ship.soak[member])
+	var weight: float = kind.weight * (1.0 + kind.soak_gain * ship.soak[member])
+	# Half of every lashing on it: the part at the other end carries the rest.
+	for tie: Binder in ship.ties_on(member):
+		if tie != null:
+			weight += tie.weight * 0.5 * (1.0 + tie.soak_gain * ship.soak[member])
+	return weight
 
 
 func _soak_parts(delta: float) -> void:
@@ -284,7 +295,7 @@ func _check_knock(delta: float) -> void:
 			worst_share = share
 			worst = member
 			worst_felt = felt
-		if share >= tuning.loosen_share and share < 1.0 and ship.loose[member] == 0:
+		if share >= _loosens_at(member) and share < 1.0 and ship.loose[member] == 0:
 			ship.loose[member] = 1
 			_loosened[member] = ship.time
 			ship.note(member, ShipLog.LOOSE, course.x, felt, _wrench[member] >= felt)
@@ -296,11 +307,49 @@ func _check_knock(delta: float) -> void:
 	_come_apart(worst)
 
 
+## The share of what a part can take at which its lashings start to work
+## loose. Knots that grip well take more. Glue never works loose at all.
+func _loosens_at(member: int) -> float:
+	var ties: Array[Binder] = ship.ties_on(member)
+	var grip: float = 0.0
+	var brittle: int = 0
+	for tie: Binder in ties:
+		grip += tie.grip if tie != null else 1.0
+		brittle += 1 if tie != null and tie.brittle else 0
+	if ties.is_empty():
+		return tuning.loosen_share
+	if brittle == ties.size():
+		return INF
+	return minf(tuning.loosen_share * grip / float(ties.size()), 0.95)
+
+
+## The kid's fingers: lifting the boat out and setting it back works the
+## worst held part loose. Gives that part, or -1 when there is nothing to loosen.
+func handle() -> int:
+	var worst: int = -1
+	var least: float = INF
+	for member: int in members:
+		if ship.loose[member] == 0 and members.size() > 1 and _loosens_at(member) < INF and _holds(member) < least:
+			least = _holds(member)
+			worst = member
+	if worst >= 0:
+		ship.loose[worst] = 1
+		_loosened[worst] = -INF
+	return worst
+
+
 ## How hard a knock a part's lashings can take.
 func _holds(member: int) -> float:
 	var kind: BoatPart = ship.design.kinds[member]
-	var lashings: int = clampi(ship.lashings_on(member), 1, 4)
+	var ties: Array[Binder] = ship.ties_on(member)
+	var lashings: int = clampi(ties.size(), 1, 4)
 	var holds: float = kind.strength * (1.0 + tuning.lashing_share * float(lashings - 1))
+	# As strong as what it is tied on with, taking all its lashings together.
+	var tie_strength: float = 0.0
+	for tie: Binder in ties:
+		tie_strength += tie.strength if tie != null else 1.0
+	if not ties.is_empty():
+		holds *= tie_strength / float(ties.size())
 	# The knock that works a lashing loose does not also get to tear it off:
 	# it takes the next one to do that.
 	if ship.loose[member] != 0 and ship.time - _loosened.get(member, -INF) >= tuning.loose_grace:

@@ -16,20 +16,30 @@ var turns: PackedFloat32Array = PackedFloat32Array()
 ## True for each part whose lashings were knocked loose on the last run and
 ## have not been seen to. Picking a part up and setting it down ties it afresh.
 var loose: PackedByteArray = PackedByteArray()
+## What each part was tied or stuck on with. Empty means plain thread
+## that weighs nothing.
+var ties: Array[Binder] = []
 ## Height of the underside of each part above the bench. Worked out by [method settle].
 var bottoms: PackedFloat32Array = PackedFloat32Array()
 ## Pairs of parts that are lashed together. Worked out by [method settle].
 var lashings: Array[Vector2i] = []
+## What each of those lashings is made with: whatever the upper of the two
+## parts was tied on with. Worked out by [method settle].
+var lashing_ties: Array[Binder] = []
+## How many places parts touch but are not tied, because what the upper one
+## was to be tied with has run out. Worked out by [method settle].
+var untied: int = 0
 
 
 func count() -> int:
 	return kinds.size()
 
 
-func add(kind: BoatPart, spot: Vector2, turn: float) -> int:
+func add(kind: BoatPart, spot: Vector2, turn: float, tie: Binder = null) -> int:
 	kinds.append(kind)
 	spots.append(spot)
 	turns.append(turn)
+	ties.append(tie)
 	loose.append(0)
 	settle()
 	return kinds.size() - 1
@@ -39,23 +49,26 @@ func remove(index: int) -> void:
 	kinds.remove_at(index)
 	spots.remove_at(index)
 	turns.remove_at(index)
+	ties.remove_at(index)
 	loose.remove_at(index)
 	settle()
 
 
-## Lifts a part off and puts it back down on top of everything else.
-func bring_to_top(index: int) -> int:
+## Lifts a part off and puts it back down on top of everything else, tied
+## on afresh with this.
+func bring_to_top(index: int, tie: Binder) -> int:
 	var kind: BoatPart = kinds[index]
 	var spot: Vector2 = spots[index]
 	var turn: float = turns[index]
 	remove(index)
-	return add(kind, spot, turn)
+	return add(kind, spot, turn, tie)
 
 
 func clear() -> void:
 	kinds.clear()
 	spots.clear()
 	turns.clear()
+	ties.clear()
 	loose.clear()
 	settle()
 
@@ -65,6 +78,7 @@ func copy() -> BoatDesign:
 	twin.kinds = kinds.duplicate()
 	twin.spots = spots.duplicate()
 	twin.turns = turns.duplicate()
+	twin.ties = ties.duplicate()
 	twin.loose = loose.duplicate()
 	twin.settle()
 	return twin
@@ -75,7 +89,31 @@ func weight() -> float:
 	var total: float = 0.0
 	for kind: BoatPart in kinds:
 		total += kind.weight
+	for tie: Binder in lashing_ties:
+		if tie != null:
+			total += tie.weight
 	return total
+
+
+## How many lashings are made with this.
+func used_tie(tie: Binder) -> int:
+	return lashing_ties.count(tie)
+
+
+## Where a lashing is, as a point in the boat like [method middle].
+func lashing_spot(index: int) -> Vector3:
+	var pair: Vector2i = lashings[index]
+	var shared: Array[PackedVector2Array] = Geometry2D.intersect_polygons(outline(pair.x, TOUCH), outline(pair.y, TOUCH))
+	var at: Vector2 = (spots[pair.x] + spots[pair.y]) * 0.5
+	if not shared.is_empty():
+		at = Vector2.ZERO
+		for corner: Vector2 in shared[0]:
+			at += corner
+		at /= float(shared[0].size())
+	var height: float = maxf(bottoms[pair.x], bottoms[pair.y])
+	if is_equal_approx(bottoms[pair.x], bottoms[pair.y]):
+		height += minf(kinds[pair.x].height, kinds[pair.y].height) * 0.5
+	return Vector3(at.x, height, -at.y)
 
 
 ## Most weight of water the boat can push aside, in kilograms.
@@ -114,6 +152,9 @@ func part_at(spot: Vector2) -> int:
 func settle() -> void:
 	bottoms.resize(count())
 	lashings.clear()
+	lashing_ties.clear()
+	untied = 0
+	var spent: Dictionary[Binder, int] = {}
 	var outlines: Array[PackedVector2Array] = []
 	for index: int in count():
 		outlines.append(outline(index, TOUCH))
@@ -121,7 +162,13 @@ func settle() -> void:
 		for below: int in index:
 			if Geometry2D.intersect_polygons(outlines[index], outlines[below]).is_empty():
 				continue
-			lashings.append(Vector2i(below, index))
+			var tie: Binder = ties[index]
+			if tie == null or spent.get(tie, 0) < tie.supply:
+				lashings.append(Vector2i(below, index))
+				lashing_ties.append(tie)
+				spent[tie] = spent.get(tie, 0) + 1
+			else:
+				untied += 1
 			if _crosses(index, below):
 				rests_at = maxf(rests_at, bottoms[below] + kinds[below].height)
 		bottoms[index] = rests_at
@@ -178,13 +225,14 @@ static func starter(tuning: Tuning) -> BoatDesign:
 	var twig: BoatPart = tuning.part(&"twig")
 	var stick: BoatPart = tuning.part(&"lolly_stick")
 	var sail: BoatPart = tuning.part(&"leaf_sail")
+	var twine: Binder = tuning.binder(&"butcher_twine")
 	if twig == null:
 		return design
 	for index: int in 5:
-		design.add(twig, Vector2((float(index) - 2.0) * (twig.width + 0.001), 0.0), 0.0)
+		design.add(twig, Vector2((float(index) - 2.0) * (twig.width + 0.001), 0.0), 0.0, twine)
 	if stick != null:
-		design.add(stick, Vector2(0.0, 0.028), PI * 0.5)
-		design.add(stick, Vector2(0.0, -0.028), PI * 0.5)
+		design.add(stick, Vector2(0.0, 0.028), PI * 0.5, twine)
+		design.add(stick, Vector2(0.0, -0.028), PI * 0.5, twine)
 	if sail != null:
-		design.add(sail, Vector2(0.0, 0.028), 0.0)
+		design.add(sail, Vector2(0.0, 0.028), 0.0, twine)
 	return design

@@ -235,6 +235,13 @@ func _soak(delta: float) -> void:
 		mass = soaked
 
 
+## Puts a stranded body back in play, once something has set it afloat again.
+func refloat() -> void:
+	finished = false
+	_aground_for = 0.0
+	_sinking_for = 0.0
+
+
 func _watch_for_the_end(delta: float) -> void:
 	if finished:
 		return
