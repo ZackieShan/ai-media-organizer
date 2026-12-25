@@ -3,7 +3,8 @@ extends Node3D
 ## The wind along the street, as a field: it is not the same everywhere,
 ## nor at every height.
 ##
-## A light wind blows all the time and slowly swings round. Gusts come over
+## A light wind blows all the time. It starts out down the street and slowly
+## swings round. Gusts come over
 ## it from any quarter. A gust is a front that crosses the street at its own
 ## speed, so it reaches one end of the block before the other, builds, and
 ## passes. The harder it storms the stronger and more often they come. On
@@ -71,8 +72,11 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
-	# The steady wind swings slowly round the compass and swells and slackens.
-	var heading: float = _flurries.get_noise_1d(_clock * 0.011) * TAU * 1.5
+	# The steady wind sets out blowing down the street, as wind between
+	# two rows of houses mostly does, then swings slowly round the compass
+	# and swells and slackens.
+	var down: Vector3 = street.tangent_at(street.length * 0.5)
+	var heading: float = atan2(down.z, down.x) + _flurries.get_noise_1d(_clock * 0.011) * TAU * 1.5
 	var swell: float = 1.0 + 0.5 * _flurries.get_noise_1d(_clock * 0.05 + 40.0)
 	_steady = Vector3(cos(heading), 0.0, sin(heading)) * _storm_speed() * tuning.wind_steady * swell
 	prevailing = _steady

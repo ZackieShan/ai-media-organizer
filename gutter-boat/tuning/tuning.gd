@@ -572,7 +572,7 @@ extends Resource
 @export_range(0.0, 25.0, 0.1, "suffix:m/s") var wind_speed_drizzle: float = 2.0
 @export_range(0.0, 25.0, 0.1, "suffix:m/s") var wind_speed_downpour: float = 7.0
 ## The wind that blows all the time, between gusts, as a share of a gust's peak.
-@export_range(0.0, 1.0, 0.01) var wind_steady: float = 0.25
+@export_range(0.0, 1.0, 0.01) var wind_steady: float = 0.2
 ## How unsteady the wind is from moment to moment and place to place, as a
 ## share of its own speed. Near the ground in a street it is about 0.2.
 @export_range(0.0, 0.6, 0.01) var wind_gustiness: float = 0.2

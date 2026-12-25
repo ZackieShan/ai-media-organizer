@@ -82,7 +82,8 @@ pocket.
 
 ## Wind, the hydrant and the burst main
 
-- **Wind.** A light wind blows all the time and slowly swings round.
+- **Wind.** A light wind blows all the time. It sets out down the street
+  and slowly swings round.
   Gusts come over it from any quarter, stronger and more often the harder
   it storms. Each is a front that sweeps across the street, so you can see
   it coming: leaves skitter along the ground ahead of it and the rain

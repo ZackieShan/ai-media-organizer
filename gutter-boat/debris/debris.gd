@@ -7,6 +7,8 @@ extends FloatingBody
 
 enum Kind { TWIG, BALL, CAN, CUP, DUCK }
 
+static var _paints: Dictionary[String, StandardMaterial3D] = {}
+
 const MATERIAL_IDS: Dictionary[Kind, StringName] = {
 	Kind.TWIG: &"twig",
 	Kind.BALL: &"rubber_ball",
@@ -164,9 +166,15 @@ func _build_tube(
 func _add_prop(prop: StringName, placed: Transform3D, color: Color) -> void:
 	var instance: MeshInstance3D = Props.instance(prop)
 	instance.transform = placed
-	var paint: StandardMaterial3D = Props.material(prop, "paint")
-	paint.albedo_color = color
-	Props.paint(instance, "paint", paint)
+	# One paint for every piece of the same kind and colour, kept for good.
+	# (A paint that went when its piece did would leave the renderer
+	# looking for it for a frame, and saying so.)
+	var key: String = "%s %s" % [prop, color.to_html()]
+	if not _paints.has(key):
+		var paint: StandardMaterial3D = Props.material(prop, "paint")
+		paint.albedo_color = color
+		_paints[key] = paint
+	Props.paint(instance, "paint", _paints[key])
 	add_child(instance)
 
 
