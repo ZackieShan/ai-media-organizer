@@ -30,6 +30,11 @@ def linear(c):
     return tuple(((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c)
 
 
+def screen(v):
+    """The opposite of linear(), for one number."""
+    return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1.0 / 2.4) - 0.055
+
+
 def mat(name, color, rough=0.6, metal=0.0, emit=0.0, vertex=False, two_sided=False):
     """A plain painted surface. With `vertex`, the colour comes from the mesh."""
     m = bpy.data.materials.new(name)
@@ -995,30 +1000,127 @@ def house_garage():
     return finish("house_c", bm, house_mats(), smooth=False)
 
 
+# ----------------------------------------------------------------- clouds
+
+def cloud(name, seed, reach=(1.0, 0.7), heaps=5, tall=0.6, ragged=0.0):
+    """A heap cloud about two units across with its flat base at z = 0: a
+    bed of big soft lumps, towers of smaller ones piled on it, all melted
+    into one skin and then puckered like a cauliflower. The game scales it
+    up to the size of a house or a city block.
+
+    Its colour is not a colour but how much daylight reaches each spot: red
+    is how high up the cloud it is, green how open to the sky (deep creases
+    between the billows are dark), blue how far out from the middle."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    lumps = []
+    # The bed.
+    for _ in range(heaps * 3):
+        angle = rng.uniform(0.0, TAU)
+        out = math.sqrt(rng.uniform(0.0, 1.0))
+        size = rng.uniform(0.22, 0.36) * (1.0 - 0.35 * out)
+        lumps.append((Vector((math.cos(angle) * out * reach[0], math.sin(angle) * out * reach[1], size * 0.55)), size))
+    # The towers: each a stack of lumps that shrink and wander as they climb.
+    for _ in range(heaps):
+        angle = rng.uniform(0.0, TAU)
+        out = math.sqrt(rng.uniform(0.0, 1.0)) * 0.65
+        at = Vector((math.cos(angle) * out * reach[0], math.sin(angle) * out * reach[1], 0.22))
+        size = rng.uniform(0.26, 0.38)
+        height = tall * rng.uniform(0.55, 1.0)
+        while at.z < height:
+            lumps.append((at.copy(), size))
+            for _ in range(3):
+                side = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.2, 0.6))).normalized()
+                lumps.append((at + side * size * 0.75, size * rng.uniform(0.45, 0.7)))
+            at += Vector((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), size * rng.uniform(0.5, 0.75)))
+            size *= rng.uniform(0.78, 0.95)
+    for centre, size in lumps:
+        ball(bm, centre, (size, size, size * 0.9), seg=12, rings=8)
+    obj = blob(name, bm, 0.045, [mat("cloud", (1, 1, 1), rough=1.0, vertex=True)], smooth=3, keep=1.0)
+
+    # Billows on the billows, and a base worn flat by the air it sits on.
+    shift = Vector((seed * 3.1, seed * 5.7, seed * 1.3))
+    mesh = obj.data
+    top = max(v.co.z for v in mesh.vertices)
+    for v in mesh.vertices:
+        d = v.normal.copy()
+        puff = noise.fractal(v.co * 3.2 + shift, 1.0, 2.0, 3) * 0.07
+        # Rounded cells, like a cauliflower.
+        knob = (0.5 - noise.voronoi(v.co * 5.0 + shift, distance_metric="DISTANCE", exponent=2.5)[0][0]) * 0.09
+        wisp = noise.fractal(v.co * 9.0 + shift, 1.0, 2.0, 2) * 0.05 * ragged
+        v.co += d * (puff + knob + wisp)
+        if v.co.z < 0.1:
+            v.co.z = 0.1 - (0.1 - v.co.z) * 0.25
+    mesh.update()
+    low = min(v.co.z for v in mesh.vertices)
+    for v in mesh.vertices:
+        v.co.z -= low
+
+    # How open each spot is to the sky: lumps that stand out are lit, the
+    # creases between them are not. A cheap stand-in is how much the skin
+    # here bulges out past the average of its neighbours.
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    bulge = []
+    for v in bm.verts:
+        ring = [e.other_vert(v).co for e in v.link_edges]
+        middle = sum(ring, Vector()) / max(len(ring), 1)
+        bulge.append((v.co - middle).dot(v.normal))
+    # Spread it over a few rings so it reads as shading, not as grain.
+    for _ in range(4):
+        spread = list(bulge)
+        for v in bm.verts:
+            ring = [e.other_vert(v).index for e in v.link_edges]
+            spread[v.index] = (bulge[v.index] + sum(bulge[i] for i in ring)) / (1 + len(ring))
+        bulge = spread
+    scale = max(max(bulge), -min(bulge), 1e-6)
+    layer = bm.loops.layers.color.new("Col")
+    top = max(v.co.z for v in bm.verts)
+    for face in bm.faces:
+        for loop in face.loops:
+            v = loop.vert
+            high = v.co.z / top
+            open_sky = min(max(0.5 + 0.9 * bulge[v.index] / scale, 0.0), 1.0)
+            out = min(math.hypot(v.co.x / reach[0], v.co.y / reach[1]) / 1.3, 1.0)
+            # Stored so that the numbers arrive in the game unchanged: the
+            # exporter takes what is here for a colour on a screen.
+            loop[layer] = (*(screen(c) for c in (high, open_sky, out)), 1.0)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.color_attributes.render_color_index = 0
+    mesh.color_attributes.active_color_index = 0
+    return obj
+
+
 # ------------------------------------------------------------------- main
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT, exist_ok=True)
-    export(soda_can())
-    export(paper_cup())
-    export(rubber_ball())
-    export(rubber_duck())
-    export(frog())
+    # Every prop by name. Name some after the folder to build only those.
+    props = {
+        "soda_can": soda_can, "paper_cup": paper_cup, "rubber_ball": rubber_ball,
+        "rubber_duck": rubber_duck, "frog": frog,
+        "pebble": lambda: rock("pebble", 41, detail=2, shape=(0.5, 0.5, 0.5), chips=2),
+        "old_tire": lambda: wheel("old_tire", (0.3, 0.17, 0.1), 0.85, 0.3, spokes=0, worn=1.0, seed=5, rim=False),
+        "car_wheel": lambda: wheel("car_wheel", (0.62, 0.63, 0.65), 0.3, 0.85, spokes=5),
+        "car_body": car_body, "hydrant": hydrant, "lamp_post": lamp_post,
+        "daisy": daisy, "tulip": tulip, "grass_tuft": grass_tuft,
+        "house_a": house_bungalow, "house_b": house_tall, "house_c": house_garage,
+        # A fair-weather heap, a broad bank, a tower, and low ragged scud.
+        "cloud_a": lambda: cloud("cloud_a", 3, reach=(0.9, 0.65), heaps=4, tall=0.75),
+        "cloud_b": lambda: cloud("cloud_b", 8, reach=(1.25, 0.7), heaps=7, tall=0.7),
+        "cloud_c": lambda: cloud("cloud_c", 14, reach=(0.85, 0.7), heaps=6, tall=1.25),
+        "cloud_d": lambda: cloud("cloud_d", 21, reach=(1.3, 0.6), heaps=3, tall=0.45, ragged=1.0),
+    }
     for index, seed in enumerate((3, 11, 19, 27)):
-        export(rock("rock_%s" % "abcd"[index], seed, chips=3 + index * 2))
-    export(rock("pebble", 41, detail=2, shape=(0.5, 0.5, 0.5), chips=2))
-    export(wheel("old_tire", (0.3, 0.17, 0.1), 0.85, 0.3, spokes=0, worn=1.0, seed=5, rim=False))
-    export(wheel("car_wheel", (0.62, 0.63, 0.65), 0.3, 0.85, spokes=5))
-    export(car_body())
-    export(hydrant())
-    export(lamp_post())
-    export(daisy())
-    export(tulip())
-    export(grass_tuft())
-    export(house_bungalow())
-    export(house_tall())
-    export(house_garage())
+        props["rock_%s" % "abcd"[index]] = lambda index=index, seed=seed: rock(
+            "rock_%s" % "abcd"[index], seed, chips=3 + index * 2)
+    wanted = sys.argv[sys.argv.index("--") + 2:] if "--" in sys.argv else []
+    for name, build in props.items():
+        if not wanted or name in wanted:
+            export(build(), name)
 
 
 main()

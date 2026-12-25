@@ -6,6 +6,11 @@ extends Node3D
 ## the simulation. What that does to a boat is up to the water. It may slam
 ## the boat into the curb, wash it up onto the sidewalk, or drag it out onto
 ## the road as the wave runs back.
+##
+## The spray you see comes from the same place. The deeper the water its
+## near wheels meet, the bigger the sheet they throw toward the curb and
+## the taller the tail off the tread behind. Every wheel on a wet road
+## lifts a mist, which hangs behind the car and blows away on the wind.
 
 const COLORS: Array[Color] = [
 	Color(0.9, 0.28, 0.22), Color(0.98, 0.78, 0.2), Color(0.25, 0.6, 0.85),
@@ -30,7 +35,12 @@ var _driving: bool = false
 var _wait: float = 0.0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _paint: StandardMaterial3D = null
-var _spray: CPUParticles3D = null
+## Thrown sideways by the near front wheel, thrown up behind both near
+## wheels, and the mist behind all four.
+var _sheet: GPUParticles3D = null
+var _sheet_mist: GPUParticles3D = null
+var _tails: Array[GPUParticles3D] = []
+var _mists: Array[GPUParticles3D] = []
 var _wheels: Array[MeshInstance3D] = []
 
 
@@ -55,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	if _distance > street.length + 15.0:
 		_driving = false
 		visible = false
-		_spray.emitting = false
+		_spray_stops()
 		_wait = _random.randf_range(tuning.car_gap_min, tuning.car_gap_max)
 
 
@@ -91,9 +101,10 @@ func _splash() -> void:
 	var toward_curb: Vector2 = Vector2(tuning.car_speed * tuning.car_drag_along, -tuning.car_splash_speed)
 	var front: float = _distance + WHEELBASE * 0.5
 	var on_street: bool = front > 0.0 and front < street.length
-	_spray.emitting = on_street
 	if not on_street:
+		_spray_stops()
 		return
+	_spray_from(front, wet)
 	# Where a tyre meets standing water it shoves it aside.
 	flow.disturb(Vector2(front, _wheel_offset), Vector2(0.3, 0.14), 0.0, toward_curb, tuning.car_shove)
 	flow.disturb(
@@ -108,6 +119,44 @@ func _splash() -> void:
 		toward_curb,
 		0.0,
 	)
+
+
+## Sets how much every wheel is throwing up, from the water under it.
+func _spray_from(front: float, wet: float) -> void:
+	# How much standing water each near wheel is meeting.
+	var deep_front: float = smoothstep(0.0015, 0.02, flow.sample_course(front, _wheel_offset).depth)
+	var deep_back: float = smoothstep(0.0015, 0.02, flow.sample_course(front - WHEELBASE, _wheel_offset).depth)
+	_sheet.emitting = deep_front > 0.02
+	_sheet.amount_ratio = deep_front
+	_sheet_mist.emitting = deep_front > 0.02
+	_sheet_mist.amount_ratio = deep_front
+	var sheet: ParticleProcessMaterial = Spray.flight(_sheet)
+	sheet.initial_velocity_min = tuning.car_speed * 0.18
+	sheet.initial_velocity_max = tuning.car_speed * (0.3 + 0.25 * deep_front)
+	var depths: Array[float] = [deep_front, deep_back]
+	for index: int in _tails.size():
+		var tail: GPUParticles3D = _tails[index]
+		# Even a road that is only wet gives the tread something to throw.
+		var share: float = maxf(depths[index], wet * 0.15)
+		tail.emitting = true
+		tail.amount_ratio = share
+		var path: ParticleProcessMaterial = Spray.flight(tail)
+		path.initial_velocity_max = tuning.car_speed * (0.12 + 0.3 * share)
+	var air: Vector3 = flow.air_velocity(global_position + Vector3.UP * 0.4)
+	for index: int in _mists.size():
+		var mist: GPUParticles3D = _mists[index]
+		mist.emitting = true
+		# The near wheels (the first two) are in the gutter's water.
+		mist.amount_ratio = clampf((depths[index] if index < 2 else 0.0) + wet * 0.35, 0.05, 1.0)
+		Spray.blow(mist, air)
+	Spray.blow(_sheet_mist, air)
+
+
+func _spray_stops() -> void:
+	_sheet.emitting = false
+	_sheet_mist.emitting = false
+	for spray: GPUParticles3D in _tails + _mists:
+		spray.emitting = false
 
 
 func _build() -> void:
@@ -126,31 +175,49 @@ func _build() -> void:
 			add_child(wheel)
 			_wheels.append(wheel)
 
-	# Spray off the near front wheel.
-	_spray = CPUParticles3D.new()
-	_spray.position = Vector3(-TRACK * 0.5, 0.05, -WHEELBASE * 0.5)
-	_spray.amount = 160
-	_spray.lifetime = 0.55
-	_spray.local_coords = false
-	_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_spray.emission_box_extents = Vector3(0.05, 0.02, 0.25)
-	_spray.direction = Vector3(-1.0, 0.55, 0.3)
-	_spray.spread = 28.0
-	_spray.initial_velocity_min = 1.5
-	_spray.initial_velocity_max = 3.6
-	_spray.gravity = Vector3(0.0, -9.8, 0.0)
-	_spray.scale_amount_min = 0.5
-	_spray.scale_amount_max = 1.4
-	var drop: SphereMesh = SphereMesh.new()
-	drop.radius = 0.005
-	drop.height = 0.01
-	drop.radial_segments = 6
-	drop.rings = 3
-	var wet_look: StandardMaterial3D = StandardMaterial3D.new()
-	wet_look.albedo_color = Color(0.85, 0.95, 0.98, 0.8)
-	wet_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wet_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop.material = wet_look
-	_spray.mesh = drop
-	_spray.emitting = false
-	add_child(_spray)
+	# The sheet the near front wheel throws out sideways, mostly toward the curb.
+	_sheet = Spray.drops(1100, 0.6, 0.006)
+	_sheet.position = Vector3(-TRACK * 0.5 - 0.1, 0.04, -WHEELBASE * 0.5 - 0.1)
+	var sheet: ParticleProcessMaterial = Spray.flight(_sheet)
+	sheet.direction = Vector3(-1.0, 0.5, -0.45)
+	sheet.spread = 24.0
+	sheet.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sheet.emission_box_extents = Vector3(0.04, 0.02, 0.22)
+	add_child(_sheet)
+	# The fine part of that sheet, which hangs where the drops flew.
+	_sheet_mist = Spray.mist(90, 1.2, 0.12, 5.0, 0.2)
+	_sheet_mist.position = _sheet.position
+	var fine: ParticleProcessMaterial = Spray.flight(_sheet_mist)
+	fine.direction = Vector3(-1.0, 0.6, -0.3)
+	fine.spread = 30.0
+	fine.initial_velocity_min = 1.0
+	fine.initial_velocity_max = 3.5
+	fine.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fine.emission_box_extents = Vector3(0.04, 0.02, 0.22)
+	add_child(_sheet_mist)
+	for end: float in [-1.0, 1.0]:
+		# What the tread carries round and lets go of behind the wheel. To
+		# someone standing in the street that goes mostly up.
+		var tail: GPUParticles3D = Spray.drops(360, 0.5, 0.005)
+		tail.position = Vector3(-TRACK * 0.5, 0.08, end * WHEELBASE * 0.5 + WHEEL_RADIUS * 0.8)
+		var path: ParticleProcessMaterial = Spray.flight(tail)
+		path.direction = Vector3(0.0, 1.0, -0.35)
+		path.spread = 28.0
+		path.initial_velocity_min = 0.4
+		path.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		path.emission_box_extents = Vector3(0.08, 0.02, 0.05)
+		add_child(tail)
+		_tails.append(tail)
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			var mist: GPUParticles3D = Spray.mist(70, 1.6, 0.16, 5.0, 0.17)
+			mist.position = Vector3(side * TRACK * 0.5, 0.15, end * WHEELBASE * 0.5 + WHEEL_RADIUS)
+			var drift: ParticleProcessMaterial = Spray.flight(mist)
+			drift.direction = Vector3(side * 0.3, 1.0, -0.6)
+			drift.spread = 40.0
+			drift.initial_velocity_min = 0.3
+			drift.initial_velocity_max = 1.6
+			drift.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			drift.emission_box_extents = Vector3(0.1, 0.05, 0.1)
+			add_child(mist)
+			_mists.append(mist)

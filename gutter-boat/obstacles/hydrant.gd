@@ -5,9 +5,13 @@ extends Node3D
 ## the gutter for a while: a lot of water, coming in sideways, that shoves
 ## whatever is passing out toward the road and floods the gutter below. A
 ## click on the hydrant opens or shuts it.
+##
+## What you see is what the water is doing. The jet follows the path the
+## water takes at the speed it leaves the nozzle, tears itself into ropes
+## and drops on the way, and where it lands it throws up a crown of drops
+## and a cloud of mist that blows away on the wind.
 
-const JET: Color = Color(0.88, 0.92, 0.95, 0.7)
-const JET_PIECES: int = 10
+const JET_LOOK: Shader = preload("res://obstacles/hydrant_jet.gdshader")
 ## How high up the hydrant the nozzle is.
 const NOZZLE_HEIGHT: float = 0.42
 
@@ -24,7 +28,13 @@ var _gush: float = 0.0
 var _open_for: float = 0.0
 var _has_burst: bool = false
 var _jet: MeshInstance3D = null
-var _spray: CPUParticles3D = null
+var _jet_look: ShaderMaterial = null
+## Drops torn off the jet on its way, drops thrown up where it lands, mist
+## at the nozzle and mist where it lands.
+var _shed: GPUParticles3D = null
+var _crown: GPUParticles3D = null
+var _haze: GPUParticles3D = null
+var _cloud: GPUParticles3D = null
 ## Where the nozzle is on the course: distance, offset, and height above the gutter there.
 var _nozzle: Vector3 = Vector3.ZERO
 
@@ -72,17 +82,35 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	_jet.visible = _gush > 0.02
-	_spray.emitting = _gush > 0.3
+	var running: bool = _gush > 0.15
+	for spray: GPUParticles3D in [_shed, _crown, _haze, _cloud]:
+		spray.emitting = running
+		spray.amount_ratio = clampf(_gush, 0.05, 1.0)
 	if not _jet.visible:
 		return
 	var speed: float = tuning.hydrant_jet_speed * _gush
 	var start: Vector3 = Vector3(0.12, NOZZLE_HEIGHT, 0.0)
 	var fall: float = _nozzle.z - street.profile_height(_landing_offset(speed))
 	var time: float = sqrt(2.0 * maxf(fall, 0.05) / 9.81)
-	# The jet's mesh is one falling arc of unit reach and unit drop.
+	var reach: float = speed * time
 	_jet.position = start
-	_jet.scale = Vector3(speed * time, fall, 1.0)
-	_spray.position = start + Vector3(speed * time, -fall + 0.02, 0.0)
+	_jet_look.set_shader_parameter(&"reach", reach)
+	_jet_look.set_shader_parameter(&"drop", fall)
+	_jet_look.set_shader_parameter(&"speed", speed)
+	_jet_look.set_shader_parameter(&"gush", clampf(_gush * 1.5, 0.0, 1.0))
+	# Drops leave with the jet and at its speed, so they keep it company.
+	var shed: ParticleProcessMaterial = Spray.flight(_shed)
+	shed.initial_velocity_min = speed * 0.8
+	shed.initial_velocity_max = speed * 1.1
+	var lands: Vector3 = start + Vector3(reach, -fall + 0.02, 0.0)
+	_crown.position = lands
+	_cloud.position = lands + Vector3(0.0, 0.08, 0.0)
+	var crown: ParticleProcessMaterial = Spray.flight(_crown)
+	crown.initial_velocity_min = speed * 0.2
+	crown.initial_velocity_max = speed * 0.55
+	var air: Vector3 = flow.air_velocity(_cloud.global_position + Vector3.UP * 0.2)
+	Spray.blow(_cloud, air)
+	Spray.blow(_haze, air)
 
 
 ## Opens the hydrant for this many seconds.
@@ -118,57 +146,59 @@ func _build() -> void:
 	body.add_child(shape)
 	add_child(body)
 
-	# One falling arc, a unit out and a unit down, that fans out and breaks
-	# up as it falls. It is stretched to fit the jet each frame.
-	var arc: SurfaceTool = SurfaceTool.new()
-	arc.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for piece: int in JET_PIECES + 1:
-		var along: float = float(piece) / float(JET_PIECES)
-		var half: float = 0.022 + 0.07 * along
-		arc.set_normal(Vector3.UP)
-		arc.add_vertex(Vector3(along, -along * along, half))
-		arc.set_normal(Vector3.UP)
-		arc.add_vertex(Vector3(along, -along * along, -half))
-	var flat: ArrayMesh = arc.commit()
-	# And the same arc on edge, so the jet has body from every side.
-	arc.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for piece: int in JET_PIECES + 1:
-		var along: float = float(piece) / float(JET_PIECES)
-		var half: float = 0.03 + 0.05 * along
-		arc.set_normal(Vector3.BACK)
-		arc.add_vertex(Vector3(along, -along * along + half, 0.0))
-		arc.set_normal(Vector3.BACK)
-		arc.add_vertex(Vector3(along, -along * along - half, 0.0))
+	# A plain tube, which the jet's shader bends along the water's path.
+	var tube: CylinderMesh = CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.0
+	tube.height = 1.0
+	tube.radial_segments = 20
+	tube.rings = 28
+	tube.cap_top = false
+	tube.cap_bottom = false
+	_jet_look = ShaderMaterial.new()
+	_jet_look.shader = JET_LOOK
+	_jet_look.set_shader_parameter(&"grain", Spray.grain())
 	_jet = MeshInstance3D.new()
-	_jet.mesh = arc.commit(flat)
-	var water: StandardMaterial3D = StandardMaterial3D.new()
-	water.albedo_color = JET
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.cull_mode = BaseMaterial3D.CULL_DISABLED
-	water.roughness = 0.1
-	_jet.material_override = water
+	_jet.mesh = tube
+	_jet.material_override = _jet_look
 	_jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_jet.custom_aabb = AABB(Vector3(-0.5, -2.0, -1.0), Vector3(5.0, 3.0, 2.0))
 	_jet.visible = false
 	add_child(_jet)
 
-	_spray = CPUParticles3D.new()
-	_spray.amount = 90
-	_spray.lifetime = 0.45
-	_spray.emitting = false
-	_spray.direction = Vector3(0.5, 1.0, 0.0)
-	_spray.spread = 55.0
-	_spray.initial_velocity_min = 0.6
-	_spray.initial_velocity_max = 1.6
-	_spray.gravity = Vector3(0.0, -9.8, 0.0)
-	var drop: SphereMesh = SphereMesh.new()
-	drop.radius = 0.006
-	drop.height = 0.012
-	drop.radial_segments = 6
-	drop.rings = 3
-	var wet: StandardMaterial3D = StandardMaterial3D.new()
-	wet.albedo_color = Color(0.92, 0.97, 1.0, 0.8)
-	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop.material = wet
-	_spray.mesh = drop
-	add_child(_spray)
+	var nozzle: Vector3 = Vector3(0.12, NOZZLE_HEIGHT, 0.0)
+	# Drops torn off the jet as it goes.
+	_shed = Spray.drops(600, 0.5, 0.006)
+	_shed.position = nozzle
+	var shed: ParticleProcessMaterial = Spray.flight(_shed)
+	shed.direction = Vector3.RIGHT
+	shed.spread = 7.0
+	shed.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	shed.emission_sphere_radius = 0.025
+	add_child(_shed)
+	# A crown of drops thrown up and outward where it lands.
+	_crown = Spray.drops(700, 0.5, 0.006)
+	var crown: ParticleProcessMaterial = Spray.flight(_crown)
+	crown.direction = Vector3(0.55, 1.0, 0.0)
+	crown.spread = 50.0
+	crown.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	crown.emission_box_extents = Vector3(0.08, 0.01, 0.1)
+	add_child(_crown)
+	# Mist: a little at the nozzle, a lot where the jet lands.
+	_haze = Spray.mist(24, 1.1, 0.08, 4.0, 0.22)
+	_haze.position = nozzle + Vector3(0.1, 0.0, 0.0)
+	var haze: ParticleProcessMaterial = Spray.flight(_haze)
+	haze.direction = Vector3(1.0, 0.2, 0.0)
+	haze.spread = 35.0
+	haze.initial_velocity_min = 0.3
+	haze.initial_velocity_max = 1.2
+	add_child(_haze)
+	_cloud = Spray.mist(70, 1.9, 0.14, 4.5, 0.3)
+	var cloud: ParticleProcessMaterial = Spray.flight(_cloud)
+	cloud.direction = Vector3(0.4, 1.0, 0.0)
+	cloud.spread = 65.0
+	cloud.initial_velocity_min = 0.4
+	cloud.initial_velocity_max = 1.6
+	cloud.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	cloud.emission_box_extents = Vector3(0.12, 0.03, 0.14)
+	add_child(_cloud)

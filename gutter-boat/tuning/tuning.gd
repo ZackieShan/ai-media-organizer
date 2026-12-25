@@ -85,16 +85,18 @@ extends Resource
 @export_range(0.0, 0.1, 0.0005) var fog_density_sun: float = 0.002
 @export_range(0.0, 0.1, 0.0005) var fog_density_gloom: float = 0.014
 ## Number of heap clouds.
-@export_range(0, 60, 1) var cloud_count: int = 16
-## Width of the patch of sky the heap clouds drift across.
-@export_range(40.0, 400.0, 5.0, "suffix:m") var cloud_spread: float = 190.0
+@export_range(0, 60, 1) var cloud_count: int = 28
+## Width of the patch of sky the heap clouds drift across, and how close to
+## the middle of the block any of them comes.
+@export_range(40.0, 400.0, 5.0, "suffix:m") var cloud_spread: float = 330.0
+@export_range(0.0, 200.0, 5.0, "suffix:m") var cloud_near: float = 85.0
 ## How fast they drift in light rain. In a downpour they scud over twice as fast.
 @export_range(0.0, 10.0, 0.1, "suffix:m/s") var cloud_speed: float = 1.2
 ## How much they swell at the height of the storm.
-@export_range(1.0, 3.0, 0.05) var cloud_swell: float = 1.5
+@export_range(1.0, 3.0, 0.05) var cloud_swell: float = 1.3
 ## How big a heap cloud is (half its width) and how high its base is.
-@export_range(2.0, 40.0, 0.5, "suffix:m") var cloud_size: float = 13.0
-@export_range(10.0, 100.0, 1.0, "suffix:m") var cloud_height: float = 34.0
+@export_range(2.0, 40.0, 0.5, "suffix:m") var cloud_size: float = 24.0
+@export_range(10.0, 100.0, 1.0, "suffix:m") var cloud_height: float = 24.0
 ## How many soft puffs blur the outline of each heap cloud. They are the
 ## dear part of a cloud to draw; 0 leaves the clouds hard edged.
 @export_range(0, 600, 10) var cloud_fuzz: int = 160

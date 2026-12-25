@@ -41,3 +41,7 @@ wetness={
 "type": "float",
 "value": 0.6
 }
+daylight={
+"type": "color",
+"value": Color(0.9, 0.92, 0.95, 1)
+}

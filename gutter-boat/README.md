@@ -82,11 +82,13 @@ pocket.
 
 ## Wind, the hydrant and the burst main
 
-- **Wind.** Gusts come from any quarter, a few seconds each, stronger and
-  more often the harder it storms. They push on whatever stands above the
-  water, so a leaf sail that was a help in a breath can run the boat onto
-  the shallows in a gust. Leaves skitter along the ground ahead of one and
-  the rain leans over in it.
+- **Wind.** A light wind blows all the time and slowly swings round.
+  Gusts come over it from any quarter, stronger and more often the harder
+  it storms. Each is a front that sweeps across the street, so you can see
+  it coming: leaves skitter along the ground ahead of it and the rain
+  leans over in it. The wind pushes on whatever stands above the water, so
+  a leaf sail that was a help in a breath can run the boat onto the
+  shallows in a gust. See "Wind" under "Water and scale" for how it works.
 - **The fire hydrant.** Its cap does not hold. Partway through the storm
   it lets go for about twenty seconds and throws six litres a second over
   the curb into the channel. A boat coming down on it is stopped and
@@ -264,8 +266,48 @@ a tape measure and a kitchen scale.
   boat is 15 cm long, weighs 5 g and draws 2 to 5 mm. A drink can weighs 30 g
   and rides high; a twig rides low. Each corner of a hull feels the water
   that is really under it, so a hull tips on a wave and noses down a fall.
+- **The slope of the surface.** Water lifts a hull square to its own
+  surface, not straight up. On a sloping surface part of that lift is
+  sideways, so a boat slides down the face of a wave, is carried off the
+  crest of a surge, and can be held in the trough below a fall
+  (`surface_slope_push`). It is also why a boat on a steep street runs a
+  little faster than the water under it.
 - **Drag.** The pull of the current on a hull grows with the square of how
-  fast the water slips past it (`water_drag`).
+  fast the water slips past it. There are two parts to it. The water rubs
+  along the wetted skin (`water_drag`), the same whichever way the hull
+  lies. And it has to get round the hull (`form_drag`): a stick broadside
+  to the current meets it with its whole length, a stick end on only with
+  its end. So which way a boat's sticks lie decides how it tracks, how it
+  swings round, and how hard a cross current can hit it.
+- **Boats push back on the water.** Whatever force the water puts on a
+  hull, the hull puts on the water (`hold_back`). A raft jammed across the
+  channel slows the water under it and leaves slack water in its wake, and
+  the water deepens there. Floating junk does the same.
+- **Churn.** Real water in a gutter is never smooth: the bed stirs it into
+  eddies. How hard is the shear speed, which follows from the same law of
+  roughness that holds the current back. Fast, thin water over rough
+  concrete churns most; a deep slow pool hardly at all. The eddies are
+  about as big as the water is deep, are carried downstream, and jostle
+  whatever floats (`turbulence`, `eddy_size`, `eddy_time`).
+- **Wind.** The wind is not the same everywhere, nor at every height.
+  The speeds in the tuning resource are what you would feel on your face,
+  2 m up. Near the ground the wind is far weaker, by the law every wind
+  over open ground follows: 4 cm above the water there is under half of
+  it, 1 cm above about a quarter (`wind_roughness`). The curb is a wall to
+  it. Wind off the sidewalk leaves slack air in the gutter out to about a
+  metre from the curb; wind off the road piles up against the curb's face
+  (`wind_lee_reach`, `wind_lee_left`). And it is unsteady: flurries a
+  couple of metres across ride along on it (`wind_gustiness`).
+- **Sails.** The air pushes on every part of a boat that stands out of the
+  water, each at its own height. A stick is caught by air crossing it and
+  not by air running along it. A leaf sail is a flat plate: square to the
+  wind it is pushed straight back, edge on hardly at all, and in between
+  it is pushed square to its own face. So how a sail is set matters, a
+  tall sail catches much more wind than a low one, and it heels the boat
+  over, because the push is up at the sail and not at the waterline.
+- **Wind on the water.** The wind also drags on the water's surface
+  (`wind_on_water`). At these sizes that is small, as it is in a real
+  gutter, but it is there.
 - **Breath.** A breath is a jet of air at about 4 m/s that widens and fades
   over 80 cm. It pushes on the side a hull shows above the water, the same
   way drag does, so a paper boat with its peak up catches far more of it
@@ -276,6 +318,22 @@ a tape measure and a kitchen scale.
 
 The readout at the top left shows how deep and how fast the water is under
 the boat and how many millimetres the boat draws.
+
+### What is not modelled
+
+So that nobody is misled about what the numbers mean:
+
+- The water is one layer. It has a depth and a speed at each spot, but no
+  difference between its top and its bottom, so there are no breaking
+  waves, no spray that is real water, and no undertow. Splashes and spray
+  are drawn, not simulated.
+- A boat holds back the water it sits in, but does not push it aside: a
+  hull does not make a bow wave, and it does not sit in a hollow of its
+  own. A grounded raft slows the flow rather than walling it off.
+- The eddies of the churn are made up from noise at the right strength,
+  size and speed. They are not solved for.
+- The wind does not know about houses, parked cars or the boat itself.
+  Only the ground and the curb shape it.
 
 ## The look
 
@@ -302,8 +360,20 @@ far:
   daisies, tulips and tufts of long grass along the lawns. The garden hose
   is a smooth hose with a brass end.
 
-Still simple: the clouds, the spray off the car's wheel and off the
-hydrant, and the kid, who is never seen.
+- The sky has two kinds of cloud. Low down are heap clouds, modelled in
+  Blender, each with a fuzz of soft puffs so that it has no hard edge.
+  High above is a layer that is broken and white in a sun shower and
+  closes over, grey and heavy, as the storm builds. That layer is also in
+  the sky that wet things mirror, so the water in the gutter shows cloud
+  sliding over. Both drift on the wind that is blowing in the street.
+- Spray is drops and mist. The hydrant's jet follows the path the water
+  really takes, tears into ropes and drops on the way, and throws up a
+  crown of drops and a cloud of mist where it lands. A car's near wheels
+  throw a sheet toward the curb and a tail up behind, bigger the deeper
+  the water they meet, and all four lift a mist that hangs behind the car.
+  Mist goes where the wind takes it.
+
+Still simple: the kid, who is never seen.
 
 ## Art
 
@@ -368,7 +438,8 @@ in that folder are ready but not placed yet.
 | `kid/` | The player: blowing, and rocks set down in the gutter |
 | `obstacles/` | Everything in the table above, and what each does to the bed |
 | `debris/` | Floating junk and the spawner that feeds it in |
-| `scenery/` | Houses, flowers, streetlamps, the sky and weather, the frogs and the passing car |
+| `scenery/` | Houses, flowers, streetlamps, the sky, clouds and weather, the frogs and the passing car |
+| `effects/` | Spray: drops and mist |
 | `art/` | The Blender scene script, the saved scene and the exported models |
 | `camera/` | The camera that runs beside the boat |
 | `game/` | The main scene, the thin game loop and the end of run report |
@@ -382,10 +453,11 @@ These need the Godot executable on your path as `godot`.
 godot --headless --path . --import
 godot --path . --resolution 320x180 --fixed-fps 120 -s tools/water_check.gd -- 0.5 20
 godot --path . --resolution 320x180 --fixed-fps 60 -s tools/sim_check.gd -- 0.7 120
+godot --path . --resolution 320x180 --fixed-fps 120 -s tools/physics_check.gd
 ```
 
 The first imports the project and reports script errors. It can run with no
-display. The other two open a small window, because the water simulation
+display. The others open a small window, because the water simulation
 needs the graphics card (on a machine with no display, put `xvfb-run -a` in
 front and add `--disable-render-loop`).
 
@@ -403,7 +475,14 @@ dam as the boat reaches it (without it the dam stays shut), or `hold` to
 keep carrying the boat back upstream so you can time how long it takes to
 soak and sink.
 
-Both run on the first gutter. Set `GUTTER=2` or `GUTTER=3` in the
+The fourth measures the forces on a boat against what they should be: how
+hard the bed churns the water against the shear speed, how the wind falls
+away toward the ground and behind the curb, what a boom of twigs held
+across the channel does to the water, how fast a raft drifts beside the
+water carrying it, and how hard the wind pushes a leaf sail at different
+angles. Run it after changing any number under Water, Floating or Wind.
+
+All of them run on the first gutter. Set `GUTTER=2` or `GUTTER=3` in the
 environment to run them, or the game, on another.
 
 ## Build order
@@ -428,6 +507,9 @@ After milestone one:
 - [x] Real water: a shallow water simulation in place of the scripted current
 - [x] World effects that come out of that water: backwater, dam break, waterfall, pooling, standing waves, a drain grate
 - [x] Passing cars that throw a wave at the gutter
+- [x] Deeper physics: boats push back on the water, the slope of the surface, drag that depends on which way a stick lies, churn from the bed
+- [x] Wind as a field: weaker near the ground, sheltered by the curb, gust fronts and flurries; sails that work by their angle and height
+- [x] Clouds and spray
 - [x] Rocks as real dams
 - [x] Wind gusts, a fire hydrant that lets go, a burst water main
 - [x] Lifting a stranded boat back in, at a price

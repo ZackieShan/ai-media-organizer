@@ -6,6 +6,6 @@
 [node name="Camera" type="Camera3D"]
 current = true
 near = 0.05
-far = 200.0
+far = 400.0
 script = ExtResource("1_camera")
 tuning = ExtResource("2_tuning")

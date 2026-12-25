@@ -144,13 +144,14 @@ flow = NodePath("../Water")
 storm = NodePath("../Storm")
 drain = NodePath("../StormDrain")
 
-[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("street", "storm", "sky", "sun")]
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("street", "storm", "sky", "sun", "wind")]
 script = ExtResource("21_weather")
 tuning = ExtResource("2_tuning")
 street = NodePath("../Street")
 storm = NodePath("../Storm")
 sky = NodePath("../Sky")
 sun = NodePath("../Sun")
+wind = NodePath("../Wind")
 
 [node name="FrogUpper" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow")]
 script = ExtResource("22_frog")
