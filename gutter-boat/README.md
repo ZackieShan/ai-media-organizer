@@ -17,6 +17,17 @@ renderer (the project's default) or the Mobile renderer. On the
 Compatibility renderer the game still runs, but the water is frozen as a
 steady flow and the readout says so.
 
+### A build to hand to someone
+
+`export_presets.cfg` has one preset, Windows Desktop, which makes a single
+`GutterBoat.exe` with the game's files inside it. In the editor: Project,
+Export, Export Project (it offers to download the export templates the
+first time). From the command line, with the templates installed:
+
+    godot --headless --path . --export-release "Windows Desktop" build/GutterBoat.exe
+
+`build/` is not kept in git.
+
 ## Controls
 
 You never steer the boat. You are a kid crouched beside the gutter, and there
