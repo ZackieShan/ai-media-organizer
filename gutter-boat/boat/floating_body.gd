@@ -12,8 +12,19 @@ extends RigidBody3D
 ## the hull bobs, tips and turns by itself, and how deep it rides comes from
 ## nothing but its weight and its size.
 ##
-## The only other thing that moves a hull is air: the kid's breath pushes
-## on the side it shows above the water.
+## The water's lift is square to its surface, not straight up, so a hull on
+## a sloping surface is pushed downhill: down the face of a wave, off the
+## crest of a surge, into the trough below a fall.
+##
+## A long thin piece of hull (a stick) slips easily end on and is caught
+## hard broadside, so which way a boat's sticks lie decides how it tracks,
+## how it turns and how hard the water can knock it.
+##
+## Whatever the water does to the hull, the hull does back to the water
+## (see FlowField.press), so water backs up behind a jam.
+##
+## The only other thing that moves a hull is air: wind and the kid's breath
+## push on what it shows above the water.
 ##
 ## A material that soaks (paper) also carries sogginess, from 0 to 1. It
 ## climbs while the hull is wet, faster in rough water and faster still when
@@ -49,6 +60,15 @@ signal stranded
 ## is all of a piece, and every point gets an equal share.
 var point_footprints: PackedFloat32Array = PackedFloat32Array()
 var point_depths: PackedFloat32Array = PackedFloat32Array()
+## For a hull made of long thin pieces: which way each float point's piece
+## lies (a unit vector in the body's own space), how much of its length
+## this point stands for, and how wide it is end on. Leave empty for a
+## hull that is as easy to push one way as another.
+var point_axes: PackedVector3Array = PackedVector3Array()
+var point_lengths: PackedFloat32Array = PackedFloat32Array()
+var point_widths: PackedFloat32Array = PackedFloat32Array()
+## True for the boat the player launched, so the water never leaves it out.
+var presses_first: bool = false
 ## How far under each float point is, as a share of its own height. Above 1
 ## the water is over the top of it. Filled in every tick.
 var point_wet: PackedFloat32Array = PackedFloat32Array()
@@ -104,6 +124,7 @@ func _physics_process(delta: float) -> void:
 	# Each point's share of the hull, seen from above, and the lift it gains
 	# for every metre deeper it sits.
 	var own_shares: bool = point_footprints.size() == count and point_depths.size() == count
+	var shaped: bool = point_axes.size() == count and point_lengths.size() == count and point_widths.size() == count
 	var footprint: float = 0.0 if own_shares else dry_volume() / float(count) / float_depth
 	var depth: float = float_depth
 	point_wet.resize(count)
@@ -148,6 +169,9 @@ func _physics_process(delta: float) -> void:
 		var damping: float = heave * fraction
 		var vertical: float = lift + slip.y * damping / (1.0 + damping * delta / share)
 		apply_force(Vector3.UP * vertical, arm)
+		# The lift is square to the surface, so on a slope part of it is sideways.
+		var downhill: Vector3 = -water.slope * lift * tuning.surface_slope_push
+		apply_force(downhill, arm)
 
 		# Drag toward the current. It grows with the square of the slip, as
 		# drag does, plus a little that keeps a slow hull from coasting for
@@ -159,21 +183,35 @@ func _physics_process(delta: float) -> void:
 			0.5 * tuning.water_drag * flat.length() + tuning.water_drag_slow
 		) / share
 		var push: Vector3 = flat * share * rate / (1.0 + rate * delta)
+		if shaped:
+			# The water also has to get round the piece. Broadside it meets
+			# the whole length of it, end on only its end.
+			var lying: Vector3 = body_transform.basis * point_axes[index]
+			lying.y = 0.0
+			lying = lying.normalized()
+			var end_on: Vector3 = lying * flat.dot(lying)
+			var broadside: Vector3 = flat - end_on
+			var under: float = minf(immersed, depth)
+			var blunt: float = 0.5 * tuning.water_density * under / share
+			var side_rate: float = blunt * tuning.form_drag * point_lengths[index] * broadside.length()
+			var end_rate: float = blunt * tuning.form_drag_end_on * point_widths[index] * end_on.length()
+			push += broadside * share * side_rate / (1.0 + (rate + side_rate) * delta)
+			push += end_on * share * end_rate / (1.0 + (rate + end_rate) * delta)
+		# And the hull holds the water back just as hard.
+		if point_slip[index] > 0.001:
+			var reach: float = sqrt(footprint / PI) * 1.5
+			var patch: Vector2 = Vector2(maxf(reach, FlowField.CELL_ALONG * 1.5), maxf(reach, FlowField.CELL_ACROSS * 1.5))
+			flow.press(
+				water, patch, point_velocity,
+				push.length() / (tuning.water_density * point_slip[index] * PI * patch.x * patch.y / 3.0),
+				presses_first,
+			)
 		# Applied part way up toward the centre of mass, so it turns the hull
 		# freely but only tips it as much as tuning allows.
 		arm.y = lerpf(mass_center.y, point.y, tuning.drag_tipping) - body_transform.origin.y
 		apply_force(push, arm)
 
-	# Moving air pushes on what stands above the water, a little above the
-	# middle, so a breath heels a boat over as well as moving it.
-	var air: Vector3 = flow.air_velocity(body_transform.origin)
-	if air != Vector3.ZERO:
-		var gust: Vector3 = air - Vector3(linear_velocity.x, 0.0, linear_velocity.z)
-		var blow: float = 0.5 * tuning.air_density * tuning.air_drag * windage * gust.length() / mass
-		apply_force(
-			gust * mass * blow / (1.0 + blow * delta),
-			body_transform.basis.y * float_depth * tuning.wind_heel,
-		)
+	_blow(delta, body_transform)
 
 	wet_fraction = submerged_total / float(count)
 	swamped = swamped_total / float(count)
@@ -194,6 +232,23 @@ func _physics_process(delta: float) -> void:
 
 	_soak(delta)
 	_watch_for_the_end(delta)
+
+
+## Moving air pushes on what stands above the water. Here the whole hull
+## is treated as one lump, pushed a little above its middle so that a
+## breath heels it over as well as moving it. A boat built of parts works
+## it out part by part instead (BuiltBoat).
+func _blow(delta: float, body_transform: Transform3D) -> void:
+	var catches: Vector3 = body_transform.origin + Vector3.UP * float_depth * 0.5
+	var air: Vector3 = flow.air_velocity(catches)
+	if air == Vector3.ZERO:
+		return
+	var gust: Vector3 = air - Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+	var blow: float = 0.5 * tuning.air_density * tuning.air_drag * windage * gust.length() / mass
+	apply_force(
+		gust * mass * blow / (1.0 + blow * delta),
+		body_transform.basis.y * float_depth * tuning.wind_heel,
+	)
 
 
 ## Takes the body out of the water's hands and slides it into the storm drain.

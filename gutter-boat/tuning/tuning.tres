@@ -201,7 +201,7 @@ changes = Dictionary[StringName, Variant]({
 &"storm_length": 150.0,
 &"car_first_wait": 20.0,
 &"main_distance": 30.5,
-&"wind_speed_downpour": 4.0,
+&"wind_speed_downpour": 9.5,
 &"wind_gap_downpour": 7.0
 })
 without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant"])

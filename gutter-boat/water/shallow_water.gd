@@ -9,10 +9,16 @@ extends RefCounted
 ## and the flow field falls back to still, steady water.
 
 const BRUSHES: int = 8
+## The most bits of hull that can hold the water back in one tick.
+const PADDLES: int = 48
 ## Floats in the block of numbers handed to the shader each tick.
-const PARAM_FLOATS: int = 80
+const PARAM_FLOATS: int = 468
 const BRUSH_PLACE: int = 12
 const BRUSH_PUSH: int = 44
+const WIND: int = 76
+const PADDLE_BOX: int = 80
+const PADDLE_PLACE: int = 84
+const PADDLE_PUSH: int = 276
 
 var columns: int = 0
 var rows: int = 0

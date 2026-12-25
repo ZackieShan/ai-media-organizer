@@ -21,6 +21,11 @@ extends Node3D
 
 ## The most passing disturbances in one tick. Matches the solver.
 const MAX_BRUSHES: int = ShallowWater.BRUSHES
+## The most bits of hull that can hold the water back in one tick. Matches the solver.
+const MAX_PADDLES: int = ShallowWater.PADDLES
+## What the noise the eddies are made from has to be multiplied by to give
+## it a spread (root mean square) of one. Measured: see tools/physics_check.gd.
+const EDDY_GAIN: float = 3.4
 ## Size of one cell along the street and across it.
 const CELL_ALONG: float = 0.04
 const CELL_ACROSS: float = 0.025
@@ -44,8 +49,12 @@ var rows: int = 0
 ## Offset from the curb of the first row of cells. Negative: a strip of sidewalk is included.
 var offset_min: float = 0.0
 ## True when the water is really being simulated.
-## The wind blowing over the whole street right now, set by the Wind node.
+## The wind over the whole street right now at head height, for when there
+## is no Wind node to ask (and for the pull of the wind on the water).
 var gust: Vector3 = Vector3.ZERO
+## The weather's wind, if there is any. It knows how the wind differs from
+## place to place and with height. Set by the Wind node itself.
+var wind: Wind = null
 var simulated: bool = false
 ## The water as a texture, for drawing: depth, depth times speed along,
 ## depth times speed across, foam.
@@ -71,6 +80,11 @@ var _slope: PackedFloat32Array = PackedFloat32Array()
 var _profile: PackedFloat32Array = PackedFloat32Array()
 ## Disturbances waiting for the next tick, eight floats each.
 var _brushes: Array[PackedFloat32Array] = []
+## Bits of hull holding the water back, waiting for the next tick: eight floats each.
+var _paddles: PackedFloat32Array = PackedFloat32Array()
+var _eddies: FastNoiseLite = FastNoiseLite.new()
+## How far the eddies have been carried downstream so far.
+var _drift: float = 0.0
 var _settled_storm: float = -1.0
 ## The kid's breath: where it starts and how fast it blows there. Zero when nobody is blowing.
 var _wind_origin: Vector3 = Vector3.ZERO
@@ -79,6 +93,11 @@ var _cell: BedCell = BedCell.new()
 
 
 func _ready() -> void:
+	_eddies.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_eddies.frequency = 1.0
+	_eddies.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_eddies.fractal_octaves = 2
+	_eddies.seed = 9
 	prepare()
 
 
@@ -127,8 +146,10 @@ func prepare() -> void:
 
 func _physics_process(delta: float) -> void:
 	time += delta
+	_drift += channel_speed() * delta
 	if not simulated:
 		_brushes.clear()
+		_paddles.clear()
 		if absf(_storm - _settled_storm) > 0.02:
 			settle()
 		return
@@ -137,6 +158,7 @@ func _physics_process(delta: float) -> void:
 	_water = _water_bytes.to_float32_array()
 	_water_drawn = false
 	_brushes.clear()
+	_paddles.clear()
 
 
 ## Brings the textures the water is drawn from up to date. Called once a frame.
@@ -235,6 +257,9 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	])
 	var lowest: float = INF
 	var highest: float = -INF
+	var rough: float = 0.0
+	var tops: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var wet_corners: int = 0
 	for corner: int in 4:
 		var index: int = corners[corner]
 		var weight: float = weights[corner]
@@ -244,6 +269,9 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 		if depth <= WET:
 			continue
 		wet += weight
+		wet_corners += 1
+		tops[corner] = bed + depth
+		rough += weight * _bed[index + 1]
 		surface += weight * (bed + depth)
 		speed_along += weight * _water[index + 1] / depth
 		speed_across += weight * _water[index + 2] / depth
@@ -260,9 +288,28 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	speed_across /= wet
 	result.surface_y = surface
 	result.depth = surface - ground
-	result.velocity = (
-		street.tangent_at(distance) * speed_along + street.road_dir_at(distance) * speed_across
-	)
+	var downstream: Vector3 = street.tangent_at(distance)
+	var outward: Vector3 = street.road_dir_at(distance)
+	# The slope of the surface, where there is water all round to measure it by.
+	if wet_corners == 4:
+		var climb_along: float = lerpf(tops[1] - tops[0], tops[3] - tops[2], across) / CELL_ALONG
+		var climb_across: float = lerpf(tops[2] - tops[0], tops[3] - tops[1], along) / CELL_ACROSS
+		result.slope = (downstream * climb_along + outward * climb_across).limit_length(tuning.surface_slope_most)
+	# The bed churns the water. How hard is the shear speed, which follows
+	# from the same law of roughness that holds the current back (Manning):
+	# fast, thin water over a rough bed churns most, a deep slow pool hardly
+	# at all. The churning is carried along as eddies about as big as the
+	# water is deep, drifting downstream and changing as they go.
+	var pace: float = sqrt(speed_along * speed_along + speed_across * speed_across)
+	result.churn = 3.13 * (rough / wet) * pace / pow(maxf(result.depth, 0.002), 1.0 / 6.0)
+	if tuning.turbulence > 0.0 and result.churn > 0.0005:
+		var grain: float = 1.0 / tuning.eddy_size
+		var where: Vector3 = Vector3((distance - _drift) * grain, offset * grain * 1.6, time / tuning.eddy_time)
+		var swirl: float = tuning.turbulence * result.churn * EDDY_GAIN
+		# Eddies are strongest along the current and weaker across it.
+		speed_along += swirl * _eddies.get_noise_3dv(where)
+		speed_across += swirl * 0.7 * _eddies.get_noise_3dv(where + Vector3(31.7, 57.3, 11.1))
+	result.velocity = downstream * speed_along + outward * speed_across
 	# How much the water here throws itself about: fast water splashes, and so
 	# does a steep surface (a jump, a fall, a wave off the curb).
 	var head: float = (speed_along * speed_along + speed_across * speed_across) / 19.6
@@ -302,6 +349,33 @@ func disturb(centre: Vector2, reach: Vector2, rate: float, speed: Vector2, shove
 	]))
 
 
+## Tells the water that a bit of hull is in it at [param spot], for this one
+## tick. The water under it, out to [param reach] metres along the street
+## and across it, is dragged toward the hull's own [param velocity] with a
+## [param hold] of so many metres a second (the drag on the hull, divided by
+## the density of water, by how fast the water is slipping past and by the
+## patch it is spread over). The main boat is asked to go [param first] so
+## that it is never the one left out when the street is full of junk.
+func press(spot: FlowSample, reach: Vector2, velocity: Vector3, hold: float, first: bool = false) -> void:
+	if tuning.hold_back <= 0.0 or hold <= 0.0:
+		return
+	var paddle: PackedFloat32Array = PackedFloat32Array([
+		spot.distance, spot.offset, maxf(reach.x, CELL_ALONG * 1.5), maxf(reach.y, CELL_ACROSS * 1.5),
+		velocity.dot(street.tangent_at(spot.distance)), velocity.dot(street.road_dir_at(spot.distance)),
+		hold * tuning.hold_back, 0.0,
+	])
+	if first:
+		_paddles = paddle + _paddles
+	else:
+		_paddles.append_array(paddle)
+
+
+## How many bits of hull are holding the water back this tick.
+func paddle_count() -> int:
+	@warning_ignore("integer_division")
+	return mini(_paddles.size() / 8, MAX_PADDLES)
+
+
 ## Drops [param depth] metres of water onto a spot, all at once. A ring
 ## spreads out from it.
 func splash(world_position: Vector3, radius: float, depth: float) -> void:
@@ -323,7 +397,11 @@ func clear_wind() -> void:
 ## How fast the air is moving at a world position. A breath is a narrow jet
 ## that widens and slows as it goes, and is spent a short way out.
 func air_velocity(at: Vector3) -> Vector3:
-	return gust + _breath_at(at)
+	if wind == null:
+		return gust + _breath_at(at)
+	var under: FlowSample = sample(at)
+	var height: float = at.y - maxf(under.surface_y, under.ground_y)
+	return wind.at(at, under.distance, under.offset, height) + _breath_at(at)
 
 
 func _breath_at(at: Vector3) -> Vector3:
@@ -402,6 +480,30 @@ func _params(step: float) -> PackedFloat32Array:
 		for part: int in 4:
 			params[ShallowWater.BRUSH_PLACE + index * 4 + part] = brush[part]
 			params[ShallowWater.BRUSH_PUSH + index * 4 + part] = brush[4 + part]
+	# The wind's pull on the surface. It goes as the square of the wind ten
+	# metres up, which is about a quarter stronger than at head height.
+	var high: Vector3 = gust * 1.23
+	var pull: Vector3 = high * high.length() * tuning.air_density / tuning.water_density * 0.0013 * tuning.wind_on_water
+	var middle: float = street.length * 0.5
+	params[ShallowWater.WIND] = pull.dot(street.tangent_at(middle))
+	params[ShallowWater.WIND + 1] = pull.dot(street.road_dir_at(middle))
+	var count: int = paddle_count()
+	params[ShallowWater.WIND + 2] = float(count)
+	var box: Rect2 = Rect2()
+	for index: int in count:
+		var from: int = index * 8
+		for part: int in 4:
+			params[ShallowWater.PADDLE_PLACE + index * 4 + part] = _paddles[from + part]
+			params[ShallowWater.PADDLE_PUSH + index * 4 + part] = _paddles[from + 4 + part]
+		var patch: Rect2 = Rect2(
+			_paddles[from] - _paddles[from + 2], _paddles[from + 1] - _paddles[from + 3],
+			_paddles[from + 2] * 2.0, _paddles[from + 3] * 2.0,
+		)
+		box = patch if index == 0 else box.merge(patch)
+	params[ShallowWater.PADDLE_BOX] = box.position.x
+	params[ShallowWater.PADDLE_BOX + 1] = box.position.y
+	params[ShallowWater.PADDLE_BOX + 2] = box.end.x
+	params[ShallowWater.PADDLE_BOX + 3] = box.end.y
 	return params
 
 

@@ -28,6 +28,7 @@ layout(rgba32f, set = 0, binding = 2) uniform restrict readonly image2D bed_map;
 layout(rgba32f, set = 0, binding = 3) uniform restrict readonly image2D aux_map;
 
 const int BRUSHES = 8;
+const int PADDLES = 48;
 
 layout(set = 0, binding = 4, std140) uniform Params {
 	float dt;
@@ -46,6 +47,14 @@ layout(set = 0, binding = 4, std140) uniform Params {
 	vec4 brush_place[BRUSHES];
 	// water added (m/s), its speed along, its speed across, shove (1/s)
 	vec4 brush_push[BRUSHES];
+	// pull of the wind on the surface along and across (m2/s2), how many paddles, unused
+	vec4 wind;
+	// the box all the paddles lie in: least distance and offset, greatest distance and offset
+	vec4 paddle_box;
+	// centre distance, centre offset, reach along, reach across
+	vec4 paddle_place[PADDLES];
+	// its own speed along and across, hold on the water (m/s), unused
+	vec4 paddle_push[PADDLES];
 } p;
 
 // Water traded across the edge between a cell on the left and one on the
@@ -199,9 +208,31 @@ void main() {
 		stirred = max(stirred, reach * min(p.brush_push[i].w * 0.02 + p.brush_push[i].x * 2.5, 0.85));
 	}
 
+	// Things in the water hold it back: a boat, a can, a raft jammed across
+	// the channel. Each bit of hull drags the water under it toward its own
+	// speed, exactly as hard as the water drags on it. So water backs up
+	// behind a jam, and a boat leaves slack water in its wake.
+	if (depth > p.dry && place.x > p.paddle_box.x && place.x < p.paddle_box.z
+			&& place.y > p.paddle_box.y && place.y < p.paddle_box.w) {
+		for (int i = 0; i < PADDLES; i++) {
+			if (float(i) >= p.wind.z) {
+				break;
+			}
+			vec2 from_centre = (place - p.paddle_place[i].xy) / p.paddle_place[i].zw;
+			float reach = max(1.0 - dot(from_centre, from_centre), 0.0);
+			if (reach <= 0.0) {
+				continue;
+			}
+			float held = 1.0 - exp(-p.paddle_push[i].z * reach * reach * p.dt / max(depth, 0.002));
+			moving = mix(moving, depth * p.paddle_push[i].xy, held);
+		}
+	}
+
 	// The bed drags on the water: Manning's law, strongest where it runs thin.
 	float foam = 0.0;
 	if (depth > p.dry) {
+		// And the wind drags on its top.
+		moving += p.wind.xy * p.dt;
 		vec2 speed = moving / depth;
 		float pace = length(speed);
 		float drag = 1.0 + p.dt * p.gravity * bed.y * bed.y * pace / (depth * pow(depth, 1.0 / 3.0));

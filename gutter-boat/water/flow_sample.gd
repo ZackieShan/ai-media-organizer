@@ -16,3 +16,9 @@ var depth: float = 0.0
 var velocity: Vector3 = Vector3.ZERO
 ## How tall the waves are running here. Zero on still or dry ground.
 var wave_height: float = 0.0
+## Which way the water surface climbs here and how steeply: a level
+## vector whose length is the rise in metres per metre. Zero on dry ground.
+var slope: Vector3 = Vector3.ZERO
+## How hard the bed is churning the water here (the shear speed, in metres
+## a second). Fast thin water over a rough bed churns most.
+var churn: float = 0.0

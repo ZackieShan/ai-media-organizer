@@ -33,6 +33,8 @@ var _looks: Dictionary[int, Node3D] = {}
 var _offsets: Dictionary[int, Vector3] = {}
 ## Which part each float point belongs to.
 var _point_part: PackedInt32Array = PackedInt32Array()
+## The push of the wind on the sail last tick, in newtons. For the readout and the tests.
+var _wind_load: float = 0.0
 var _age: float = 0.0
 var _since_weighed: float = 0.0
 var _over_rim: Dictionary[int, float] = {}
@@ -94,6 +96,59 @@ func _physics_process(delta: float) -> void:
 	_check_knock(delta)
 
 
+## The air pushes on every part that stands out of the water, each in its
+## own way and at its own height. The wind is far weaker down near the
+## water than at head height, and weaker still in the lee of the curb, so a
+## taller sail catches much more of it.
+##
+## A stick or a cork is caught by the air crossing it and not by air
+## running along it. A bottle cap is blunt whichever way it is turned. A
+## leaf sail is a flat plate: face on to the wind it is pushed straight
+## back, edge on hardly at all, and in between it is pushed square to its
+## own face, which is how a sail set at an angle drives a boat across the
+## wind. All of it pushes where the part is, so a tall sail heels the boat
+## and a boat too narrow for its sail is blown flat.
+func _blow(delta: float, body_transform: Transform3D) -> void:
+	var design: BoatDesign = ship.design
+	var mass_center: Vector3 = body_transform * center_of_mass
+	var wet: Dictionary[int, float] = {}
+	for point: int in _point_part.size():
+		wet[_point_part[point]] = maxf(wet.get(_point_part[point], 0.0), point_wet[point])
+	for member: int in members:
+		var kind: BoatPart = design.kinds[member]
+		var centre: Vector3 = body_transform * (_offsets[member] as Vector3)
+		var air: Vector3 = flow.air_velocity(centre)
+		var passing: Vector3 = air - (linear_velocity + angular_velocity.cross(centre - mass_center))
+		var speed: float = passing.length()
+		if speed < 0.02:
+			continue
+		var turned: Basis = body_transform.basis * design.basis(member)
+		var force: Vector3 = Vector3.ZERO
+		var pressure: float = 0.5 * tuning.air_density * speed
+		if kind.shape == BoatPart.Shape.SAIL:
+			var face: Vector3 = turned.z.normalized()
+			# How squarely the air meets the leaf: 1 face on, 0 edge on.
+			var square: float = passing.dot(face) / speed
+			var area: float = kind.sail_area * (1.0 - 0.6 * ship.soak[member])
+			var grip: float = tuning.sail_force * absf(square) / (0.56 + 0.44 * absf(square))
+			force = face * signf(square) * pressure * speed * area * grip
+		else:
+			var dry: float = 1.0 - clampf(wet.get(member, 0.0), 0.0, 1.0)
+			if dry <= 0.0:
+				continue
+			var crossing: Vector3 = passing
+			var shows: float = kind.width * kind.height
+			if kind.shape != BoatPart.Shape.CAP:
+				var lying: Vector3 = turned.z.normalized()
+				crossing -= lying * passing.dot(lying)
+				shows = kind.length * kind.height
+			force = crossing * crossing.length() * 0.5 * tuning.air_density * tuning.air_drag * shows * dry
+		# So that nothing light can be blown past the speed of the wind in one step.
+		force /= 1.0 + force.length() / (mass * speed) * delta
+		_wind_load = force.length() if kind.shape == BoatPart.Shape.SAIL else _wind_load
+		apply_force(force, centre - body_transform.origin)
+
+
 ## Most weight of water the boat could push aside right now, as a multiple of its own weight.
 func reserve() -> float:
 	var displaced: float = 0.0
@@ -132,9 +187,13 @@ func _assemble() -> void:
 		global_position += global_basis * (balance - _frame)
 	_frame = balance
 
+	presses_first = is_main
 	float_points = PackedVector3Array()
 	point_footprints = PackedFloat32Array()
 	point_depths = PackedFloat32Array()
+	point_axes = PackedVector3Array()
+	point_lengths = PackedFloat32Array()
+	point_widths = PackedFloat32Array()
 	_point_part = PackedInt32Array()
 	var lowest: float = INF
 	var highest: float = -INF
@@ -159,15 +218,22 @@ func _assemble() -> void:
 		holds_out += displaced
 		var spots: PackedVector3Array = PackedVector3Array()
 		var tall: float = kind.height
+		# What the water meets: the length of a stick broadside, its width end on.
+		var meets_side: float = kind.length
+		var meets_end: float = kind.width
 		match kind.shape:
 			BoatPart.Shape.CAP:
 				for corner: int in 3:
 					var angle: float = TAU * float(corner) / 3.0
 					spots.append(Vector3(cos(angle), 0.0, sin(angle)) * kind.width * 0.3)
+				# Round: as blunt one way as another.
+				meets_side = kind.width
 			BoatPart.Shape.SAIL:
 				# Only the foot of the mast is ever in the water.
 				tall = 0.01
 				spots.append(Vector3(0.0, (tall - kind.height) * 0.5, 0.0))
+				meets_side = 0.002
+				meets_end = 0.002
 				catches_wind += kind.sail_area * (1.0 - 0.6 * ship.soak[member])
 			_:
 				spots.append(Vector3(0.0, 0.0, -kind.length * 0.3))
@@ -180,6 +246,9 @@ func _assemble() -> void:
 			float_points.append(at + turned * spot)
 			point_footprints.append(displaced / float(spots.size()) / tall)
 			point_depths.append(tall)
+			point_axes.append(turned.z)
+			point_lengths.append(meets_side / float(spots.size()))
+			point_widths.append(meets_end / float(spots.size()))
 			_point_part.append(member)
 	for index: int in design.lashings.size():
 		var pair: Vector2i = design.lashings[index]

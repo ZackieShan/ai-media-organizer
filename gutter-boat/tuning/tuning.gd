@@ -84,17 +84,38 @@ extends Resource
 ## How hazy the air is in a sun shower, and at the height of the storm.
 @export_range(0.0, 0.1, 0.0005) var fog_density_sun: float = 0.002
 @export_range(0.0, 0.1, 0.0005) var fog_density_gloom: float = 0.014
-## Number of clouds.
-@export_range(0, 60, 1) var cloud_count: int = 18
-## Width of the patch of sky the clouds drift across.
-@export_range(40.0, 400.0, 5.0, "suffix:m") var cloud_spread: float = 150.0
-## How fast the clouds drift.
+## Number of heap clouds.
+@export_range(0, 60, 1) var cloud_count: int = 16
+## Width of the patch of sky the heap clouds drift across.
+@export_range(40.0, 400.0, 5.0, "suffix:m") var cloud_spread: float = 190.0
+## How fast they drift in light rain. In a downpour they scud over twice as fast.
 @export_range(0.0, 10.0, 0.1, "suffix:m/s") var cloud_speed: float = 1.2
-## How much the clouds swell at the height of the storm.
-@export_range(1.0, 3.0, 0.05) var cloud_swell: float = 1.7
+## How much they swell at the height of the storm.
+@export_range(1.0, 3.0, 0.05) var cloud_swell: float = 1.5
+## How big a heap cloud is (half its width) and how high its base is.
+@export_range(2.0, 40.0, 0.5, "suffix:m") var cloud_size: float = 13.0
+@export_range(10.0, 100.0, 1.0, "suffix:m") var cloud_height: float = 34.0
+## How many soft puffs blur the outline of each heap cloud. They are the
+## dear part of a cloud to draw; 0 leaves the clouds hard edged.
+@export_range(0, 600, 10) var cloud_fuzz: int = 160
+## How solid each of those puffs is.
+@export_range(0.0, 1.0, 0.01) var cloud_fuzz_thickness: float = 0.3
+## How much of the sky the high layer of cloud covers in a sun shower, and
+## at the height of the storm.
+@export_range(0.0, 1.0, 0.01) var cloud_cover_sun: float = 0.35
+@export_range(0.0, 1.0, 0.01) var cloud_cover_gloom: float = 1.0
+## How high up that layer is, and how big its patches of cloud are.
+@export_range(50.0, 2000.0, 10.0, "suffix:m") var cloud_layer_height: float = 350.0
+@export_range(100.0, 5000.0, 10.0, "suffix:m") var cloud_patch_size: float = 900.0
+## How often the sky that the water and the wet road mirror is redrawn, so
+## that the clouds in it move. Longer is cheaper.
+@export_range(0.02, 5.0, 0.01, "suffix:s") var sky_refresh: float = 0.25
 ## Colour of the clouds in a sun shower, and at the height of the storm.
 @export var cloud_color_sun: Color = Color(1.0, 1.0, 1.0)
-@export var cloud_color_gloom: Color = Color(0.36, 0.38, 0.47)
+@export var cloud_color_gloom: Color = Color(0.62, 0.64, 0.68)
+## Colour of their undersides, where the least light gets through.
+@export var cloud_belly_sun: Color = Color(0.56, 0.6, 0.7)
+@export var cloud_belly_gloom: Color = Color(0.31, 0.33, 0.38)
 ## How solid the rainbow is when the sun is out and it is raining. 0 turns it off.
 @export_range(0.0, 1.0, 0.01) var rainbow_strength: float = 0.6
 ## How far past the end of the block the rainbow stands, and how big it is.
@@ -188,6 +209,26 @@ extends Resource
 ## How much a steep water surface (a jump, a fall) counts as splash.
 @export_range(0.0, 3.0, 0.05) var splash_from_slope: float = 0.5
 
+## How hard the bed churns the water into eddies that jostle whatever
+## floats. 1 is what a real gutter does. 0 gives glass-smooth currents.
+@export_range(0.0, 3.0, 0.05) var turbulence: float = 1.0
+## How big the eddies are, across.
+@export_range(0.02, 0.5, 0.005, "suffix:m") var eddy_size: float = 0.1
+## How long an eddy lasts before it has turned into a different one.
+@export_range(0.2, 5.0, 0.05, "suffix:s") var eddy_time: float = 1.2
+## How hard a sloping water surface pushes what floats on it downhill:
+## down the face of a wave, off the crest of a surge, into the trough below
+## a fall. 1 is real. 0 turns it off.
+@export_range(0.0, 2.0, 0.05) var surface_slope_push: float = 1.0
+## The steepest surface that push takes any notice of, as a rise per metre.
+@export_range(0.05, 2.0, 0.05) var surface_slope_most: float = 0.6
+## How hard things in the water hold it back, so that it backs up behind a
+## jam and leaves a wake. 1 is equal and opposite to the drag on them. 0
+## makes the water ignore whatever floats in it.
+@export_range(0.0, 3.0, 0.05) var hold_back: float = 1.0
+## How hard the wind drags on the water's surface. 1 is real, and small.
+@export_range(0.0, 10.0, 0.1) var wind_on_water: float = 1.0
+
 @export_group("Lens")
 ## Everything nearer than this is sharp.
 @export_range(0.5, 50.0, 0.1, "suffix:m") var lens_sharp_to: float = 3.0
@@ -225,6 +266,11 @@ extends Resource
 @export_range(0.0, 0.2, 0.0005, "suffix:m/s") var water_drag_slow: float = 0.004
 ## How quickly a hull's whole bottom gets wet as it settles in. At 8, an eighth of the hull under water is enough for full drag.
 @export_range(1.0, 30.0, 0.5) var wet_bottom_share: float = 8.0
+## How hard the water pushes on a stick lying broadside to it, for the area
+## of stick it meets. About 1 for anything blunt.
+@export_range(0.0, 3.0, 0.05) var form_drag: float = 1.0
+## The same for a stick meeting the water end on.
+@export_range(0.0, 3.0, 0.05) var form_drag_end_on: float = 0.8
 ## How hard the water damps bobbing up and down.
 @export_range(0.0, 5.0, 0.01, "suffix:m/s") var heave_damping: float = 0.5
 ## How much the current's drag tips a hull over, as well as turning it.
@@ -515,12 +561,32 @@ extends Resource
 ## Time between gusts in a drizzle and in a downpour.
 @export_range(1.0, 120.0, 1.0, "suffix:s") var wind_gap_drizzle: float = 30.0
 @export_range(1.0, 120.0, 1.0, "suffix:s") var wind_gap_downpour: float = 9.0
-## How long a gust lasts.
+## How long a gust takes to pass over.
 @export_range(0.5, 20.0, 0.1, "suffix:s") var wind_gust_min: float = 2.5
 @export_range(0.5, 20.0, 0.1, "suffix:s") var wind_gust_max: float = 5.0
-## How fast the air moves down at boat height at the peak of a gust.
-@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wind_speed_drizzle: float = 0.8
-@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wind_speed_downpour: float = 3.0
+## How fast the air moves at the peak of a gust, at head height (2 m up),
+## which is what you would feel on your face. Down where the boats are it
+## is about half that, and less again behind the curb.
+@export_range(0.0, 25.0, 0.1, "suffix:m/s") var wind_speed_drizzle: float = 2.0
+@export_range(0.0, 25.0, 0.1, "suffix:m/s") var wind_speed_downpour: float = 7.0
+## The wind that blows all the time, between gusts, as a share of a gust's peak.
+@export_range(0.0, 1.0, 0.01) var wind_steady: float = 0.25
+## How unsteady the wind is from moment to moment and place to place, as a
+## share of its own speed. Near the ground in a street it is about 0.2.
+@export_range(0.0, 0.6, 0.01) var wind_gustiness: float = 0.2
+## How big the flurries in the wind are.
+@export_range(0.3, 20.0, 0.1, "suffix:m") var wind_flurry_size: float = 2.5
+## How rough the ground is to the wind (its roughness length). It sets how
+## fast the wind dies away toward the ground: wind at height z is the wind
+## at head height times ln(z / this) / ln(2 m / this).
+@export_range(0.0002, 0.05, 0.0002, "suffix:m") var wind_roughness: float = 0.002
+## How far out from the curb its shelter reaches when the wind blows off
+## the sidewalk, in curb heights.
+@export_range(0.0, 20.0, 0.5) var wind_lee_reach: float = 7.0
+## How much of the wind across the street is left in the shelter of the curb.
+@export_range(0.0, 1.0, 0.01) var wind_lee_left: float = 0.25
+## How hard the air pushes on a leaf sail held square to it. About 1.2 for a small flat plate.
+@export_range(0.0, 3.0, 0.05) var sail_force: float = 1.2
 
 @export_group("Fire hydrant")
 @export_range(0.0, 200.0, 0.1, "suffix:m") var hydrant_distance: float = 25.0
