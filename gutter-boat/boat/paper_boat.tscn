@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://boat/paper_boat.gd" id="1_boat"]
 [ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+[ext_resource type="PackedScene" path="res://art/models/paper_boat.glb" id="3_model"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_paper"]
 friction = 0.5
@@ -10,6 +11,7 @@ friction = 0.5
 physics_material_override = SubResource("PhysicsMaterial_paper")
 script = ExtResource("1_boat")
 tuning = ExtResource("2_tuning")
+model = ExtResource("3_model")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 

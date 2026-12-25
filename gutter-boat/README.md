@@ -32,8 +32,10 @@ Debug keys, for feeling out the water:
 
 ## A run
 
-It is night and it is raining. The storm lasts three minutes: it builds to a
-downpour, with lightning at its height, and eases off until the rain stops.
+It is a stormy day, seen from a child's height. The storm lasts three
+minutes. It starts as a sun shower, with warm light, glints on the water and
+a rainbow down the street. It builds to a downpour under swollen grey clouds,
+with lightning at its height, and eases off until the sun is back.
 Launch a boat and follow it down the block. A run ends when the boat sinks,
 strands or goes down the storm drain at the end of the block. Space launches
 the next boat and heaps the leaf dam back up. Once the rain has stopped,
@@ -74,9 +76,50 @@ left, and the hose is what keeps the lower block afloat.
 
 Every tuning number lives in `tuning/tuning.tres`. Open it in the Godot
 inspector, change a value, and press F5 again. Each value has a tooltip.
-Boats and junk are all materials in that same file (buoyancy, weight,
+Boats and junk are all materials in that same file (weight, buoyancy,
 stability, soak rate), so a new hull material is a new entry there.
 Lightning is two soft flashes; set its brightness to 0 to turn it off.
+
+## Water and scale
+
+Everything is in real units, at real sizes, so numbers can be checked against
+a tape measure and a kitchen scale.
+
+- **The street.** A 15 cm curb, a 60 cm gutter pan and a block about 40 m long.
+- **The water.** From 5 mm deep in a drizzle to 8.5 cm in a downpour. Its speed
+  is not set by hand: it comes from Manning's formula, from the depth of the
+  water at each spot and the slope of the street there (`manning_roughness`
+  0.016 is broom-finished concrete). That gives about 0.25 m/s in a drizzle
+  and 1.8 m/s in a downpour on this block. Steeper stretches run faster.
+- **Floating.** Each hull is lifted by the weight of the water it pushes
+  aside, so how deep it rides comes from its weight and size alone. The paper
+  boat is 15 cm long, weighs 5 g and draws 2 to 5 mm. A drink can weighs 30 g
+  and rides high; a twig rides low.
+- **Drag.** The pull of the current on a hull grows with the square of how
+  fast the water slips past it (`water_drag`).
+- **Sinking.** Wet paper gets heavier and lets water in. The boat goes down
+  when it weighs more than the water it can still push aside.
+
+The readout at the top left shows the water's depth and speed and how many
+millimetres the boat draws.
+
+## Art
+
+The look is not settled. `art/blender/build_scene.py` builds the gutter in
+Blender at true size and renders it in three looks, to choose between:
+
+    blender -b --python art/blender/build_scene.py -- diorama picture.png
+    blender -b --python art/blender/build_scene.py -- lowpoly picture.png
+    blender -b --python art/blender/build_scene.py -- story picture.png
+
+The three pictures are in `art/looks/`. Add `--draft` for a quick small picture. `art/blender/gutter_street.blend` is
+the diorama scene saved, to open and work on in Blender. The same script
+exports models for the game:
+
+    blender -b --python art/blender/build_scene.py -- diorama --export art/models
+
+The paper boat in the game is `art/models/paper_boat.glb`. The other models
+in that folder are ready but not placed yet.
 
 ## Layout
 
@@ -91,7 +134,8 @@ Lightning is two soft flashes; set its brightness to 0 to turn it off.
 | `stick/` | The stick: poke and wave |
 | `obstacles/` | Everything in the table above, and how each bends the flow |
 | `debris/` | Floating junk and the spawner that feeds it in |
-| `scenery/` | Streetlamps and the dark houses |
+| `scenery/` | Houses, flowers, streetlamps, the sky and weather, and the frogs |
+| `art/` | The Blender scene script, the saved scene and the exported models |
 | `camera/` | The camera that runs beside the boat |
 | `game/` | The main scene and the thin game loop |
 | `tools/` | Command line checks |
@@ -126,7 +170,9 @@ boat back upstream so you can time how long it takes to soak and sink.
 
 After milestone one:
 
-- [x] Night look: dark street, streetlamps, lit windows, lightning
+- [x] Stormy daylight: sun showers, clouds that darken with the storm, a rainbow, frogs
 - [x] More hazards: gravel, cracks, pothole, whirlpool, hose and curb pipe
 - [x] Floating junk: twigs, cans, cups and balls
+- [x] Water and floating in real units at true scale
+- [ ] Settle the art direction (three looks built in Blender to choose from)
 - [ ] Ship building

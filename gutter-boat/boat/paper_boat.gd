@@ -1,15 +1,23 @@
 class_name PaperBoat
 extends FloatingBody
-## A folded paper boat. Builds its own hull, sail, collision shape and float
-## points from three sizes in the tuning resource, and goes grey and limp as
-## it soaks.
+## A folded paper boat. Builds its collision shape and float points from
+## three sizes in the tuning resource, and goes grey and limp as it soaks.
+## What you see is the model made in Blender (art/models/paper_boat.glb),
+## stretched to those sizes. Without a model it draws a plain hull in code.
 
 const DRY_COLOR: Color = Color(0.97, 0.95, 0.88)
 const SOGGY_COLOR: Color = Color(0.52, 0.5, 0.47)
 ## How much the hull slumps when soaked through.
 const SLUMP: float = 0.3
 
+## Size the Blender model was made at: beam, side height, length.
+const MODEL_SIZE: Vector3 = Vector3(0.065, 0.026, 0.15)
+
+## The hull as modelled in Blender. Leave empty to draw the hull in code.
+@export var model: PackedScene
+
 var _paper: StandardMaterial3D = null
+var _hull_scale: Vector3 = Vector3.ONE
 
 @onready var _hull: MeshInstance3D = $Hull
 @onready var _collision: CollisionShape3D = $Collision
@@ -24,7 +32,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_paper.albedo_color = DRY_COLOR.lerp(SOGGY_COLOR, sogginess)
-	_hull.scale = Vector3(1.0, 1.0 - SLUMP * sogginess, 1.0)
+	_hull.scale = _hull_scale * Vector3(1.0, 1.0 - SLUMP * sogginess, 1.0)
 
 
 func _build() -> void:
@@ -80,6 +88,7 @@ func _build() -> void:
 	_paper.cull_mode = BaseMaterial3D.CULL_DISABLED
 	surface.set_material(_paper)
 	_hull.mesh = surface.commit()
+	_use_model(side)
 
 	var shape: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
 	shape.points = PackedVector3Array([
@@ -116,3 +125,21 @@ func _add_triangle(surface: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, 
 	for point: Vector3 in [p0, p1, p2]:
 		surface.set_normal(normal)
 		surface.add_vertex(point)
+
+
+## Swaps the plain hull for the Blender model, stretched to the tuning sizes.
+## The model sits with its keel at the origin, the plain hull is centred on
+## the middle of its sides.
+func _use_model(side: float) -> void:
+	if model == null:
+		return
+	var source: Node = model.instantiate()
+	var found: Array[Node] = source.find_children("*", "MeshInstance3D", true, false)
+	if not found.is_empty():
+		_hull.mesh = (found[0] as MeshInstance3D).mesh
+		_hull.material_override = _paper
+		_hull.position.y = -side * 0.5
+		_hull_scale = Vector3(
+			tuning.paper_boat_beam, side, tuning.paper_boat_length
+		) / MODEL_SIZE
+	source.free()
