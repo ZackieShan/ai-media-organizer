@@ -1093,6 +1093,239 @@ def cloud(name, seed, reach=(1.0, 0.7), heaps=5, tall=0.6, ragged=0.0):
     return obj
 
 
+# ------------------------------------------------- alleys and parks
+
+def tinted(bm):
+    """Gets a mesh ready to be coloured piece by piece as it is built."""
+    return bm.loops.layers.color.get("Col") or bm.loops.layers.color.new("Col")
+
+
+def tint(bm, verts, colour):
+    """Colours every face these points belong to."""
+    layer = tinted(bm)
+    faces = set()
+    for v in verts:
+        faces.update(v.link_faces)
+    for face in faces:
+        for loop in face.loops:
+            loop[layer] = (colour[0], colour[1], colour[2], 1.0)
+
+
+def coloured(obj):
+    obj.data.color_attributes.render_color_index = 0
+    obj.data.color_attributes.active_color_index = 0
+    return obj
+
+
+def brick_wall():
+    """Four metres of old brick wall, 2.4 m high, with a coping of stone.
+    Every brick is its own piece a little proud of the mortar and its own
+    shade of red, with the odd dark one and a stain of damp near the ground."""
+    rng = random.Random(4)
+    bm = bmesh.new()
+    tinted(bm)
+    long, high, thick = 4.0, 2.3, 0.22
+    tint(bm, box(bm, (0.0, -thick / 2 + 0.006, 0.0), (long, thick / 2 - 0.006, high)), (0.5, 0.48, 0.44))
+    brick, course = 0.225, 0.075
+    rows = int(high / course)
+    for row in range(rows):
+        shift = (row % 2) * brick * 0.5
+        start = -shift
+        while start < long - 0.01:
+            a, b = max(start + 0.006, 0.0), min(start + brick - 0.006, long)
+            start += brick
+            if b - a < 0.03:
+                continue
+            tone = rng.choice([(0.5, 0.22, 0.16), (0.46, 0.2, 0.15), (0.55, 0.27, 0.19), (0.42, 0.21, 0.17),
+                               (0.52, 0.3, 0.22)])
+            if rng.random() < 0.08:
+                tone = (0.25, 0.16, 0.15)
+            # Damp and dirt low down, soot and weather at the top.
+            height = (row + 0.5) / rows
+            dirty = 1.0 - 0.3 * smoothstep(0.25, 0.0, height) - 0.12 * smoothstep(0.85, 1.0, height)
+            tone = tuple(c * dirty * rng.uniform(0.9, 1.08) for c in tone)
+            z0, z1 = row * course + 0.005, (row + 1) * course - 0.005
+            tint(bm, box(bm, (a, -thick / 2, z0), (b, thick / 2, z1)), tone)
+    tint(bm, box(bm, (-0.01, -thick / 2 - 0.03, high), (long + 0.01, thick / 2 + 0.03, high + 0.07)), (0.58, 0.56, 0.5))
+    tint(bm, box(bm, (-0.01, -thick / 2 - 0.01, high + 0.07), (long + 0.01, thick / 2 + 0.01, high + 0.1)), (0.52, 0.5, 0.45))
+    return coloured(finish("brick_wall", bm, [mat("brick", (1, 1, 1), rough=0.92, vertex=True)], smooth=False))
+
+
+def board_fence():
+    """Two metres of board fence, 1.8 m high: weathered boards of uneven
+    height nailed to two rails between posts, one board slipped."""
+    rng = random.Random(9)
+    bm = bmesh.new()
+    tinted(bm)
+    long, board = 2.0, 0.142
+    count = int(long / board)
+    for index in range(count):
+        grey = rng.uniform(0.34, 0.5)
+        tone = (grey * 1.12, grey * 0.98, grey * 0.8)
+        top = 1.8 + rng.uniform(-0.03, 0.03)
+        low = 0.04 + rng.uniform(0.0, 0.03)
+        lean = 0.012 if index == 9 else 0.0
+        verts = box(bm, (index * board + 0.004, -0.011, low), ((index + 1) * board - 0.004, 0.011, top))
+        for v in verts:
+            if v.co.z > 1.0:
+                v.co.x += lean * 3
+                # A dog-eared top.
+                if abs(v.co.x - (index + 0.5) * board) > 0.03:
+                    v.co.z -= 0.035
+        tint(bm, verts, tone)
+    for height in (0.45, 1.4):
+        tint(bm, box(bm, (0.0, 0.011, height), (long, 0.055, height + 0.09)), (0.36, 0.32, 0.26))
+    for at in (0.0, long):
+        tint(bm, box(bm, (at - 0.05, 0.011, 0.0), (at + 0.05, 0.11, 1.74)), (0.33, 0.29, 0.24))
+    return coloured(finish("board_fence", bm, [mat("wood", (1, 1, 1), rough=0.88, vertex=True)], smooth=False))
+
+
+def wheelie_bin():
+    """A wheeled rubbish bin, 1.05 m tall, lid a little open."""
+    PAINT, DARK = 0, 1
+    bm = bmesh.new()
+    body = box(bm, (-0.24, -0.27, 0.06), (0.24, 0.27, 0.98), PAINT)
+    for v in body:
+        if v.co.z > 0.5:
+            v.co.x *= 1.2
+            v.co.y *= 1.16
+    # A rim round the top, and the lid on it, hinged at the back.
+    box(bm, (-0.31, -0.335, 0.94), (0.31, 0.335, 0.985), PAINT)
+    lid = box(bm, (-0.32, -0.35, 0.99), (0.32, 0.33, 1.035), PAINT)
+    for v in lid:
+        v.co.z += (0.33 - v.co.y) * 0.05
+    box(bm, (-0.32, -0.37, 0.985), (0.32, -0.345, 1.05), PAINT)
+    for side in (-1, 1):
+        lathe(bm, [(0.0, 0.0), (0.1, 0.0), (0.1, 0.045), (0.0, 0.045)], seg=16, mat_index=DARK, axis="X",
+              at=Vector((side * 0.26 - (0.045 if side > 0 else 0.0), 0.25, 0.1)))
+    tube(bm, [(-0.26, 0.25, 0.1), (0.26, 0.25, 0.1)], 0.012, sides=6, mat_index=DARK)
+    tube(bm, [(-0.25, 0.34, 0.9), (-0.25, 0.4, 0.98), (0.25, 0.4, 0.98), (0.25, 0.34, 0.9)], 0.014, sides=6,
+         mat_index=DARK)
+    return finish("wheelie_bin", bm, [
+        mat("paint", (0.16, 0.3, 0.2), rough=0.5),
+        mat("dark", (0.05, 0.05, 0.055), rough=0.7),
+    ], angle=35.0)
+
+
+def tree(name, seed, tall=7.5, spread=2.6, trunk=0.19):
+    """A street or park tree: a trunk that leans a little and forks into
+    limbs, and a crown of leaves heaped on the ends of them. The crown is
+    darker underneath and inside, lighter where it catches the sky."""
+    rng = random.Random(seed)
+    bark = bmesh.new()
+    fork = tall * rng.uniform(0.3, 0.38)
+    lean = Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0.0))
+    top = Vector((lean.x, lean.y, fork))
+    tube(bark, [(0, 0, -0.1), (lean.x * 0.2, lean.y * 0.2, fork * 0.3), top * 1.0],
+         [trunk * 1.35, trunk, trunk * 0.82], sides=10)
+    # Roots flaring at the foot.
+    for step in range(5):
+        a = TAU * (step + rng.uniform(0, 0.5)) / 5
+        tube(bark, [(0, 0, 0.35), (math.cos(a) * trunk * 1.2, math.sin(a) * trunk * 1.2, 0.08),
+                    (math.cos(a) * trunk * 2.4, math.sin(a) * trunk * 2.4, -0.08)],
+             [trunk * 0.5, trunk * 0.45, trunk * 0.2], sides=6)
+    ends = []
+    limbs = rng.randint(3, 5)
+    for step in range(limbs):
+        a = TAU * (step + rng.uniform(-0.3, 0.3)) / limbs
+        out = spread * rng.uniform(0.35, 0.7)
+        rise = (tall - fork) * rng.uniform(0.35, 0.7)
+        elbow = top + Vector((math.cos(a) * out * 0.45, math.sin(a) * out * 0.45, rise * 0.55))
+        end = top + Vector((math.cos(a) * out, math.sin(a) * out, rise))
+        tube(bark, [top - Vector((0, 0, 0.15)), elbow, end], [trunk * 0.6, trunk * 0.42, trunk * 0.18], sides=7)
+        ends.append(end)
+    trunk_obj = finish(name + "_bark", bark, [mat("bark", (1, 1, 1), rough=0.95, vertex=True)], angle=60.0)
+
+    leaves = bmesh.new()
+    heart = top + Vector((0, 0, (tall - fork) * 0.55))
+    lumps = [(heart, spread * 0.62)]
+    for end in ends:
+        lumps.append((end, spread * rng.uniform(0.42, 0.6)))
+        for _ in range(2):
+            off = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.2, 0.9))).normalized()
+            lumps.append((end + off * spread * 0.45, spread * rng.uniform(0.28, 0.42)))
+    for _ in range(4):
+        off = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(0.2, 1.0))).normalized()
+        lumps.append((heart + off * spread * 0.6, spread * rng.uniform(0.3, 0.45)))
+    for centre, size in lumps:
+        ball(leaves, centre, (size, size, size * 0.85), seg=10, rings=7)
+    crown = blob(name + "_crown", leaves, spread * 0.085, [mat("leaves", (1, 1, 1), rough=0.8, vertex=True)],
+                 smooth=2, keep=0.7)
+    shift = Vector((seed * 2.3, seed * 4.1, seed * 0.7))
+    for v in crown.data.vertices:
+        clump = noise.fractal(v.co * 1.6 + shift, 1.0, 2.0, 3) * 0.22
+        leafy = noise.fractal(v.co * 7.0 + shift, 1.0, 2.0, 2) * 0.07
+        v.co += v.normal * (clump + leafy) * (spread / 2.6)
+    crown.data.update()
+    obj = join(name, [trunk_obj, crown])
+
+    hue = rng.choice([(0.16, 0.36, 0.11), (0.2, 0.4, 0.1), (0.13, 0.31, 0.13)])
+
+    def tree_colour(p, n):
+        if p.z < fork + 0.4 or (Vector((p.x, p.y, 0)) - Vector((lean.x, lean.y, 0))).length < trunk * 2.6 and p.z < fork:
+            grain = noise.fractal(Vector((p.x * 9.0, p.y * 9.0, p.z * 1.5)) + shift, 1.0, 2.0, 3)
+            moss = smoothstep(0.9, 0.0, p.z) * 0.35
+            return mix(mix((0.2, 0.16, 0.12), (0.34, 0.29, 0.23), grain * 0.5 + 0.5), (0.22, 0.3, 0.14), moss)
+        up = n.z * 0.5 + 0.5
+        deep = noise.fractal(p * 2.4 + shift, 1.0, 2.0, 3) * 0.5 + 0.5
+        light = 0.45 + 0.65 * up * (0.6 + 0.4 * deep)
+        tip = smoothstep(0.55, 0.9, noise.noise(p * 11.0 + shift) * 0.5 + 0.5)
+        c = (hue[0] * light, hue[1] * light, hue[2] * light)
+        return mix(c, (c[0] * 1.5 + 0.05, c[1] * 1.3 + 0.04, c[2] * 0.8), tip * 0.5)
+
+    paint(obj, tree_colour)
+    return obj
+
+
+def hedge():
+    """Three metres of clipped hedge, 1.2 m high: square, but only roughly."""
+    rng = random.Random(6)
+    bm = bmesh.new()
+    for step in range(13):
+        x = step * 0.25
+        for z in (0.3, 0.72, 1.0):
+            size = 0.3 if z < 0.9 else 0.24
+            ball(bm, Vector((x + rng.uniform(-0.04, 0.04), rng.uniform(-0.05, 0.05), z)), (0.3, size + 0.08, size),
+                 seg=8, rings=6)
+    obj = blob("hedge", bm, 0.07, [mat("leaves", (1, 1, 1), rough=0.85, vertex=True)], smooth=2, keep=0.6)
+    for v in obj.data.vertices:
+        v.co += v.normal * (noise.fractal(v.co * 6.0, 1.0, 2.0, 3) * 0.05)
+        v.co.z = max(v.co.z, 0.0)
+    obj.data.update()
+
+    def hedge_colour(p, n):
+        light = 0.5 + 0.5 * (n.z * 0.5 + 0.5) * (0.6 + 0.4 * smoothstep(0.0, 1.0, p.z))
+        fleck = smoothstep(0.5, 0.9, noise.noise(p * 14.0) * 0.5 + 0.5)
+        c = (0.12 * light, 0.3 * light, 0.1 * light)
+        return mix(c, (c[0] * 1.5 + 0.04, c[1] * 1.35 + 0.03, c[2]), fleck * 0.45)
+
+    paint(obj, hedge_colour)
+    return obj
+
+
+def park_bench():
+    """A park bench 1.6 m long: wooden slats on two iron ends."""
+    WOOD, IRON = 0, 1
+    bm = bmesh.new()
+    for index in range(4):
+        y = -0.2 + index * 0.115
+        box(bm, (-0.8, y, 0.43), (0.8, y + 0.095, 0.465), WOOD)
+    for index in range(3):
+        z = 0.56 + index * 0.115
+        lean = 0.26 + index * 0.028
+        box(bm, (-0.8, lean, z), (0.8, lean + 0.03, z + 0.095), WOOD)
+    for side in (-0.68, 0.68):
+        box(bm, (side - 0.022, -0.2, 0.0), (side + 0.022, -0.15, 0.43), IRON)
+        box(bm, (side - 0.022, 0.24, 0.0), (side + 0.022, 0.3, 0.9), IRON)
+        box(bm, (side - 0.022, -0.2, 0.39), (side + 0.022, 0.3, 0.43), IRON)
+        box(bm, (side - 0.03, -0.22, 0.62), (side + 0.03, 0.28, 0.655), IRON)
+        box(bm, (side - 0.022, -0.2, 0.43), (side + 0.022, -0.16, 0.62), IRON)
+    return finish("park_bench", bm, [
+        mat("wood", (0.42, 0.27, 0.14), rough=0.7),
+        mat("iron", (0.07, 0.09, 0.08), rough=0.55, metal=0.6),
+    ], smooth=False)
+
+
 # ------------------------------------------------------------------- main
 
 def main():
@@ -1113,6 +1346,11 @@ def main():
         "cloud_b": lambda: cloud("cloud_b", 8, reach=(1.25, 0.7), heaps=7, tall=0.7),
         "cloud_c": lambda: cloud("cloud_c", 14, reach=(0.85, 0.7), heaps=6, tall=1.25),
         "cloud_d": lambda: cloud("cloud_d", 21, reach=(1.3, 0.6), heaps=3, tall=0.45, ragged=1.0),
+        # The back alley and the park.
+        "brick_wall": brick_wall, "board_fence": board_fence, "wheelie_bin": wheelie_bin,
+        "tree_a": lambda: tree("tree_a", 2), "tree_b": lambda: tree("tree_b", 7, tall=9.5, spread=3.3, trunk=0.26),
+        "tree_c": lambda: tree("tree_c", 13, tall=5.5, spread=2.0, trunk=0.14),
+        "hedge": hedge, "park_bench": park_bench,
     }
     for index, seed in enumerate((3, 11, 19, 27)):
         props["rock_%s" % "abcd"[index]] = lambda index=index, seed=seed: rock(

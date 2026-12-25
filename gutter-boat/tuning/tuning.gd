@@ -135,6 +135,18 @@ extends Resource
 @export_range(0.2, 1.5, 0.01) var compatibility_exposure: float = 0.62
 
 @export_group("Street scenery")
+## What stands along this street. "houses" is a row of painted houses
+## behind lawns. "alley" is brick walls and board fences hard up against
+## narrow sidewalks, with bins put out and the backs of houses over the
+## top. "park" is trees, hedges and benches on wide lawns, and no houses.
+@export_enum("houses", "alley", "park") var setting: String = "houses"
+## How wide the lawn behind each sidewalk is.
+@export_range(0.0, 30.0, 0.5, "suffix:m") var lawn_width: float = 7.0
+## In a park, about how far apart the trees stand, and the benches.
+@export_range(2.0, 40.0, 0.5, "suffix:m") var tree_spacing: float = 7.0
+@export_range(4.0, 80.0, 1.0, "suffix:m") var bench_spacing: float = 18.0
+## In an alley, how many bins are out.
+@export_range(0, 40, 1) var bin_count: int = 7
 ## Colours the houses are painted.
 @export var house_colors: PackedColorArray = PackedColorArray([
 	Color(0.65, 0.49, 0.45), Color(0.75, 0.68, 0.55), Color(0.51, 0.61, 0.63), Color(0.78, 0.76, 0.73), Color(0.57, 0.62, 0.52), Color(0.68, 0.6, 0.67),
@@ -154,7 +166,7 @@ extends Resource
 ## Distance along the gutter of the first streetlamp.
 @export_range(0.0, 40.0, 0.5, "suffix:m") var lamp_first_distance: float = 6.0
 ## Distance from one streetlamp to the next.
-@export_range(4.0, 60.0, 0.5, "suffix:m") var lamp_spacing: float = 11.0
+@export_range(0.0, 60.0, 0.5, "suffix:m") var lamp_spacing: float = 11.0
 ## Height of the lamp above the sidewalk.
 @export_range(1.5, 8.0, 0.1, "suffix:m") var lamp_height: float = 6.0
 ## How far the lamp's arm reaches out over the gutter.

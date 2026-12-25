@@ -103,21 +103,32 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are three gutters to work through. Getting a boat to the storm drain
+There are five gutters to work through. Getting a boat to the storm drain
 at the bottom of one opens the next, and you carry the boat on your bench
 from one to the other. What is open is kept until you close the game.
 
-| Gutter | What it is like |
-| --- | --- |
-| Our street | A bit of everything, on a gentle slope. The heap of leaves, the tire, the driveway, the storm drain |
-| The hill | Three times as steep. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a stronger curb pipe, no leaf dam. Boats get hung up and knocked about |
-| The bottom road | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, and a car comes by every ten seconds or so to throw a wave at the curb |
+| | Gutter | Length | Fall | Where it is | What it is like |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Our street | 40 m | 2.1% | Painted houses behind lawns | A bit of everything, on a gentle slope. The heap of leaves, the tire, the driveway, the storm drain |
+| 2 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top and there is an old tire. No cars fit, no leaf dam, no flowers |
+| 3 | The park road | 64 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
+| 4 | The hill | 52 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
+| 5 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
 
 A gutter is data: an entry under Gutters in the tuning resource, with a
 name, a path for the curb to follow, the tuning numbers that are different
-on that street (where each thing is, how steep the drop, how long the
-storm, how often the cars) and a list of things that street does not have.
-A new gutter is a new entry there.
+on that street and a list of things that street does not have. Anything in
+the tuning resource can be different on one street: where each thing is,
+how wide the road and the lawns are, how long the storm, how often the
+cars, how hard the wind, the colour of the sky and whether the lamps are
+lit. A new gutter is a new entry there.
+
+Three numbers decide what a street is. The path sets its length and how
+steep it is at each point, and the water is simulated over all of it, so a
+street twice as long costs twice as much to run. `setting` (under Street
+scenery) picks what stands along it: `houses`, `alley` or `park`. The
+after-dark street is the houses setting with its own sky, sun and lamp
+numbers, nothing more.
 
 ## Building a boat
 
@@ -410,6 +421,17 @@ street lamp. To change a shape, edit its function in the script and run
 it again. To swap in a model made by hand, save it over the `.glb` with
 the same material names.
 
+To build only some of them, name them after the folder:
+
+    blender -b --python art/blender/build_props.py -- art/models/props tree_a hedge
+
+The alley is made of `brick_wall` (four metres, every brick its own piece
+and shade), `board_fence` (two metres of weathered boards) and
+`wheelie_bin`. The park is `tree_a`, `tree_b`, `tree_c` (a leaning trunk
+that forks, with a crown heaped on the limbs), `hedge` and `park_bench`.
+The scenery lays walls, fences and hedges end to end along the back of the
+sidewalk, following the street as it bends and falls.
+
 The props are imported with Godot's automatic simplifying turned off
 (`meshes/generate_lods=false` in each `.import` file), because it chewed
 up the wheels and tyre treads. Keep that setting for any new prop.
@@ -483,7 +505,7 @@ across the channel does to the water, how fast a raft drifts beside the
 water carrying it, and how hard the wind pushes a leaf sail at different
 angles. Run it after changing any number under Water, Floating or Wind.
 
-All of them run on the first gutter. Set `GUTTER=2` or `GUTTER=3` in the
+All of them run on the first gutter. Set `GUTTER` to 2, 3, 4 or 5 in the
 environment to run them, or the game, on another.
 
 ## Build order
@@ -520,7 +542,8 @@ After milestone one:
 - [ ] Sculpted or scanned models and painted textures, where the built-by-script ones fall short
 - [ ] More world effects: a second car lane, things washed in off the road
 - [x] Several gutters to work through, each with its own shape and trouble
-- [ ] More gutters, a night one among them, and things only one gutter has
+- [x] Five gutters of different length, steepness and setting: street, alley, park, hill, the bottom road after dark
+- [ ] Things only one gutter has (a culvert, a puddle the size of a pond, a road under repair)
 - [x] Ship building from small found parts: twigs, matchsticks, lolly sticks, bottle caps, corks, a leaf sail
 - [x] Damage, and the report at the end of a run: what broke, what held, what to replace
 - [ ] More to build with: foil, a paper sail, things found along the gutter

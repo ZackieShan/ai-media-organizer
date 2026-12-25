@@ -161,10 +161,26 @@ pocket = 2
 [sub_resource type="Curve3D" id="Curve_hill"]
 bake_interval = 0.1
 _data = {
-"points": PackedVector3Array(0.5, 0.3, 4.333, -0.5, -0.3, -4.333, 0, 2.6, 0, -0.2, 0.2917, 4.5, 0.2, -0.2917, -4.5, -1.5, 1.7, -13, -0.2167, 0.2833, 4.5, 0.2167, -0.2833, -4.5, 1.2, 0.85, -27, 0.4667, 0.2833, 4.333, -0.4667, -0.2833, -4.333, -0.2, 0, -40),
+"points": PackedVector3Array(0.5, 0.3167, 4.3333, -0.5, -0.3167, -4.3333, 0, 3.3, 0, -0.2, 0.3333, 4.5, 0.2, -0.3333, -4.5, -1.5, 2.35, -13, -0.2833, 0.3083, 4.5, 0.2833, -0.3083, -4.5, 1.2, 1.3, -27, 0.3, 0.2167, 4.1667, -0.3, -0.2167, -4.1667, 0.2, 0.5, -40, 0.2667, 0.1667, 4, -0.2667, -0.1667, -4, -0.6, 0, -52),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve_alley"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.1667, 0.1333, 2.6667, -0.1667, -0.1333, -2.6667, 0, 0.96, 0, -0.075, 0.1233, 2.6667, 0.075, -0.1233, -2.6667, -0.5, 0.56, -8, -0.0833, 0.0933, 2.6667, 0.0833, -0.0933, -2.6667, 0.45, 0.22, -16, 0.15, 0.0733, 2.6667, -0.15, -0.0733, -2.6667, 0, 0, -24),
 "tilts": PackedFloat32Array(0, 0, 0, 0)
 }
 point_count = 4
+
+[sub_resource type="Curve3D" id="Curve_park"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.6, 0.0733, 4, 0.6, -0.0733, -4, 0, 0.92, 0, -0.5667, 0.0633, 4.1667, 0.5667, -0.0633, -4.1667, 1.8, 0.7, -12, -0.0667, 0.035, 4.3333, 0.0667, -0.035, -4.3333, 3.4, 0.54, -25, 0.7, 0.0467, 4.3333, -0.7, -0.0467, -4.3333, 2.2, 0.49, -38, 0.4333, 0.0817, 4.3333, -0.4333, -0.0817, -4.3333, -0.8, 0.26, -51, -0.1333, 0.0867, 4.3333, 0.1333, -0.0867, -4.3333, -0.4, 0, -64),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
 
 [sub_resource type="Curve3D" id="Curve_low"]
 bake_interval = 0.1
@@ -180,10 +196,76 @@ display_name = "Our street"
 blurb = "A bit of everything. A heap of leaves, an old tire, the neighbour's driveway, a fire hydrant that does not hold, and the storm drain at the bottom."
 without = Array[StringName]([&"BurstMain"])
 
+[sub_resource type="Resource" id="Gutter_alley"]
+script = ExtResource("4_gutter")
+display_name = "The back alley"
+blurb = "Short and quick. Brick walls and board fences close on both sides keep most of the wind out, the bins are out, a downpipe empties the roofs into the gutter, and there is an old tire somebody left. No cars fit down here."
+path = SubResource("Curve_alley")
+changes = Dictionary[StringName, Variant]({
+&"setting": "alley",
+&"road_width": 2.6,
+&"sidewalk_width": 1.0,
+&"house_setback": 2.5,
+&"lawn_width": 2.0,
+&"flower_count": 0,
+&"grass_tufts": 0,
+&"lamp_spacing": 0.0,
+&"window_lit_share": 0.5,
+&"gravel_distance": 3.0,
+&"gravel_length": 1.6,
+&"pipe_distance": 5.5,
+&"pipe_flow": 1.5,
+&"crack_distances": PackedFloat32Array(6.5, 14.5),
+&"pothole_distance": 12.0,
+&"tire_distance": 8.5,
+&"dip_distance": 17.5,
+&"dip_drop": 0.06,
+&"grate_distance": 19.5,
+&"frog_distances": PackedFloat32Array(4.5, 10.5, 16.0),
+&"storm_length": 110.0,
+&"wind_speed_drizzle": 1.2,
+&"wind_speed_downpour": 4.5,
+&"debris_limit": 8
+})
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Car"])
+
+[sub_resource type="Resource" id="Gutter_park"]
+script = ExtResource("4_gutter")
+display_name = "The park road"
+blurb = "The long one. It winds between trees and hedges, drops leaves and twigs in the gutter all the way, and half way down it goes nearly flat and the water stands. Open ground, so the wind gets at a sail. Hardly a car."
+path = SubResource("Curve_park")
+changes = Dictionary[StringName, Variant]({
+&"setting": "park",
+&"lawn_width": 16.0,
+&"flower_count": 320,
+&"grass_tufts": 3400,
+&"tree_spacing": 6.5,
+&"bench_spacing": 17.0,
+&"lamp_spacing": 16.0,
+&"gravel_distance": 9.0,
+&"gravel_length": 2.2,
+&"crack_distances": PackedFloat32Array(15.0, 45.0),
+&"leaf_dam_distance": 22.0,
+&"hose_distance": 30.0,
+&"pothole_distance": 34.0,
+&"pipe_distance": 41.0,
+&"dip_distance": 52.0,
+&"grate_distance": 57.0,
+&"frog_distances": PackedFloat32Array(6.0, 27.0, 48.0),
+&"storm_length": 260.0,
+&"car_first_wait": 40.0,
+&"car_gap_min": 45.0,
+&"car_gap_max": 90.0,
+&"wind_speed_drizzle": 2.5,
+&"wind_speed_downpour": 8.0,
+&"debris_limit": 14
+})
+without = Array[StringName]([&"Tire", &"Hydrant", &"BurstMain"])
+
 [sub_resource type="Resource" id="Gutter_hill"]
 script = ExtResource("4_gutter")
 display_name = "The hill"
-blurb = "Steep and fast. The water is thin and quick, it stands up in waves over every crack, and the driveway is a proper drop, and a water main has burst in the road. Gusty. Things get knocked off here."
+blurb = "Steep and fast, and longer than our street. The water is thin and quick, it stands up in waves over every crack, the driveway is a proper drop, and a water main has burst in the road. Gusty. Things get knocked off here."
 path = SubResource("Curve_hill")
 changes = Dictionary[StringName, Variant]({
 &"crack_distances": PackedFloat32Array(6.5, 15.5, 33.0),
@@ -196,11 +278,11 @@ changes = Dictionary[StringName, Variant]({
 &"tire_distance": 28.5,
 &"pipe_distance": 12.5,
 &"pipe_flow": 2.0,
-&"grate_distance": 36.0,
-&"frog_distances": PackedFloat32Array(4.0, 17.0, 31.0),
+&"grate_distance": 45.5,
+&"frog_distances": PackedFloat32Array(4.0, 17.0, 41.0),
 &"storm_length": 150.0,
 &"car_first_wait": 20.0,
-&"main_distance": 30.5,
+&"main_distance": 38.5,
 &"wind_speed_downpour": 9.5,
 &"wind_gap_downpour": 7.0
 })
@@ -208,8 +290,8 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant"])
 
 [sub_resource type="Resource" id="Gutter_low"]
 script = ExtResource("4_gutter")
-display_name = "The bottom road"
-blurb = "Where all the water ends up. Nearly flat, so it is slow, deep and wide, the leaves dam it right across, and it is the busy road: every car throws a wave at the curb. The hydrant and a burst main add to it."
+display_name = "The bottom road, after dark"
+blurb = "Where all the water ends up, and it is getting dark. The lamps are lit and so are the windows. Nearly flat, so it is slow, deep and wide, the leaves dam it right across, and it is the busy road: every car throws a wave at the curb. The hydrant and a burst main add to it."
 path = SubResource("Curve_low")
 changes = Dictionary[StringName, Variant]({
 &"leaf_dam_distance": 16.0,
@@ -232,7 +314,27 @@ changes = Dictionary[StringName, Variant]({
 &"storm_length": 210.0,
 &"hydrant_distance": 31.5,
 &"main_distance": 37.0,
-&"main_flow": 5.0
+&"main_flow": 5.0,
+&"lamps_lit": true,
+&"lamp_spacing": 9.0,
+&"window_lit_share": 0.85,
+&"rainbow_strength": 0.0,
+&"sky_top_sun": Color(0.07, 0.1, 0.2, 1),
+&"sky_top_gloom": Color(0.06, 0.07, 0.11, 1),
+&"sky_horizon_sun": Color(0.34, 0.3, 0.4, 1),
+&"sky_horizon_gloom": Color(0.17, 0.18, 0.23, 1),
+&"sun_color_sun": Color(0.62, 0.7, 0.95, 1),
+&"sun_energy_sun": 0.5,
+&"sun_color_gloom": Color(0.5, 0.58, 0.8, 1),
+&"sun_energy_gloom": 0.22,
+&"ambient_color_sun": Color(0.4, 0.46, 0.66, 1),
+&"ambient_energy_sun": 0.75,
+&"ambient_color_gloom": Color(0.36, 0.4, 0.55, 1),
+&"ambient_energy_gloom": 0.6,
+&"cloud_color_sun": Color(0.42, 0.45, 0.6, 1),
+&"cloud_color_gloom": Color(0.24, 0.26, 0.33, 1),
+&"cloud_belly_sun": Color(0.17, 0.19, 0.3, 1),
+&"cloud_belly_gloom": Color(0.1, 0.11, 0.16, 1)
 })
 without = Array[StringName]([&"Tire"])
 
@@ -290,7 +392,7 @@ binders = Dictionary[StringName, ExtResource("5_binder")]({
 &"yoyo_string": SubResource("Binder_yoyo_string"),
 &"super_glue": SubResource("Binder_super_glue")
 })
-gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_hill"), SubResource("Gutter_low")])
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),

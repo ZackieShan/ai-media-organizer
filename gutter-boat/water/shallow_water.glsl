@@ -145,7 +145,12 @@ void main() {
 	}
 
 	// Past the side edges the world is a wall. Past the downstream end the
-	// water simply runs on.
+	// water simply runs on, and none ever comes back: water heading back up
+	// the street there meets a wall too. Without that, a pool sloshing at
+	// the bottom of the street would draw in water without end.
+	if (at.x == last.x) {
+		east.y = abs(east.y);
+	}
 	if (at.y == 0) {
 		south.z = -south.z;
 	}

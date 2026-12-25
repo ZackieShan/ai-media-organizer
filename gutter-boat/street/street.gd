@@ -13,6 +13,9 @@ const FRAME_STEP: float = 0.1
 ## Size of the small facets the pothole is cut from.
 const PIT_GRAIN: float = 0.07
 
+## The lawns climb gently away from the street: this much for each metre back.
+const LAWN_SLOPE: float = 0.06
+
 @export var tuning: Tuning
 @export var sidewalk_color: Color = Color(0.8, 0.78, 0.73)
 @export var curb_color: Color = Color(0.83, 0.81, 0.76)
@@ -24,8 +27,6 @@ const PIT_GRAIN: float = 0.07
 @export var drain_color: Color = Color(0.04, 0.03, 0.06)
 ## How shiny the wet street is. Lower is shinier.
 @export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.36
-## Width of the bumpy lawn built behind each sidewalk.
-@export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
 @export_range(0.0, 1.0, 0.01, "suffix:m") var lawn_bumpiness: float = 0.22
 ## How much alternate slabs differ in shade, so movement reads without textures.
@@ -392,11 +393,17 @@ func _add_smooth_triangle(
 
 
 ## A lumpy lawn running along the back of a sidewalk. Scenery only.
+## How much higher the lawn is, give or take its bumps, this far back from
+## the sidewalk.
+func lawn_rise(out: float) -> float:
+	return out * LAWN_SLOPE
+
+
 ## [param side] is -1 behind the near sidewalk and 1 behind the far one.
 func _add_lawn(
 	surface: SurfaceTool, to_local_space: Transform3D, edge: float, edge_height: float, side: float
 ) -> void:
-	if lawn_width <= 0.0:
+	if tuning.lawn_width <= 0.0:
 		return
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 7 if side < 0.0 else 11
@@ -407,12 +414,12 @@ func _add_lawn(
 		var line: PackedVector3Array = PackedVector3Array()
 		for column: int in columns + 1:
 			var along: float = length * float(row) / float(rows)
-			var out: float = lawn_width * pow(float(column) / float(columns), 1.5)
+			var out: float = tuning.lawn_width * pow(float(column) / float(columns), 1.5)
 			var height: float = edge_height
 			if column > 0:
 				along += random.randf_range(-0.6, 0.6)
-				out += random.randf_range(-0.2, 0.2) * lawn_width / float(columns)
-				height += out * 0.06 + random.randf_range(-1.0, 1.0) * lawn_bumpiness
+				out += random.randf_range(-0.2, 0.2) * tuning.lawn_width / float(columns)
+				height += lawn_rise(out) + random.randf_range(-1.0, 1.0) * lawn_bumpiness
 			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
 		grid.append(line)
 	# Each grid point faces the way its neighbours say the ground slopes.
