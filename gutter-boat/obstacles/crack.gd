@@ -1,10 +1,10 @@
 class_name Crack
 extends FlowObstacle
-## A crack where one slab of the gutter has heaved up against the next. Its
-## lip trips a boat riding low in thin water, and the crack itself drinks a
-## little of the flow, so every crack leaves the gutter below it thinner. In
-## a storm nobody notices. In a trickle it is the difference between floating
-## and sitting on the concrete.
+## A crack where one slab of the gutter has heaved up against the next. The
+## lip trips the water into a line of small standing waves, the broken
+## concrete either side churns it, and the crack itself drinks a little of
+## the flow. In a storm nobody notices. In a trickle it is the difference
+## between floating and sitting on the concrete.
 
 ## Which entry of the tuning resource's crack distances this crack is.
 @export var index: int = 0
@@ -34,24 +34,27 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return 0.4
+	return 0.35
 
 
 func reach_downstream() -> float:
-	return 0.9
+	return 0.35
 
 
-func inflow(_storm_strength: float) -> float:
-	return -tuning.crack_leak
-
-
-func inflow_mix() -> float:
-	return 0.5
-
-
-func shape_flow(along: float, _offset: float, cell: FlowCell) -> void:
-	# A line of small standing waves just below the lip.
-	cell.roughness += tuning.crack_roughness * bump(along, 0.2, 0.45)
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
+	if offset < 0.0 or offset > tuning.crack_reach:
+		return
+	# Broken, pitted concrete either side of the crack.
+	var broken: float = bump(along, 0.0, 0.3)
+	cell.rise += tuning.crack_pitting * broken * (grit(along, offset) - 0.5)
+	cell.roughness = lerpf(cell.roughness, tuning.crack_manning, broken)
+	if along >= -FlowField.CELL_ALONG * 2.0 and along < 0.0:
+		# The upstream slab has heaved.
+		cell.rise += tuning.crack_lip
+	elif along >= 0.0 and along < FlowField.CELL_ALONG:
+		# The crack itself.
+		cell.rise -= tuning.crack_lip
+		cell.drain += tuning.crack_drain
 
 
 ## A dark zigzag across the gutter and out into the road.

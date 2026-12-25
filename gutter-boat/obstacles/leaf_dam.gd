@@ -1,7 +1,9 @@
 class_name LeafDam
 extends FlowObstacle
-## A heap of wet leaves across the gutter. Water pools behind it and only
-## trickles through, and nothing floats past, until the kid pulls it apart.
+## A heap of wet leaves across the gutter: a real dam. The water backs up
+## behind it until it finds a way over the ragged top or round the end, and
+## nothing floats past. When the kid pulls it apart the pool goes all at
+## once and a surge runs down the gutter.
 
 ## The dam has been poked and is washing away.
 signal cleared
@@ -96,28 +98,22 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return tuning.leaf_dam_pool_length
+	return tuning.leaf_dam_thickness
 
 
 func reach_downstream() -> float:
-	return tuning.leaf_dam_starve_length
+	return tuning.leaf_dam_thickness
 
 
-func shape_flow(along: float, offset: float, cell: FlowCell) -> void:
-	if _hold <= 0.0:
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
+	if _hold <= 0.0 or offset < 0.0:
 		return
-	# The far end of the dam is ragged, so its grip fades out past its width.
-	var grip: float = _hold * (1.0 - ramp(offset, tuning.leaf_dam_width, tuning.leaf_dam_width + 0.4))
-	if along <= 0.0:
-		# Behind the dam the water backs up, deeper and slower the closer it gets.
-		var closeness: float = ramp(along, -tuning.leaf_dam_pool_length, 0.0)
-		cell.depth_scale *= lerpf(1.0, tuning.leaf_dam_pool_depth, closeness * grip)
-		cell.speed_scale *= lerpf(1.0, tuning.leaf_dam_leak, closeness * closeness * grip)
-	else:
-		# Below it the gutter is starved until the trickle gathers again.
-		var starved: float = 1.0 - ramp(along, 0.0, tuning.leaf_dam_starve_length)
-		cell.depth_scale *= lerpf(1.0, tuning.leaf_dam_starve_depth, starved * grip)
-		cell.speed_scale *= lerpf(1.0, 0.6, starved * grip)
+	var heap: float = bump(along, 0.0, tuning.leaf_dam_thickness * 0.5 + FlowField.CELL_ALONG)
+	# The far end is ragged and so is the top, so it leaks before it overflows.
+	var across: float = 1.0 - ramp(offset, tuning.leaf_dam_width - 0.2, tuning.leaf_dam_width + 0.1)
+	var top: float = 0.7 + 0.3 * grit(0.0, offset)
+	cell.rise += tuning.leaf_dam_height * _hold * heap * across * top
+	cell.roughness = lerpf(cell.roughness, tuning.leaf_dam_manning, heap * across)
 
 
 func _build_leaves() -> void:

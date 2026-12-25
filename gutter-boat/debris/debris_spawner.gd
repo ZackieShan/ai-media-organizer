@@ -48,7 +48,7 @@ func _physics_process(delta: float) -> void:
 		)
 		if distance < street.drain_start() - 2.0:
 			# Sliding in off the road, at the shallow edge of the water.
-			var depth: float = flow.channel_depth_at(distance)
+			var depth: float = flow.sample_course(distance, tuning.channel_offset).depth
 			var edge: float = tuning.channel_offset + maxf(depth - 0.025, 0.0) / tuning.pan_slope
 			_spawn(distance, edge)
 			return

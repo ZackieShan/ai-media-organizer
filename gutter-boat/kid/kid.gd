@@ -39,7 +39,6 @@ var _blowing: bool = false
 ## Out of breath. Lasts until the pointer is let go.
 var _winded: bool = false
 var _wind_direction: Vector3 = Vector3.ZERO
-var _ripple_wait: float = 0.0
 var _puffs: CPUParticles3D = null
 var _marker: MeshInstance3D = null
 
@@ -61,13 +60,7 @@ func _physics_process(delta: float) -> void:
 		lungs = maxf(lungs - delta / tuning.breath_lungs, 0.0)
 		if lungs <= 0.0:
 			_winded = true
-		var mouth: Vector3 = _breath_origin()
-		flow.set_wind(mouth, _wind_direction * tuning.breath_speed)
-		# The breath ruffles the water it crosses.
-		_ripple_wait -= delta
-		if _ripple_wait <= 0.0:
-			_ripple_wait = tuning.breath_ripple_gap
-			flow.push_wave(mouth + _wind_direction * tuning.breath_radius, _wind_direction)
+		flow.set_wind(_breath_origin(), _wind_direction * tuning.breath_speed)
 	else:
 		flow.clear_wind()
 		if not _blowing:

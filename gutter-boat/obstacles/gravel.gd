@@ -1,9 +1,8 @@
 class_name Gravel
 extends FlowObstacle
-## A bar of gravel washed into the gutter. The water chatters over it white
-## and fast. In a storm a boat rattles across. When the gutter runs thin the
-## stones stand clear of the water and a boat grounds on them, until a wave
-## or a poke lifts it over.
+## A bar of gravel washed into the gutter: a raised, lumpy, rough patch of
+## bed. Deep water chatters over it. Thin water threads between the stones
+## and a boat grounds on them.
 
 const STONE_COLORS: Array[Color] = [
 	Color(0.62, 0.58, 0.55), Color(0.45, 0.43, 0.46), Color(0.72, 0.66, 0.56),
@@ -31,17 +30,19 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return tuning.gravel_length * 0.5 + 0.4
+	return tuning.gravel_length * 0.5 + 0.3
 
 
 func reach_downstream() -> float:
-	return tuning.gravel_length * 0.5 + 0.8
+	return tuning.gravel_length * 0.5 + 0.3
 
 
-func shape_flow(along: float, _offset: float, cell: FlowCell) -> void:
-	var on_bar: float = bump(along, 0.0, tuning.gravel_length * 0.5 + 0.3)
-	cell.speed_scale *= lerpf(1.0, tuning.gravel_speed, on_bar)
-	cell.roughness += tuning.gravel_roughness * bump(along, 0.2, tuning.gravel_length * 0.5 + 0.5)
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
+	if offset < 0.0 or offset > tuning.pan_width + 0.3:
+		return
+	var on_bar: float = bump(along, 0.0, tuning.gravel_length * 0.5 + 0.2)
+	cell.rise += tuning.gravel_height * on_bar * (0.3 + 1.4 * grit(along, offset))
+	cell.roughness = lerpf(cell.roughness, tuning.gravel_manning, on_bar)
 
 
 func _scatter_stones() -> void:

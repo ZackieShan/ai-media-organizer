@@ -1,10 +1,10 @@
 class_name Tire
 extends FlowObstacle
 ## The tire of a parked car, standing in the gutter a little way out from the
-## curb. It blocks part of the channel, so the water squeezes through the gap
-## between tire and curb as a fast, rough chute.
+## curb. It is simply in the way: the water piles up against it and squeezes
+## through the gap between tire and curb.
 
-const SIDES: int = 10
+const SIDES: int = 28
 const RUBBER: Color = Color(0.13, 0.12, 0.15)
 const HUBCAP: Color = Color(0.72, 0.72, 0.76)
 
@@ -35,35 +35,19 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return 1.6
+	return tuning.tire_radius
 
 
 func reach_downstream() -> float:
-	return tuning.tire_chute_length + 1.0
+	return tuning.tire_radius
 
 
-func shape_flow(along: float, offset: float, cell: FlowCell) -> void:
-	var near_edge: float = tuning.tire_gap
-	var far_edge: float = tuning.tire_gap + tuning.tire_width
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
+	if offset < tuning.tire_gap or offset > tuning.tire_gap + tuning.tire_width:
+		return
+	# The part of the tyre that stands in the water.
 	var patch: float = tuning.tire_radius * 0.6
-	if offset < near_edge:
-		# The chute between curb and tire: fast, a little drawn down, rough below.
-		var squeeze: float = bump(along, 0.1, tuning.tire_chute_length)
-		cell.speed_scale *= lerpf(1.0, tuning.tire_chute_speed, squeeze)
-		cell.depth_scale *= lerpf(1.0, 0.88, squeeze)
-		cell.roughness += tuning.tire_roughness * bump(along, tuning.tire_chute_length * 0.5, tuning.tire_chute_length * 0.6)
-	elif offset <= far_edge:
-		# Under the tire itself nothing moves, and a slack eddy trails behind it.
-		var blocked: float = bump(along, 0.0, patch)
-		var eddy: float = ramp(along, 0.0, patch) * (1.0 - ramp(along, patch, patch + 0.9))
-		cell.speed_scale *= lerpf(1.0, 0.0, maxf(blocked, eddy * 0.8))
-	else:
-		# Outside the tire the shallow water slips by slowly.
-		cell.speed_scale *= lerpf(1.0, 0.6, bump(along, 0.0, 0.8))
-	if offset >= near_edge and along < 0.0:
-		# Water heading for the tire is turned in toward the gap.
-		var funnel: float = ramp(along, -1.4, -0.1) * (1.0 - ramp(offset, far_edge, far_edge + 0.5))
-		cell.side_push -= 0.5 * funnel * maxf(cell.speed_scale, 0.0)
+	cell.rise += 0.3 * (1.0 - smoothstep(patch * 0.7, patch, absf(along)))
 
 
 ## A flat-shaded wheel: a many-sided drum with a hubcap on the road side.

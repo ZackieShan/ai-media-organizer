@@ -17,11 +17,12 @@
 [ext_resource type="PackedScene" path="res://obstacles/gravel.tscn" id="15_gravel"]
 [ext_resource type="PackedScene" path="res://obstacles/crack.tscn" id="16_crack"]
 [ext_resource type="PackedScene" path="res://obstacles/pothole.tscn" id="17_pothole"]
-[ext_resource type="PackedScene" path="res://obstacles/whirlpool.tscn" id="18_whirlpool"]
+[ext_resource type="PackedScene" path="res://obstacles/grate.tscn" id="18_grate"]
 [ext_resource type="PackedScene" path="res://obstacles/inflow.tscn" id="19_inflow"]
 [ext_resource type="Script" path="res://debris/debris_spawner.gd" id="20_debris"]
 [ext_resource type="Script" path="res://scenery/weather.gd" id="21_weather"]
 [ext_resource type="Script" path="res://scenery/frog.gd" id="22_frog"]
+[ext_resource type="Script" path="res://scenery/car.gd" id="23_car"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_day"]
 sky_top_color = Color(0.3, 0.55, 0.9, 1)
@@ -112,10 +113,8 @@ street = NodePath("../Street")
 kind = 1
 storm = NodePath("../Storm")
 
-[node name="Whirlpool" parent="." node_paths=PackedStringArray("street", "flow", "storm") instance=ExtResource("18_whirlpool")]
+[node name="Grate" parent="." node_paths=PackedStringArray("street") instance=ExtResource("18_grate")]
 street = NodePath("../Street")
-flow = NodePath("../Water")
-storm = NodePath("../Storm")
 
 [node name="StormDrain" parent="." node_paths=PackedStringArray("street") instance=ExtResource("13_drain")]
 street = NodePath("../Street")
@@ -160,6 +159,13 @@ tuning = ExtResource("2_tuning")
 street = NodePath("../Street")
 flow = NodePath("../Water")
 index = 2
+
+[node name="Car" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow", "storm")]
+script = ExtResource("23_car")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+flow = NodePath("../Water")
+storm = NodePath("../Storm")
 
 [node name="Camera" parent="." node_paths=PackedStringArray("street") instance=ExtResource("6_camera")]
 street = NodePath("../Street")

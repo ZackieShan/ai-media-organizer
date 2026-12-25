@@ -1,16 +1,18 @@
 class_name FlowObstacle
 extends Node3D
-## Something in the gutter that changes the water around it. The base for
-## every hazard on the block.
+## Something in the gutter that the water has to deal with. The base for
+## every feature of the block.
 ##
-## An obstacle says where it is, how far its effect reaches, and how it bends
-## the flow at any spot inside that reach. The flow field bakes that into its
-## grid, and bakes it again whenever the obstacle emits [signal flow_changed].
+## An obstacle does not tell the water what to do. It says where it is, how
+## far it reaches, and what it does to the bed there: raise it, roughen it,
+## pour water in or let water out. The flow field builds that into the bed
+## the water is simulated over, and builds it again whenever the obstacle
+## emits [signal flow_changed].
 
 ## Every obstacle joins this group so the flow field can find it.
 const GROUP: StringName = &"flow_obstacles"
 
-## The obstacle's effect on the water has changed and needs baking again.
+## The obstacle has changed and the bed needs building again around it.
 signal flow_changed(obstacle: FlowObstacle)
 
 @export var tuning: Tuning
@@ -36,22 +38,10 @@ func reach_downstream() -> float:
 	return 1.0
 
 
-## Bends the flow at one spot. [param along] is metres downstream of the
+## Changes the bed at one spot. [param along] is metres downstream of the
 ## obstacle (negative is upstream), [param offset] is metres out from the curb.
-func shape_flow(_along: float, _offset: float, _cell: FlowCell) -> void:
+func shape_bed(_along: float, _offset: float, _cell: BedCell) -> void:
 	pass
-
-
-## Water this obstacle adds to the gutter from here on downstream, as extra
-## depth over the low line at the given storm strength. Negative takes water
-## away. A hose adds, a crack leaks.
-func inflow(_storm_strength: float) -> float:
-	return 0.0
-
-
-## Distance over which that water spreads into the flow.
-func inflow_mix() -> float:
-	return 1.0
 
 
 ## Triangles of a patch of gutter bed raised above the street, for collision.
@@ -83,3 +73,11 @@ static func ramp(value: float, from: float, to: float) -> float:
 ## A smooth bump that is 1 at [param centre] and fades to 0 [param width] away.
 static func bump(value: float, centre: float, width: float) -> float:
 	return 1.0 - smoothstep(0.0, width, absf(value - centre))
+
+
+## A steady random number from 0 to 1 for a spot on the bed, the same every
+## time it is asked. For grit, lumps and ragged edges.
+static func grit(along: float, offset: float) -> float:
+	var a: float = floorf(along / FlowField.CELL_ALONG)
+	var b: float = floorf(offset / FlowField.CELL_ACROSS)
+	return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)

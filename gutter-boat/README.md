@@ -1,14 +1,20 @@
 # Gutter Boat
 
-A kid sails homemade boats down a rain gutter. This is the milestone one
-prototype: one block, one storm, one paper boat, a lungful of air and a pocket of rocks. The only question it
-answers is whether the water feels good.
+A kid sails homemade boats down a rain gutter. This is the prototype: one
+block, one storm, one paper boat, a lungful of air and a pocket of rocks,
+on water that is really simulated. The only question it answers is whether
+the water feels good.
 
 ## How to run
 
 1. Install Godot 4.8 or newer (standard build, not .NET).
 2. Open Godot, choose Import, and pick `project.godot` in this folder.
 3. Press F5.
+
+The water simulation runs on the graphics card and needs the Forward+
+renderer (the project's default) or the Mobile renderer. On the
+Compatibility renderer the game still runs, but the water is frozen as a
+steady flow and the readout says so.
 
 ## Controls
 
@@ -19,18 +25,17 @@ water's path by putting things in it.
 | Input | What it does |
 | --- | --- |
 | Press and drag | Blow. The breath starts where you pressed and blows toward where you drag, for as long as you hold and have air. It keeps pace with you as you run beside the boat |
-| Click on the gutter | Set a rock down. The water parts around it, runs faster down its flanks and leaves a slack wake |
+| Click on the gutter or the road's edge | Set a rock down. The water piles up in front of it, parts, and runs faster down its flanks. A row of rocks is a dam: the gutter backs up behind it and spills round the end |
 | Click on a rock | Pick it back up |
-| Click on the leaf dam | Pull it apart so the water and the boat can get through |
-| R | Gather all your rocks |
+| Click on the leaf dam | Pull it apart. The pool behind it goes all at once and a surge runs down the gutter |
+| R | Gather all your rocks. Whatever they were holding back lets go |
 | Space | Launch a fresh boat at the top of the block. Rocks stay where you put them |
 
-A lungful lasts three seconds and takes two to get back. You have five rocks.
+A lungful lasts three seconds and takes two to get back. You have twelve rocks.
 You can only reach about a metre and a half from where you are.
 
 | Key | What it does |
 | --- | --- |
-| F11 | Toggle fullscreen |
 | F11 | Toggle fullscreen |
 
 Debug keys, for feeling out the water:
@@ -54,34 +59,41 @@ Space starts a new day.
 
 ## The block
 
-From the top of the block to the storm drain:
+Nothing on the block tells the water what to do. Each thing only changes
+the ground the water runs over, or adds water, or takes it away, and the
+simulation works out the rest. From the top of the block to the storm drain:
 
-| Where | What | What it does |
+| Where | What | What it is to the water | What the water does about it |
+| --- | --- | --- | --- |
+| 5.5 m | Gravel bar | A raised, lumpy, rough patch of bed | Slows and deepens into a pool over the bar, then breaks back into fast water. In thin water it threads between the stones and a boat grounds |
+| 9 m | Crack | A heaved lip, pitted concrete, and a slot that drinks water | Trips into small standing waves, and runs thinner below |
+| 12 m | Leaf dam | A wall with a ragged top | Backs up into a deep still pool right across the road, until it finds a way over or round. Pull it apart and the pool goes in one surge |
+| 15 m | Garden hose | Water poured in, whatever the weather | Spreads out from where it lands and pushes out from the curb |
+| 18 m | Pothole | A hole in the bed | Fills it. A slack pool, and the last puddle when the gutter runs dry |
+| 21 m | Parked car tyre | A block standing in the channel | Piles up against it and squeezes through the gap by the curb |
+| 23.6 m | Curb pipe | Roof water poured in, more as the storm grows | As the hose, but far more of it in a downpour |
+| 26.5 m | Crack | As above | |
+| 30 m | Driveway | A long gentle hump, then a 6 cm break | Slows and pools on the hump, pours over the break as a short waterfall, and stands up white at its foot |
+| 33.5 m | Broken grate | A hole that swallows water | Bends toward it from every side and runs thinner below it |
+| 38 m | Storm drain | An opening in the curb with a drop behind it | Turns in and pours down. The end of the run |
+
+And one thing that moves:
+
+| What | What it is to the water | What the water does about it |
 | --- | --- | --- |
-| 5.5 m | Gravel bar | White, fast water. In thin water the stones stand clear and a boat grounds on them until a wave lifts it over |
-| 9 m | Crack | A heaved lip that trips a low boat, and a leak: the gutter runs thinner below every crack |
-| 12 m | Leaf dam | Pools the water and blocks everything, junk included, until you pull it apart |
-| 15 m | Garden hose | A steady stream whatever the weather. Deeper, faster water from there down, and a shove out from the curb |
-| 18 m | Pothole | A hole in the gutter bed: slack, turning water with a boil at its far rim, and the last puddle when the gutter runs dry |
-| 21 m | Parked car tire | Pinches the water into a fast chute against the curb |
-| 23.6 m | Curb pipe | Roof water. Gushes in a downpour and drips in a drizzle, and throws boats out from the curb |
-| 26.5 m | Crack | As above |
-| 30 m | Driveway dip | A short drop with white water at its foot |
-| 33.5 m | Whirlpool | Over a broken grate. Most of the current goes down the hole and the rest turns, so slow boats and junk are held and spun |
-| 38 m | Storm drain | The end of the run |
+| A passing car | Its near wheels fling a sheet of fast water at the gutter, more in a downpour than a drizzle, and more the closer to the curb it drives | A wave crosses the gutter, climbs the curb and falls back. It can slam a boat into the curb, wash it up onto the sidewalk, or drag it out onto the road as the wave runs back |
 
-Junk rides the same water: twigs, drink cans, paper cups and lost rubber
-balls. A few pieces are lying about at the start, and the storm brings more,
-from the top of the block and sliding in off the road ahead of the boat. It
-bumps the boat, jams against the leaf dam and the tire, circles in the
-whirlpool and goes down the drain.
+Frogs jumping in make real rings. Junk rides the same water: twigs, drink
+cans, paper cups and lost rubber balls. A few pieces are lying about at the
+start, and the storm brings more. It bumps the boat, jams against the leaf
+dam and the tyre, and goes down the drain.
 
 The storm changes which of these matter. In a downpour the water is deep and
-fast: the boat clears the gravel and the cracks without noticing, and the
-trouble is speed, chop that soaks the paper, the chute, the drop and the
-junk. As the rain dies the gutter thins to a trickle: the gravel, the crack
-lips and stranded junk become walls, the cracks drink what little water is
-left, and the hose is what keeps the lower block afloat.
+fast, a car's wave is big enough to put a boat on the sidewalk, and the
+trouble is speed, white water and junk. As the rain dies the gutter thins to
+a trickle: the gravel, the crack lips and stranded junk become walls, the
+cracks and the grate drink what little water is left, and the hose is what
+keeps the lower block afloat.
 
 ## Tuning
 
@@ -97,26 +109,41 @@ Everything is in real units, at real sizes, so numbers can be checked against
 a tape measure and a kitchen scale.
 
 - **The street.** A 15 cm curb, a 60 cm gutter pan and a block about 40 m long.
-- **The water.** From 5 mm deep in a drizzle to 8.5 cm in a downpour. Its speed
-  is not set by hand: it comes from Manning's formula, from the depth of the
-  water at each spot and the slope of the street there (`manning_roughness`
-  0.016 is broom-finished concrete). That gives about 0.25 m/s in a drizzle
-  and 1.8 m/s in a downpour on this block. Steeper stretches run faster.
+- **The water is simulated.** The gutter, the edge of the road and a strip of
+  sidewalk are a grid of cells 4 cm by 2.5 cm (about 80,000 of them). Each
+  holds a depth of water and how fast it is moving along and across the
+  street. Four hundred and eighty times a second the shallow water equations
+  move water between neighbouring cells: gravity pulls it down the slope of
+  the bed and of its own surface, its momentum carries it on, and the bed
+  drags on it by Manning's law (`manning_roughness` 0.016 is broom-finished
+  concrete). That is the whole model. Pools, backwater behind a dam, the
+  surge when a dam goes, the thin fast sheet over a drop and the standing
+  wave below it, water finding its way round a rock, and the wash from a
+  car all come out of it. None of them is scripted. The solver is
+  `water/shallow_water.glsl` and runs on the graphics card.
+- **What feeds it.** The storm sets how deep the water comes in at the top of
+  the block, from 5 mm in a drizzle to 7 cm in a downpour, and how much runs
+  in off the road. On this block that settles to about 0.2 m/s in a drizzle
+  and 1.5 m/s in a downpour, shooting flow most of the way down (faster than
+  its own waves), which is why anything in its path throws up a standing
+  wave.
 - **Floating.** Each hull is lifted by the weight of the water it pushes
   aside, so how deep it rides comes from its weight and size alone. The paper
   boat is 15 cm long, weighs 5 g and draws 2 to 5 mm. A drink can weighs 30 g
-  and rides high; a twig rides low.
+  and rides high; a twig rides low. Each corner of a hull feels the water
+  that is really under it, so a hull tips on a wave and noses down a fall.
 - **Drag.** The pull of the current on a hull grows with the square of how
   fast the water slips past it (`water_drag`).
 - **Breath.** A breath is a jet of air at about 4 m/s that widens and fades
   over 80 cm. It pushes on the side a hull shows above the water, the same
   way drag does, so a paper boat with its peak up catches far more of it
   than a twig lying low.
-- **Sinking.** Wet paper gets heavier and lets water in. The boat goes down
-  when it weighs more than the water it can still push aside.
+- **Sinking.** Wet paper gets heavier and lets water in. Fast and broken
+  water soaks it sooner. The boat goes down when it weighs more than the
+  water it can still push aside.
 
-The readout at the top left shows the water's depth and speed and how many
-millimetres the boat draws.
+The readout at the top left shows how deep and how fast the water is under
+the boat and how many millimetres the boat draws.
 
 ## Art
 
@@ -124,9 +151,9 @@ The look is the diorama: soft rounded shapes, wet glossy surfaces and shallow
 focus, so the street reads as a tiny model seen from a child's height. In
 the game that is smooth shading, a rounded curb, glassy see-through water
 that turns to a mirror at a low angle, wet reflections and focus blur. The
-blur and the wet reflections need the Forward+ renderer; on Compatibility the
-picture is the same without them. Setting `water_glassy` to 0 in the tuning
-file brings back the chunky flat-shaded water.
+water surface is drawn straight from the simulation: its height, its slope,
+ripples that ride the real current, a cross-hatch of standing waves where it
+is shooting, and white water where it is breaking.
 
 `art/blender/build_scene.py` builds the gutter in Blender at true size. It
 rendered the three looks the diorama was chosen from:
@@ -150,14 +177,14 @@ in that folder are ready but not placed yet.
 | --- | --- |
 | `tuning/` | The one tuning resource and its script |
 | `street/` | The block: curb, gutter, road and pothole, built in code along a curve |
-| `water/` | The flow field, the water surface and shader, and the debug arrows |
+| `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
 | `boat/` | Floating bodies and boat materials |
 | `storm/` | The storm clock, the rain and the lightning |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `kid/` | The player: blowing, and rocks set down in the gutter |
-| `obstacles/` | Everything in the table above, and how each bends the flow |
+| `obstacles/` | Everything in the table above, and what each does to the bed |
 | `debris/` | Floating junk and the spawner that feeds it in |
-| `scenery/` | Houses, flowers, streetlamps, the sky and weather, and the frogs |
+| `scenery/` | Houses, flowers, streetlamps, the sky and weather, the frogs and the passing car |
 | `art/` | The Blender scene script, the saved scene and the exported models |
 | `camera/` | The camera that runs beside the boat |
 | `game/` | The main scene and the thin game loop |
@@ -169,16 +196,28 @@ These need the Godot executable on your path as `godot`.
 
 ```
 godot --headless --path . --import
-godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
+godot --path . --resolution 320x180 --fixed-fps 120 -s tools/water_check.gd -- 0.5 20
+godot --path . --resolution 320x180 --fixed-fps 60 -s tools/sim_check.gd -- 0.7 120
 ```
 
-The first imports the project and reports script errors. The second runs one
-boat down the block with no window, with the storm held at 0.7 for up to 120
-seconds of game time, and prints how the run ended. Put `cycle` in place of
-holding the storm still to let it rise and fall by its curve. Add `detail` after the
-numbers for a line every second, `poke` to clear the leaf dam as the boat
-reaches it (without it the dam stays shut), or `hold` to keep carrying the
-boat back upstream so you can time how long it takes to soak and sink.
+The first imports the project and reports script errors. It can run with no
+display. The other two open a small window, because the water simulation
+needs the graphics card (on a machine with no display, put `xvfb-run -a` in
+front and add `--disable-render-loop`).
+
+The second runs the water alone with the storm held at 0.5 for 20 seconds
+and prints a table, one line for each metre of gutter: depth, speed, how
+wide the water has spread, and whether it is shooting or slow (Froude above
+or below 1). Add `poke` to pull the leaf dam apart halfway through, or
+`every 5` to print the table every 5 seconds.
+
+The third runs one boat down the block with the storm held at 0.7 for up to
+120 seconds of game time, and prints how the run ended. Put `cycle` in place
+of holding the storm still to let it rise and fall by its curve. Add
+`detail` after the numbers for a line every second, `poke` to clear the leaf
+dam as the boat reaches it (without it the dam stays shut), or `hold` to
+keep carrying the boat back upstream so you can time how long it takes to
+soak and sink.
 
 ## Build order
 
@@ -199,5 +238,12 @@ After milestone one:
 - [x] Water and floating in real units at true scale
 - [x] Art direction chosen: the diorama look, now in the game
 - [x] Steering by breath and by rocks set down in the gutter (the stick is gone)
+- [x] Real water: a shallow water simulation in place of the scripted current
+- [x] World effects that come out of that water: backwater, dam break, waterfall, pooling, standing waves, a drain grate
+- [x] Passing cars that throw a wave at the gutter
+- [x] Rocks as real dams
+- [ ] More world effects: wind gusts, a burst pipe, a second car lane, things washed in off the road
+- [ ] Several gutters to work through, each with its own shape and trouble
+- [ ] Ship building from small found parts: twigs, matchsticks, bottle caps, string
+- [ ] Damage, and the report at the end of a run: what broke, what held, what to replace
 - [ ] Bring the Blender props (leaves, can, hydrant, houses, trees) into the game
-- [ ] Ship building

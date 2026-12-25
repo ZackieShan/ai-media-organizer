@@ -90,7 +90,8 @@ func to_world(distance: float, offset: float, height: float = 0.0) -> Vector3:
 ## Height of the ground above the gutter's deepest line, at this offset from the curb.
 func profile_height(offset: float) -> float:
 	if offset < 0.0:
-		return tuning.curb_height
+		# The sidewalk tips gently toward the street, so it sheds water.
+		return tuning.curb_height - offset * tuning.sidewalk_slope
 	if offset < tuning.channel_offset:
 		return tuning.curb_fillet_height * (1.0 - offset / tuning.channel_offset)
 	if offset < tuning.pan_width:
@@ -257,7 +258,7 @@ func _build_mesh() -> void:
 	shape.set_faces(faces)
 	_collision.shape = shape
 
-	_add_lawn(surface, to_local_space, -tuning.sidewalk_width, curb_top, -1.0)
+	_add_lawn(surface, to_local_space, -tuning.sidewalk_width, profile_height(-tuning.sidewalk_width), -1.0)
 	_add_lawn(surface, to_local_space, tuning.road_width + tuning.sidewalk_width, far_walk, 1.0)
 
 	var material: StandardMaterial3D = StandardMaterial3D.new()
@@ -277,8 +278,8 @@ func _section(fine: bool) -> Array[Vector2]:
 	var road_edge: float = profile_height(tuning.road_width)
 	var far_walk: float = road_edge + tuning.curb_height
 	var section: Array[Vector2] = [
-		Vector2(-tuning.sidewalk_width, curb_top),
-		Vector2(-0.16, curb_top),
+		Vector2(-tuning.sidewalk_width, profile_height(-tuning.sidewalk_width)),
+		Vector2(-0.16, profile_height(-0.16)),
 		Vector2(0.0, curb_top),
 		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
 		Vector2(0.0, tuning.curb_fillet_height),

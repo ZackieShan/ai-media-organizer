@@ -52,37 +52,15 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return tuning.rock_reach
+	return tuning.rock_radius * 2.0
 
 
 func reach_downstream() -> float:
-	return tuning.rock_wake + 0.1
+	return tuning.rock_radius * 2.0
 
 
-func shape_flow(along: float, offset: float, cell: FlowCell) -> void:
-	var radius: float = tuning.rock_radius
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 	var side: float = offset - course.y
-	var across: float = absf(side)
-	if across > tuning.rock_spread + radius * 4.0:
-		return
-	# Nothing flows through the rock itself, and a slack wake trails behind it.
-	var blocked: float = 1.0 - smoothstep(radius * 0.6, radius * 1.7, sqrt(along * along + side * side))
-	var wake: float = (
-		ramp(along, 0.0, radius)
-		* (1.0 - ramp(along, radius, tuning.rock_wake))
-		* (1.0 - smoothstep(radius * 0.8, radius * 2.4, across))
-	)
-	cell.speed_scale *= lerpf(1.0, 0.08, maxf(blocked, wake * tuning.rock_slack))
-	cell.roughness += tuning.rock_roughness * wake
-	# What cannot go through goes round, faster, down both flanks.
-	var flank: float = bump(along, radius, radius * 4.0) * bump(across, radius * 2.2, radius * 2.0)
-	cell.speed_scale *= 1.0 + tuning.rock_squeeze * flank
-	# The water parts ahead of the rock and closes in again behind it.
-	var near: float = 1.0 - smoothstep(radius, tuning.rock_spread, across)
-	var parting: float = ramp(along, -tuning.rock_reach, -radius * 0.5) * (1.0 - ramp(along, 0.0, radius * 2.5))
-	var closing: float = ramp(along, radius, radius * 3.0) * (1.0 - ramp(along, radius * 3.0, tuning.rock_wake))
-	var away: float = 1.0 if side >= 0.0 else -1.0
-	cell.side_push += away * near * tuning.rock_turn * (parting - 0.35 * closing)
-	# It piles up a little in front and drops away behind.
-	var pile: float = bump(along, -radius * 1.5, radius * 3.0) * (1.0 - smoothstep(radius, radius * 4.0, across))
-	cell.depth_scale *= 1.0 + tuning.rock_backup * (pile - 0.6 * wake)
+	var from_middle: float = sqrt(along * along + side * side) / (tuning.rock_radius * 1.15)
+	if from_middle < 1.0:
+		cell.rise += tuning.rock_radius * 1.3 * (1.0 - from_middle * from_middle)

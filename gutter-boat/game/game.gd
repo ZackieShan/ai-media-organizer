@@ -140,19 +140,21 @@ func _readout_text() -> String:
 		clock = "the rain has stopped"
 	elif not _storm.auto:
 		clock = "held"
-	var lines: String = "Storm %.2f, %s   water %.1f cm deep, %.2f m/s   %d fps" % [
+	var lines: String = "Storm %.2f, %s   %d fps%s" % [
 		_storm.intensity,
 		clock,
-		_water.channel_depth() * 100.0,
-		_water.channel_speed(),
 		int(Engine.get_frames_per_second()),
+		"" if _water.simulated else "   WATER NOT SIMULATED: needs the Forward+ or Mobile renderer",
 	]
 	if _boat != null:
-		lines += "\n%s   %.1f of %.0f m   %.2f m/s   draws %.1f mm   soggy %d%%   junk afloat: %d   boats down the drain: %d" % [
+		var under: FlowSample = _water.sample(_boat.global_position)
+		lines += "\n%s   %.1f of %.0f m   %.2f m/s on water %.1f cm deep running %.2f m/s   draws %.1f mm   soggy %d%%   junk afloat: %d   boats down the drain: %d" % [
 			_boat.material.display_name,
 			_boat.course.x,
 			_street.length,
 			_boat.linear_velocity.length(),
+			under.depth * 100.0,
+			under.velocity.length(),
 			_boat.draft * 1000.0,
 			int(round(_boat.sogginess * 100.0)),
 			_debris.count(),

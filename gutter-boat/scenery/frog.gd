@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 		State.JUMPING_IN:
 			if _hop():
 				# Plop. The ring it makes shoves whatever is floating nearby.
-				flow.poke(_to)
+				flow.splash(_to, 0.06, 0.008)
 				_state = State.SWIMMING
 				_clock = 0.0
 		State.SWIMMING:

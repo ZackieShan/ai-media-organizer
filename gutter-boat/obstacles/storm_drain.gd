@@ -1,8 +1,9 @@
 class_name StormDrain
 extends FlowObstacle
 ## The storm drain at the end of the block: an opening in the curb that
-## swallows the water, and any boat that reaches it. The street builds the
-## opening. This pulls the water in toward it and reports what goes down.
+## swallows the water, and any boat that reaches it. The bed falls away into
+## the opening, so the water turns in and pours down it, and this reports
+## what goes down with it.
 
 ## A floating body has reached the opening.
 signal swallowed(body: Node3D)
@@ -35,24 +36,20 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return 0.5
+	return 0.1
 
 
 func reach_downstream() -> float:
-	return street.length - street.drain_start() + 0.5
+	return street.drain_end() - street.drain_start() + 0.1
 
 
-func shape_flow(along: float, _offset: float, cell: FlowCell) -> void:
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 	var span: float = street.drain_end() - street.drain_start()
-	# Everything is drawn in toward the curb, harder the closer it gets.
-	var slowed: float = lerpf(1.0, 0.3, ramp(along, 0.0, span))
-	cell.side_push -= tuning.drain_pull * ramp(along, -0.4, span * 0.5) * slowed
-	if along <= 0.0:
+	if along < 0.0 or along > span or offset >= 0.0:
 		return
-	# Across the opening the water pours away: slower, thinner, churning.
-	cell.speed_scale *= slowed
-	cell.depth_scale *= 1.0 - ramp(along, span * 0.35, span)
-	cell.roughness += 0.6 * bump(along, span * 0.4, span * 0.5)
+	# Inside the curb the ground drops into the throat of the drain.
+	cell.rise -= tuning.curb_height + tuning.drain_throat_drop
+	cell.drain += tuning.drain_rate
 
 
 func _on_mouth_body_entered(body: Node3D) -> void:

@@ -3,9 +3,9 @@ extends FlowObstacle
 ## Water joining the gutter from the curb side. A garden hose somebody left
 ## running gives the same small stream whatever the weather, so it matters
 ## most when the rain has nearly stopped. A pipe through the curb carries
-## roof water, so it gushes in a downpour and drips in a drizzle. Both make
-## the gutter deeper and faster from there on down, and both shove whatever
-## floats past out toward the road.
+## roof water, so it gushes in a downpour and drips in a drizzle. Both are
+## real water poured into the gutter where the stream lands: it spreads,
+## pushes out from the curb, and makes the gutter deeper from there on down.
 
 enum Kind { HOSE, CURB_PIPE }
 
@@ -52,7 +52,6 @@ func _process(_delta: float) -> void:
 	var strength: float = _strength()
 	if absf(strength - _gush) > 0.04:
 		_set_gush(strength)
-		flow_changed.emit(self)
 
 
 func distance() -> float:
@@ -60,30 +59,25 @@ func distance() -> float:
 
 
 func reach_upstream() -> float:
-	return 0.5
+	return 0.1
 
 
 func reach_downstream() -> float:
-	return 1.2
+	return 0.5
 
 
-func inflow(storm_strength: float) -> float:
+func shape_bed(along: float, offset: float, cell: BedCell) -> void:
+	# The patch of gutter the stream lands on.
+	var throw: float = tuning.inflow_throw * (0.35 if kind == Kind.HOSE else 1.0)
+	if along < 0.05 or along > 0.25 or offset < 0.02 or offset > 0.02 + throw:
+		return
+	var area: float = 0.2 * throw
 	if kind == Kind.HOSE:
-		return tuning.hose_depth
-	return tuning.pipe_depth * storm_strength
-
-
-func inflow_mix() -> float:
-	return 0.8
-
-
-func shape_flow(along: float, offset: float, cell: FlowCell) -> void:
-	# Where the stream lands it churns the water and shoves it out from the curb.
-	var landing: float = (
-		bump(along, 0.2, 0.55) * (1.0 - ramp(offset, 0.2, 0.2 + tuning.inflow_throw)) * maxf(_gush, 0.0)
-	)
-	cell.roughness += tuning.inflow_roughness * landing
-	cell.side_push += tuning.inflow_push * landing
+		cell.source += tuning.hose_flow * 0.001 / area
+		cell.push = Vector2(0.0, tuning.inflow_push * 0.4)
+	else:
+		cell.storm_source += tuning.pipe_flow * 0.001 / area
+		cell.push = Vector2(0.0, tuning.inflow_push)
 
 
 func _strength() -> float:
