@@ -501,6 +501,44 @@ extends Resource
 ## The gutters to work through, in order.
 @export var gutters: Array[Gutter] = []
 
+@export_group("Wind")
+## How long after the storm starts before the first gust.
+@export_range(0.0, 120.0, 1.0, "suffix:s") var wind_first_wait: float = 18.0
+## Time between gusts in a drizzle and in a downpour.
+@export_range(1.0, 120.0, 1.0, "suffix:s") var wind_gap_drizzle: float = 30.0
+@export_range(1.0, 120.0, 1.0, "suffix:s") var wind_gap_downpour: float = 9.0
+## How long a gust lasts.
+@export_range(0.5, 20.0, 0.1, "suffix:s") var wind_gust_min: float = 2.5
+@export_range(0.5, 20.0, 0.1, "suffix:s") var wind_gust_max: float = 5.0
+## How fast the air moves down at boat height at the peak of a gust.
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wind_speed_drizzle: float = 0.8
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var wind_speed_downpour: float = 3.0
+
+@export_group("Fire hydrant")
+@export_range(0.0, 200.0, 0.1, "suffix:m") var hydrant_distance: float = 25.0
+## How far back from the curb it stands.
+@export_range(0.2, 2.0, 0.01, "suffix:m") var hydrant_setback: float = 0.5
+## How much water comes out of it.
+@export_range(0.0, 30.0, 0.1, "suffix:L/s") var hydrant_flow: float = 6.0
+## How fast the jet leaves the nozzle.
+@export_range(0.5, 8.0, 0.1, "suffix:m/s") var hydrant_jet_speed: float = 1.9
+## How hard the jet drags the water it lands in along with it.
+@export_range(0.0, 60.0, 0.5, "suffix:/s") var hydrant_shove: float = 12.0
+## How far through the storm it lets go by itself.
+@export_range(0.0, 1.0, 0.01) var hydrant_burst_at: float = 0.3
+## How long it runs once it has.
+@export_range(1.0, 120.0, 1.0, "suffix:s") var hydrant_burst_length: float = 22.0
+
+@export_group("Burst water main")
+@export_range(0.0, 200.0, 0.1, "suffix:m") var main_distance: float = 30.5
+## How far out in the road the break is.
+@export_range(0.3, 1.7, 0.01, "suffix:m") var main_offset: float = 1.15
+@export_range(0.05, 0.5, 0.01, "suffix:m") var main_radius: float = 0.2
+## How much water wells out of it, storm or no storm.
+@export_range(0.0, 20.0, 0.1, "suffix:L/s") var main_flow: float = 4.0
+## How far the road has heaved up round the break.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var main_heave: float = 0.025
+
 @export_group("Nudging")
 ## How many times in a run the kid can lift a stranded boat back into the water.
 @export_range(0, 10, 1) var nudge_count: int = 3

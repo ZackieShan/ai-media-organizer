@@ -177,12 +177,13 @@ point_count = 5
 [sub_resource type="Resource" id="Gutter_home"]
 script = ExtResource("4_gutter")
 display_name = "Our street"
-blurb = "A bit of everything. A heap of leaves, an old tire, the neighbour's driveway, and the storm drain at the bottom."
+blurb = "A bit of everything. A heap of leaves, an old tire, the neighbour's driveway, a fire hydrant that does not hold, and the storm drain at the bottom."
+without = Array[StringName]([&"BurstMain"])
 
 [sub_resource type="Resource" id="Gutter_hill"]
 script = ExtResource("4_gutter")
 display_name = "The hill"
-blurb = "Steep and fast. The water is thin and quick, it stands up in waves over every crack, and the driveway is a proper drop. Things get knocked off here."
+blurb = "Steep and fast. The water is thin and quick, it stands up in waves over every crack, and the driveway is a proper drop, and a water main has burst in the road. Gusty. Things get knocked off here."
 path = SubResource("Curve_hill")
 changes = Dictionary[StringName, Variant]({
 &"crack_distances": PackedFloat32Array(6.5, 15.5, 33.0),
@@ -198,14 +199,17 @@ changes = Dictionary[StringName, Variant]({
 &"grate_distance": 36.0,
 &"frog_distances": PackedFloat32Array(4.0, 17.0, 31.0),
 &"storm_length": 150.0,
-&"car_first_wait": 20.0
+&"car_first_wait": 20.0,
+&"main_distance": 30.5,
+&"wind_speed_downpour": 4.0,
+&"wind_gap_downpour": 7.0
 })
-without = Array[StringName]([&"LeafDam", &"Hose"])
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant"])
 
 [sub_resource type="Resource" id="Gutter_low"]
 script = ExtResource("4_gutter")
 display_name = "The bottom road"
-blurb = "Where all the water ends up. Nearly flat, so it is slow, deep and wide, the leaves dam it right across, and it is the busy road: every car throws a wave at the curb."
+blurb = "Where all the water ends up. Nearly flat, so it is slow, deep and wide, the leaves dam it right across, and it is the busy road: every car throws a wave at the curb. The hydrant and a burst main add to it."
 path = SubResource("Curve_low")
 changes = Dictionary[StringName, Variant]({
 &"leaf_dam_distance": 16.0,
@@ -225,7 +229,10 @@ changes = Dictionary[StringName, Variant]({
 &"car_first_wait": 6.0,
 &"car_gap_min": 7.0,
 &"car_gap_max": 15.0,
-&"storm_length": 210.0
+&"storm_length": 210.0,
+&"hydrant_distance": 31.5,
+&"main_distance": 37.0,
+&"main_flow": 5.0
 })
 without = Array[StringName]([&"Tire"])
 

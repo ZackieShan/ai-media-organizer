@@ -58,5 +58,14 @@ func _process(_delta: float) -> void:
 	)
 
 
+## Leans the rain over in a wind.
+func lean(wind: Vector3) -> void:
+	var fall: ParticleProcessMaterial = process_material as ParticleProcessMaterial
+	if fall == null:
+		return
+	var drift: Vector3 = wind / maxf(tuning.rain_speed, 0.1)
+	fall.direction = Vector3(tuning.rain_slant + drift.x, -1.0, tuning.rain_slant * 0.4 + drift.z).normalized()
+
+
 func _follow_storm() -> void:
 	amount_ratio = lerpf(tuning.rain_drizzle_share, 1.0, storm.intensity)

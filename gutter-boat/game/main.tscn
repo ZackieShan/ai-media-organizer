@@ -25,6 +25,9 @@
 [ext_resource type="Script" path="res://scenery/car.gd" id="23_car"]
 [ext_resource type="Script" path="res://bench/build_bench.gd" id="24_bench"]
 [ext_resource type="Script" path="res://game/run_report.gd" id="25_report"]
+[ext_resource type="Script" path="res://storm/wind.gd" id="26_wind"]
+[ext_resource type="Script" path="res://obstacles/hydrant.gd" id="27_hydrant"]
+[ext_resource type="Script" path="res://obstacles/burst_main.gd" id="28_main"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_day"]
 sky_top_color = Color(0.3, 0.55, 0.9, 1)
@@ -165,6 +168,24 @@ tuning = ExtResource("2_tuning")
 street = NodePath("../Street")
 flow = NodePath("../Water")
 index = 2
+
+[node name="Wind" type="Node3D" parent="." node_paths=PackedStringArray("flow", "storm")]
+script = ExtResource("26_wind")
+tuning = ExtResource("2_tuning")
+flow = NodePath("../Water")
+storm = NodePath("../Storm")
+
+[node name="Hydrant" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow", "storm")]
+script = ExtResource("27_hydrant")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+flow = NodePath("../Water")
+storm = NodePath("../Storm")
+
+[node name="BurstMain" type="Node3D" parent="." node_paths=PackedStringArray("street")]
+script = ExtResource("28_main")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
 
 [node name="Car" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow", "storm")]
 script = ExtResource("23_car")

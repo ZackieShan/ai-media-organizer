@@ -120,7 +120,17 @@ void main() {
 
 	// Most of the street is dry most of the time. Dry ground with dry
 	// ground all round it and nothing arriving stays dry.
-	if (max(max(max(here.x, west.x), max(east.x, south.x)), north.x) <= p.dry && feed <= 0.0 && p.brush_count < 0.5) {
+	vec2 place = vec2((float(at.x) + 0.5) * p.dx, p.offset_min + (float(at.y) + 0.5) * p.dy);
+	// Is anything being poured or stirred here this step?
+	bool brushed = false;
+	for (int i = 0; i < BRUSHES; i++) {
+		if (float(i) >= p.brush_count) {
+			break;
+		}
+		vec2 from_brush = (place - p.brush_place[i].xy) / p.brush_place[i].zw;
+		brushed = brushed || dot(from_brush, from_brush) < 1.0;
+	}
+	if (max(max(max(here.x, west.x), max(east.x, south.x)), north.x) <= p.dry && feed <= 0.0 && !brushed) {
 		imageStore(state_out, at, vec4(0.0));
 		return;
 	}
@@ -170,7 +180,6 @@ void main() {
 	}
 
 	// Passing things: the wash from a car's tyre, a frog jumping in.
-	vec2 place = vec2((float(at.x) + 0.5) * p.dx, p.offset_min + (float(at.y) + 0.5) * p.dy);
 	float stirred = 0.0;
 	for (int i = 0; i < BRUSHES; i++) {
 		if (float(i) >= p.brush_count) {

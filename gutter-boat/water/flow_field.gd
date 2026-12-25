@@ -44,6 +44,8 @@ var rows: int = 0
 ## Offset from the curb of the first row of cells. Negative: a strip of sidewalk is included.
 var offset_min: float = 0.0
 ## True when the water is really being simulated.
+## The wind blowing over the whole street right now, set by the Wind node.
+var gust: Vector3 = Vector3.ZERO
 var simulated: bool = false
 ## The water as a texture, for drawing: depth, depth times speed along,
 ## depth times speed across, foam.
@@ -321,6 +323,10 @@ func clear_wind() -> void:
 ## How fast the air is moving at a world position. A breath is a narrow jet
 ## that widens and slows as it goes, and is spent a short way out.
 func air_velocity(at: Vector3) -> Vector3:
+	return gust + _breath_at(at)
+
+
+func _breath_at(at: Vector3) -> Vector3:
 	var speed: float = _wind_velocity.length()
 	if speed < 0.001:
 		return Vector3.ZERO
