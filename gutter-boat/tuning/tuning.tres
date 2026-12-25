@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://tuning/tuning.gd" id="1_tuning"]
 [ext_resource type="Script" path="res://boat/boat_material.gd" id="2_material"]
 [ext_resource type="Script" path="res://boat/boat_part.gd" id="3_part"]
+[ext_resource type="Script" path="res://gutter/gutter.gd" id="4_gutter"]
 
 [sub_resource type="Resource" id="Material_test_block"]
 script = ExtResource("2_material")
@@ -156,6 +157,77 @@ sail_area = 0.0028
 color = Color(0.86, 0.45, 0.14, 1)
 pocket = 2
 
+[sub_resource type="Curve3D" id="Curve_hill"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.5, 0.3, 4.333, -0.5, -0.3, -4.333, 0, 2.6, 0, -0.2, 0.2917, 4.5, 0.2, -0.2917, -4.5, -1.5, 1.7, -13, -0.2167, 0.2833, 4.5, 0.2167, -0.2833, -4.5, 1.2, 0.85, -27, 0.4667, 0.2833, 4.333, -0.4667, -0.2833, -4.333, -0.2, 0, -40),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Curve_low"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.5333, 0.01667, 3.333, 0.5333, -0.01667, -3.333, 0, 0.2, 0, -0.3167, 0.01667, 3.5, 0.3167, -0.01667, -3.5, 1.6, 0.15, -10, 0.3667, 0.0175, 3.667, -0.3667, -0.0175, -3.667, 1.9, 0.1, -21, 0.55, 0.01667, 3.333, -0.55, -0.01667, -3.333, -0.6, 0.045, -32, 0.2667, 0.015, 3, -0.2667, -0.015, -3, -1.4, 0, -41),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_home"]
+script = ExtResource("4_gutter")
+display_name = "Our street"
+blurb = "A bit of everything. A heap of leaves, an old tire, the neighbour's driveway, and the storm drain at the bottom."
+
+[sub_resource type="Resource" id="Gutter_hill"]
+script = ExtResource("4_gutter")
+display_name = "The hill"
+blurb = "Steep and fast. The water is thin and quick, it stands up in waves over every crack, and the driveway is a proper drop. Things get knocked off here."
+path = SubResource("Curve_hill")
+changes = Dictionary[StringName, Variant]({
+&"crack_distances": PackedFloat32Array(6.5, 15.5, 33.0),
+&"gravel_distance": 10.5,
+&"gravel_length": 2.6,
+&"gravel_height": 0.016,
+&"pothole_distance": 23.0,
+&"dip_distance": 19.0,
+&"dip_drop": 0.09,
+&"tire_distance": 28.5,
+&"pipe_distance": 12.5,
+&"pipe_flow": 2.0,
+&"grate_distance": 36.0,
+&"frog_distances": PackedFloat32Array(4.0, 17.0, 31.0),
+&"storm_length": 150.0,
+&"car_first_wait": 20.0
+})
+without = Array[StringName]([&"LeafDam", &"Hose"])
+
+[sub_resource type="Resource" id="Gutter_low"]
+script = ExtResource("4_gutter")
+display_name = "The bottom road"
+blurb = "Where all the water ends up. Nearly flat, so it is slow, deep and wide, the leaves dam it right across, and it is the busy road: every car throws a wave at the curb."
+path = SubResource("Curve_low")
+changes = Dictionary[StringName, Variant]({
+&"leaf_dam_distance": 16.0,
+&"leaf_dam_width": 1.7,
+&"leaf_dam_height": 0.13,
+&"hose_distance": 6.0,
+&"hose_flow": 0.4,
+&"pipe_distance": 20.0,
+&"pipe_flow": 2.5,
+&"gravel_distance": 26.0,
+&"pothole_distance": 9.5,
+&"dip_distance": 34.0,
+&"dip_drop": 0.04,
+&"crack_distances": PackedFloat32Array(12.0, 29.5),
+&"grate_distance": 23.5,
+&"frog_distances": PackedFloat32Array(5.0, 14.5, 27.0),
+&"car_first_wait": 6.0,
+&"car_gap_min": 7.0,
+&"car_gap_max": 15.0,
+&"storm_length": 210.0
+})
+without = Array[StringName]([&"Tire"])
+
 [resource]
 script = ExtResource("1_tuning")
 storm_curve = SubResource("Curve_storm")
@@ -166,6 +238,7 @@ rubber_ball = SubResource("Material_rubber_ball")
 soda_can = SubResource("Material_soda_can")
 paper_cup = SubResource("Material_paper_cup")
 rubber_duck = SubResource("Material_rubber_duck")
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_hill"), SubResource("Gutter_low")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),

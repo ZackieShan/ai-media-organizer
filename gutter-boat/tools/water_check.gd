@@ -54,8 +54,8 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_elapsed += delta
 	_ticks += 1
-	var dam: LeafDam = _main.get_node("LeafDam")
-	if _poke and not dam.is_cleared() and _elapsed >= _time_limit * 0.5:
+	var dam: LeafDam = _main.get_node_or_null("LeafDam")
+	if _poke and dam != null and not dam.is_cleared() and _elapsed >= _time_limit * 0.5:
 		dam.poke(dam.global_position)
 		print("pulled the leaf dam apart at %.1f s" % _elapsed)
 	if _every > 0.0 and _elapsed >= _next_table:

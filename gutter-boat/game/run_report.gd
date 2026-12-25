@@ -33,10 +33,10 @@ func _ready() -> void:
 
 
 ## Shows what became of a boat.
-func show_run(ship: ShipLog, outcome: String) -> void:
+func show_run(ship: ShipLog, outcome: String, news: String = "") -> void:
 	_ship = ship
 	_title.text = outcome
-	_text.text = _write(ship)
+	_text.text = _write(ship) if news.is_empty() else "%s\n\n%s" % [news, _write(ship)]
 	visible = true
 	queue_redraw()
 

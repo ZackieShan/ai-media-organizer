@@ -103,6 +103,10 @@ street = NodePath("../Street")
 street = NodePath("../Street")
 index = 1
 
+[node name="CrackThird" parent="." node_paths=PackedStringArray("street") instance=ExtResource("16_crack")]
+street = NodePath("../Street")
+index = 2
+
 [node name="Pothole" parent="." node_paths=PackedStringArray("street") instance=ExtResource("17_pothole")]
 street = NodePath("../Street")
 

@@ -17,6 +17,8 @@ extends Node3D
 signal launch_requested(design: BoatDesign)
 ## The kid would rather fold a paper boat.
 signal paper_boat_requested
+## The kid wants to sail the next gutter along (1) or the one before (-1).
+signal gutter_requested(step: int)
 
 const CARDBOARD: Color = Color(0.72, 0.58, 0.4)
 const LOST_TINT: Color = Color(1.0, 0.15, 0.1)
@@ -44,6 +46,9 @@ var _camera: Camera3D = null
 var _parts: Node3D = null
 var _layer: CanvasLayer = null
 var _stats: Label = null
+var _where: Label = null
+var _earlier: Button = null
+var _later: Button = null
 var _tray: Dictionary[BoatPart, Button] = {}
 
 
@@ -108,6 +113,17 @@ func close() -> void:
 	visible = false
 	_layer.visible = false
 	_camera.current = false
+
+
+## Says which gutter the boat is being built for, and which others are open.
+func show_gutter(gutter: Gutter, index: int, open_count: int) -> void:
+	if gutter == null:
+		_where.text = ""
+	else:
+		_where.text = "Gutter %d of %d open: %s\n%s" % [index + 1, open_count, gutter.display_name, gutter.blurb]
+	_earlier.disabled = index <= 0
+	_later.disabled = index >= open_count - 1
+	_later.text = "Next gutter" if not _later.disabled or tuning.gutters.size() <= open_count else "Next gutter (reach the drain)"
 
 
 ## A new day: the pocket is full again.
@@ -264,7 +280,7 @@ func _build_tray() -> void:
 	)
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	help.offset_left = 60.0
-	help.offset_top = -200.0
+	help.offset_top = 100.0
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -290,7 +306,7 @@ func _build_tray() -> void:
 	side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	side.offset_left = -640.0
 	side.offset_right = -60.0
-	side.offset_top = -260.0
+	side.offset_top = -400.0
 	side.add_theme_constant_override(&"separation", 24)
 	_layer.add_child(side)
 	var go: Button = _button("Launch  (Space)")
@@ -302,6 +318,18 @@ func _build_tray() -> void:
 	var paper: Button = _button("Paper boat  (P)")
 	paper.pressed.connect(func() -> void: paper_boat_requested.emit())
 	side.add_child(paper)
+	_later = _button("Next gutter")
+	_later.pressed.connect(func() -> void: gutter_requested.emit(1))
+	side.add_child(_later)
+	_earlier = _button("Gutter before")
+	_earlier.pressed.connect(func() -> void: gutter_requested.emit(-1))
+	side.add_child(_earlier)
+
+	_where = _label(40, "")
+	_where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_where.position = Vector2(60.0, 330.0)
+	_where.size = Vector2(1000.0, 500.0)
+	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _pick(kind: BoatPart) -> void:

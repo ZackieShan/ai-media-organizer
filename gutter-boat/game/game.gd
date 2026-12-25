@@ -11,8 +11,22 @@ const PIECES: StringName = &"boat_pieces"
 ## The scene launched as the boat. Swap in test_cube.tscn to tune the water with a plain block.
 @export var boat_scene: PackedScene
 
+## Which gutter is being sailed, counting from 0. It outlasts the scene,
+## which is loaded afresh for each gutter.
+static var gutter_index: int = 0
+## How many gutters are open to the kid so far.
+static var gutters_open: int = 1
+## What a change of gutter carries over: the tuning with its own numbers
+## put by, the boat on the bench, and what has gone from the pocket.
+static var _tuning_kept: Tuning = null
+static var _own_numbers: Dictionary[StringName, Variant] = {}
+static var _design_kept: BoatDesign = null
+static var _spent_kept: Dictionary[BoatPart, int] = {}
+
 ## The boat the kid is working on, as laid out on the bench.
 var _design: BoatDesign = null
+## Good news to go at the top of the next report.
+var _news: String = ""
 var _boat: FloatingBody = null
 ## How the current run ended, or empty while it is still going.
 var _outcome: String = ""
@@ -23,7 +37,7 @@ var _boats_down_drain: int = 0
 @onready var _storm: Storm = $Storm
 @onready var _water: FlowField = $Water
 @onready var _arrows: FlowDebugArrows = $Water/DebugArrows
-@onready var _leaf_dam: LeafDam = $LeafDam
+@onready var _leaf_dam: LeafDam = get_node_or_null(^"LeafDam") as LeafDam
 @onready var _drain: StormDrain = $StormDrain
 @onready var _debris: DebrisSpawner = $Debris
 @onready var _kid: Kid = $Kid
@@ -34,12 +48,81 @@ var _boats_down_drain: int = 0
 @onready var _report: RunReport = $Hud/Report
 
 
+func _notification(what: int) -> void:
+	# Before anything in the scene has built itself from the tuning.
+	if what == NOTIFICATION_SCENE_INSTANTIATED:
+		_become_gutter()
+
+
 func _ready() -> void:
 	_drain.swallowed.connect(_on_drain_swallowed)
 	_bench.launch_requested.connect(launch_design)
 	_bench.paper_boat_requested.connect(launch)
-	_design = BoatDesign.starter(tuning)
+	_bench.gutter_requested.connect(change_gutter)
+	_design = _design_kept if _design_kept != null else BoatDesign.starter(tuning)
+	_bench.spent = _spent_kept
 	_open_bench()
+
+
+## The gutter being sailed, or null when the tuning lists none.
+func gutter() -> Gutter:
+	if tuning.gutters.is_empty():
+		return null
+	return tuning.gutters[clampi(gutter_index, 0, tuning.gutters.size() - 1)]
+
+
+## Goes to the gutter this many along from the one being sailed. Only
+## gutters the kid has opened, unless told otherwise.
+func change_gutter(step: int, even_if_shut: bool = false) -> void:
+	var last: int = tuning.gutters.size() if even_if_shut else mini(gutters_open, tuning.gutters.size())
+	var to: int = clampi(gutter_index + step, 0, maxi(last - 1, 0))
+	if to == gutter_index:
+		return
+	gutter_index = to
+	gutters_open = maxi(gutters_open, to + 1)
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null and not _bench.is_open():
+		_design = built.ship.what_is_left([])
+	_design_kept = _bench.design if _bench.is_open() else _design
+	_spent_kept = _bench.spent
+	get_tree().reload_current_scene()
+
+
+## Turns the scene into the gutter being sailed: puts the tuning's own
+## numbers back, sets this gutter's in their place, gives the street its
+## path and takes out what this street does not have.
+func _become_gutter() -> void:
+	if _tuning_kept == null:
+		# The first time through. GUTTER=2 in the environment starts on the
+		# second gutter, for the command line checks.
+		var asked: String = OS.get_environment("GUTTER")
+		if asked.is_valid_int():
+			gutter_index = clampi(asked.to_int() - 1, 0, maxi(tuning.gutters.size() - 1, 0))
+			gutters_open = maxi(gutters_open, gutter_index + 1)
+	_tuning_kept = tuning
+	for number: StringName in _own_numbers:
+		tuning.set(number, _own_numbers[number])
+	_own_numbers.clear()
+	var here: Gutter = gutter()
+	if here != null:
+		for number: StringName in here.changes:
+			_own_numbers[number] = tuning.get(number)
+			tuning.set(number, here.changes[number])
+	# A street has as many cracks as it has places for them.
+	for child: Node in get_children():
+		var crack: Crack = child as Crack
+		if crack != null and crack.index >= tuning.crack_distances.size():
+			remove_child(crack)
+			crack.free()
+	if here == null:
+		return
+	if here.path != null:
+		(get_node(^"Street/GutterPath") as Path3D).curve = here.path
+	for absent: StringName in here.without:
+		var node: Node = get_node_or_null(NodePath(absent))
+		if node != null:
+			remove_child(node)
+			node.free()
 
 
 func _physics_process(_delta: float) -> void:
@@ -71,6 +154,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_P:
 			if not key.echo and _bench.is_open():
 				launch()
+		KEY_BRACKETRIGHT:
+			if not key.echo:
+				change_gutter(1, true)
+		KEY_BRACKETLEFT:
+			if not key.echo:
+				change_gutter(-1, true)
 		KEY_UP:
 			_storm.nudge(1.0)
 		KEY_DOWN:
@@ -117,6 +206,7 @@ func _open_bench() -> void:
 	_kid.active = false
 	_storm.set_physics_process(false)
 	_bench.open(_design, lost)
+	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
 
 
 func _clear_boats() -> void:
@@ -141,7 +231,8 @@ func _put_in(boat: FloatingBody) -> void:
 	if _storm.is_over():
 		# The rain had stopped, so this boat starts a new day.
 		_storm.restart()
-	_leaf_dam.restore()
+	if _leaf_dam != null:
+		_leaf_dam.restore()
 	_boat = boat
 	_boat.tuning = tuning
 	_boat.flow = _water
@@ -167,7 +258,8 @@ func _end_run(outcome: String) -> void:
 	_outcome = outcome
 	var built: BuiltBoat = _boat as BuiltBoat
 	if built != null:
-		_report.show_run(built.ship, outcome)
+		_report.show_run(built.ship, outcome, _news)
+	_news = ""
 
 
 func _on_boat_sank() -> void:
@@ -190,7 +282,15 @@ func _on_drain_swallowed(body: Node3D) -> void:
 		return
 	_boats_down_drain += 1
 	_boat.go_down_drain(_drain.throat())
+	# Getting a boat to the end of a gutter opens the next one.
+	if gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
+		gutters_open += 1
+		_news = "You know the way to %s now. Pick it at the bench." % _lower_first(tuning.gutters[gutter_index + 1].display_name)
 	_end_run("Your boat went down the storm drain.")
+
+
+func _lower_first(text: String) -> String:
+	return text.left(1).to_lower() + text.substr(1)
 
 
 func _toggle_fullscreen() -> void:
@@ -211,7 +311,7 @@ func _message_text() -> String:
 
 func _readout_text() -> String:
 	if _bench.is_open():
-		return "Storm %.2f   %d fps" % [_storm.intensity, int(Engine.get_frames_per_second())]
+		return "Storm %.2f   %d fps   [ and ] any gutter" % [_storm.intensity, int(Engine.get_frames_per_second())]
 	var clock: String = "%s of %s" % [_minutes(_storm.elapsed), _minutes(tuning.storm_length)]
 	if _storm.is_over():
 		clock = "the rain has stopped"

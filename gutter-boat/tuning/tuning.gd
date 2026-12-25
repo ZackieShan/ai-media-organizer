@@ -497,6 +497,10 @@ extends Resource
 ## How many times a second each arrow is refreshed.
 @export_range(1.0, 60.0, 1.0, "suffix:Hz") var arrow_refresh_rate: float = 20.0
 
+@export_group("Gutters")
+## The gutters to work through, in order.
+@export var gutters: Array[Gutter] = []
+
 @export_group("Ship building")
 ## Everything a boat can be built from. Each one is a BoatPart: add a new
 ## one here and it turns up on the build bench.

@@ -46,6 +46,7 @@ At the build bench:
 | Drag a part off the cardboard | Put it back in your pocket |
 | Click a red outline | Put a new part where one was lost |
 | Space, or Launch | Put the boat in the water |
+| Next gutter, Gutter before | Take the boat on the bench to another gutter you have opened |
 | P, or Paper boat | Fold a paper boat and launch that |
 
 | Key | What it does |
@@ -59,6 +60,7 @@ Debug keys, for feeling out the water:
 | Up / Down | Step the storm up or down and hold it there |
 | T | Hold the storm clock, or set it running again |
 | F1 | Show or hide the flow arrows |
+| [ and ] | Go to the gutter before or after, opened or not |
 
 ## A run
 
@@ -74,6 +76,24 @@ strands or goes down the storm drain at the end of the block. Then the
 report tells you how it went, and Space takes what is left of the boat back
 to the bench. Once the rain has stopped, Space starts a new day with a full
 pocket.
+
+## The gutters
+
+There are three gutters to work through. Getting a boat to the storm drain
+at the bottom of one opens the next, and you carry the boat on your bench
+from one to the other. What is open is kept until you close the game.
+
+| Gutter | What it is like |
+| --- | --- |
+| Our street | A bit of everything, on a gentle slope. The heap of leaves, the tire, the driveway, the storm drain |
+| The hill | Three times as steep. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a stronger curb pipe, no leaf dam. Boats get hung up and knocked about |
+| The bottom road | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, and a car comes by every ten seconds or so to throw a wave at the curb |
+
+A gutter is data: an entry under Gutters in the tuning resource, with a
+name, a path for the curb to follow, the tuning numbers that are different
+on that street (where each thing is, how steep the drop, how long the
+storm, how often the cars) and a list of things that street does not have.
+A new gutter is a new entry there.
 
 ## Building a boat
 
@@ -290,6 +310,9 @@ dam as the boat reaches it (without it the dam stays shut), or `hold` to
 keep carrying the boat back upstream so you can time how long it takes to
 soak and sink.
 
+Both run on the first gutter. Set `GUTTER=2` or `GUTTER=3` in the
+environment to run them, or the game, on another.
+
 ## Build order
 
 - [x] 1. Flow field, drawn with debug arrows
@@ -314,7 +337,8 @@ After milestone one:
 - [x] Passing cars that throw a wave at the gutter
 - [x] Rocks as real dams
 - [ ] More world effects: wind gusts, a burst pipe, a second car lane, things washed in off the road
-- [ ] Several gutters to work through, each with its own shape and trouble
+- [x] Several gutters to work through, each with its own shape and trouble
+- [ ] More gutters, a night one among them, and things only one gutter has
 - [x] Ship building from small found parts: twigs, matchsticks, lolly sticks, bottle caps, corks, a leaf sail
 - [x] Damage, and the report at the end of a run: what broke, what held, what to replace
 - [ ] More to build with: string you tie yourself, foil, a paper sail, things found along the gutter

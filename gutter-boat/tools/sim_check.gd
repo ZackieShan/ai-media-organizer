@@ -56,8 +56,8 @@ func _physics_process(delta: float) -> bool:
 	var outcome: String = _main.get("_outcome")
 	if not outcome.is_empty():
 		return _finish("\"%s\" at %.1f m, soggy %d%%" % [outcome, boat.course.x, int(boat.sogginess * 100.0)])
-	var dam: LeafDam = _main.get_node("LeafDam")
-	if _poke and not dam.is_cleared() and boat.course.x > dam.distance() - 1.5:
+	var dam: LeafDam = _main.get_node_or_null("LeafDam")
+	if _poke and dam != null and not dam.is_cleared() and boat.course.x > dam.distance() - 1.5:
 		dam.poke(dam.global_position)
 		print("  poked the leaf dam clear at %.1f s" % _elapsed)
 	if _hold and boat.course.x > 30.0:
