@@ -10,15 +10,20 @@ extends Node3D
 
 ## Spacing of the lookup table that turns a distance into a position.
 const FRAME_STEP: float = 0.1
+## Size of the small facets the pothole is cut from.
+const PIT_GRAIN: float = 0.07
 
 @export var tuning: Tuning
-@export var sidewalk_color: Color = Color(0.66, 0.6, 0.5)
-@export var curb_color: Color = Color(0.74, 0.68, 0.57)
-@export var gutter_color: Color = Color(0.46, 0.42, 0.42)
-@export var road_color: Color = Color(0.27, 0.24, 0.32)
-@export var lawn_color: Color = Color(0.5, 0.6, 0.22)
-@export var driveway_color: Color = Color(0.58, 0.56, 0.6)
-@export var drain_color: Color = Color(0.04, 0.03, 0.06)
+@export var sidewalk_color: Color = Color(0.36, 0.35, 0.4)
+@export var curb_color: Color = Color(0.43, 0.42, 0.47)
+@export var gutter_color: Color = Color(0.22, 0.21, 0.26)
+@export var road_color: Color = Color(0.12, 0.12, 0.17)
+@export var lawn_color: Color = Color(0.1, 0.2, 0.13)
+@export var driveway_color: Color = Color(0.29, 0.29, 0.35)
+@export var pothole_color: Color = Color(0.035, 0.035, 0.05)
+@export var drain_color: Color = Color(0.01, 0.01, 0.02)
+## How shiny the wet street is. Lower is shinier.
+@export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.42
 ## Width of the bumpy lawn built behind each sidewalk.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
@@ -106,9 +111,25 @@ func bed_offset(distance: float) -> float:
 	return end_rise + tuning.dip_drop * maxf(1.0 + before / tuning.dip_ramp_length, 0.0)
 
 
+## How far the pothole sinks the ground below the street's smooth shape at
+## this spot. Zero everywhere outside it.
+func pit_depth(distance: float, offset: float) -> float:
+	var along: float = (distance - tuning.pothole_distance) / (tuning.pothole_length * 0.5)
+	if absf(along) >= 1.35:
+		return 0.0
+	var across: float = (offset - tuning.pothole_offset) / (tuning.pothole_width * 0.5)
+	if absf(across) >= 1.35:
+		return 0.0
+	# A ragged outline, not a neat oval.
+	var angle: float = atan2(across, along)
+	var edge: float = 1.0 + 0.2 * sin(angle * 3.0 + 1.3) + 0.1 * sin(angle * 7.0)
+	var from_middle: float = sqrt(along * along + across * across) / edge
+	return tuning.pothole_depth * (1.0 - smoothstep(0.45, 1.0, from_middle))
+
+
 ## World height of the ground at this spot.
 func ground_height(distance: float, offset: float) -> float:
-	return position_at(distance).y + profile_height(offset)
+	return position_at(distance).y + profile_height(offset) - pit_depth(distance, offset)
 
 
 func _lookup(table: PackedVector3Array, distance: float) -> Vector3:
@@ -139,27 +160,7 @@ func _bake_frames() -> void:
 
 func _build_mesh() -> void:
 	var curb_top: float = tuning.curb_height
-	var pan_edge: float = profile_height(tuning.pan_width)
-	var road_edge: float = profile_height(tuning.road_width)
-	var far_walk: float = road_edge + tuning.curb_height
-	# The street's cross-section, from the back of the near sidewalk to the
-	# back of the far one, as (offset from curb, height) pairs.
-	var section: Array[Vector2] = [
-		Vector2(-tuning.sidewalk_width, curb_top),
-		Vector2(-0.16, curb_top),
-		Vector2(0.0, curb_top),
-		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
-		Vector2(0.0, tuning.curb_fillet_height),
-		Vector2(tuning.channel_offset, 0.0),
-		Vector2(tuning.pan_width, pan_edge),
-		Vector2(tuning.road_width, road_edge),
-		Vector2(tuning.road_width, far_walk),
-		Vector2(tuning.road_width + tuning.sidewalk_width, far_walk),
-	]
-	var strip_colors: Array[Color] = [
-		sidewalk_color, curb_color, curb_color, curb_color, gutter_color, gutter_color,
-		road_color, curb_color, sidewalk_color,
-	]
+	var far_walk: float = profile_height(tuning.road_width) + tuning.curb_height
 	# The strip of curb face that turns into the dark mouth of the storm drain.
 	var drain_strip: int = 3
 
@@ -169,25 +170,50 @@ func _build_mesh() -> void:
 	var to_local_space: Transform3D = global_transform.affine_inverse()
 	var joints: PackedFloat32Array = _slab_joints()
 	var driveway_from: float = tuning.dip_distance - tuning.driveway_width
+	var pit_reach: float = tuning.pothole_length * 0.7
 	for slab: int in joints.size() - 1:
 		var start: float = joints[slab]
 		var end: float = joints[slab + 1]
-		var shade: float = 1.0 + (slab_contrast if slab % 2 == 0 else -slab_contrast)
 		var middle: float = (start + end) * 0.5
+		var even: bool = int(floorf(middle / tuning.street_segment_length)) % 2 == 0
+		var shade: float = 1.0 + (slab_contrast if even else -slab_contrast)
 		var on_driveway: bool = middle > driveway_from and middle < tuning.dip_distance
 		var at_drain: bool = middle > drain_start() and middle < drain_end()
-		for strip: int in strip_colors.size():
+		# The street's cross-section here, from the back of the near sidewalk
+		# to the back of the far one, as (offset from curb, height) pairs.
+		# Around the pothole it is cut much finer so the hole has a shape.
+		var section: Array[Vector2] = _section(absf(middle - tuning.pothole_distance) < pit_reach)
+		for strip: int in section.size() - 1:
 			var near: Vector2 = section[strip]
 			var far: Vector2 = section[strip + 1]
-			var a: Vector3 = to_local_space * to_world(start, near.x, near.y)
-			var b: Vector3 = to_local_space * to_world(start, far.x, far.y)
-			var c: Vector3 = to_local_space * to_world(end, far.x, far.y)
-			var d: Vector3 = to_local_space * to_world(end, near.x, near.y)
-			var color: Color = strip_colors[strip] * shade
-			if on_driveway and strip < 2:
-				color = driveway_color * shade
-			if at_drain and strip == drain_strip:
-				color = drain_color
+			var sunk: Array[float] = [
+				pit_depth(start, near.x), pit_depth(start, far.x),
+				pit_depth(end, far.x), pit_depth(end, near.x),
+			]
+			var a: Vector3 = to_local_space * to_world(start, near.x, near.y - sunk[0])
+			var b: Vector3 = to_local_space * to_world(start, far.x, far.y - sunk[1])
+			var c: Vector3 = to_local_space * to_world(end, far.x, far.y - sunk[2])
+			var d: Vector3 = to_local_space * to_world(end, near.x, near.y - sunk[3])
+			var across: float = (near.x + far.x) * 0.5
+			var color: Color = road_color
+			if across < -0.16:
+				color = driveway_color if on_driveway else sidewalk_color
+			elif across <= 0.0:
+				color = driveway_color if on_driveway and strip < 2 else curb_color
+				if at_drain and strip == drain_strip:
+					color = drain_color / shade
+			elif across < tuning.pan_width:
+				color = gutter_color
+			elif across > tuning.road_width + 0.01:
+				color = sidewalk_color
+			elif is_equal_approx(near.x, far.x):
+				color = curb_color
+			color *= shade
+			var hole: float = (sunk[0] + sunk[1] + sunk[2] + sunk[3]) * 0.25 / tuning.pothole_depth
+			if hole > 0.0:
+				# Broken asphalt: darker the deeper it goes, in uneven chips.
+				var chip: float = 0.8 + 0.4 * absf(sin(across * 91.0 + middle * 57.0))
+				color = color.lerp(pothole_color * chip, clampf(hole * 1.6, 0.0, 1.0))
 			_add_triangle(surface, a, c, d, color)
 			_add_triangle(surface, a, b, c, color)
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
@@ -202,11 +228,43 @@ func _build_mesh() -> void:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
-	# Matte: no sky sheen, so the flat colours stay true.
-	material.metallic_specular = 0.0
+	# Everything is wet, so the lamplight glints off it.
+	material.roughness = wet_roughness
+	material.metallic_specular = 0.5
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
+
+
+## The street's cross-section as (offset from curb, height) pairs. The fine
+## version adds a row of points across the pothole.
+func _section(fine: bool) -> Array[Vector2]:
+	var curb_top: float = tuning.curb_height
+	var road_edge: float = profile_height(tuning.road_width)
+	var far_walk: float = road_edge + tuning.curb_height
+	var section: Array[Vector2] = [
+		Vector2(-tuning.sidewalk_width, curb_top),
+		Vector2(-0.16, curb_top),
+		Vector2(0.0, curb_top),
+		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
+		Vector2(0.0, tuning.curb_fillet_height),
+	]
+	var inner: Array[float] = [tuning.channel_offset, tuning.pan_width]
+	if fine:
+		var from: float = maxf(tuning.pothole_offset - tuning.pothole_width * 0.7, 0.02)
+		var to: float = tuning.pothole_offset + tuning.pothole_width * 0.7
+		var steps: int = maxi(int(ceilf((to - from) / PIT_GRAIN)), 1)
+		for step: int in steps + 1:
+			inner.append(lerpf(from, to, float(step) / float(steps)))
+		inner.sort()
+	var last: float = 0.0
+	for offset: float in inner:
+		if offset - last > 0.012 and offset < tuning.road_width:
+			section.append(Vector2(offset, profile_height(offset)))
+			last = offset
+	section.append(Vector2(tuning.road_width, road_edge))
+	section.append(Vector2(tuning.road_width, far_walk))
+	section.append(Vector2(tuning.road_width + tuning.sidewalk_width, far_walk))
+	return section
 
 
 ## Distances where one slab of street ends and the next begins. Evenly spaced,
@@ -223,6 +281,13 @@ func _slab_joints() -> PackedFloat32Array:
 	]:
 		if extra > 0.0 and extra < length:
 			joints.append(extra)
+	# Fine slices through the pothole.
+	var pit_from: float = tuning.pothole_distance - tuning.pothole_length * 0.7
+	var pit_slices: int = int(ceilf(tuning.pothole_length * 1.4 / PIT_GRAIN))
+	for slice: int in pit_slices + 1:
+		var at: float = pit_from + float(slice) * PIT_GRAIN
+		if at > 0.0 and at < length:
+			joints.append(at)
 	joints.sort()
 	var result: PackedFloat32Array = PackedFloat32Array()
 	for joint: float in joints:

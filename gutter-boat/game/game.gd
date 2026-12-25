@@ -19,6 +19,7 @@ var _boats_down_drain: int = 0
 @onready var _arrows: FlowDebugArrows = $Water/DebugArrows
 @onready var _leaf_dam: LeafDam = $LeafDam
 @onready var _drain: StormDrain = $StormDrain
+@onready var _debris: DebrisSpawner = $Debris
 @onready var _camera: FollowCamera = $Camera
 @onready var _readout: Label = $Hud/Readout
 @onready var _message: Label = $Hud/Message
@@ -87,6 +88,7 @@ func launch() -> void:
 	_boat.transform = Transform3D(Basis.looking_at(downstream, Vector3.UP), drop_point)
 	add_child(_boat)
 	_boat.reset_physics_interpolation()
+	_debris.target = _boat
 	_camera.follow(_boat, true)
 
 
@@ -141,12 +143,13 @@ func _readout_text() -> String:
 		int(Engine.get_frames_per_second()),
 	]
 	if _boat != null:
-		lines += "\n%s   %.1f of %.0f m   %.2f m/s   soggy %d%%   boats down the drain: %d" % [
+		lines += "\n%s   %.1f of %.0f m   %.2f m/s   soggy %d%%   junk afloat: %d   boats down the drain: %d" % [
 			_boat.material.display_name,
 			_boat.course.x,
 			_street.length,
 			_boat.linear_velocity.length(),
 			int(round(_boat.sogginess * 100.0)),
+			_debris.count(),
 			_boats_down_drain,
 		]
 	lines += "\nSpace new boat   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"

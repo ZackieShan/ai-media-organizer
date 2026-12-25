@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenery/scenery.gd" id="1_scenery"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="Scenery" type="Node3D"]
+script = ExtResource("1_scenery")
+tuning = ExtResource("2_tuning")

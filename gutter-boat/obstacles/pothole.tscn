@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://obstacles/pothole.gd" id="1_pothole"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="Pothole" type="Node3D"]
+script = ExtResource("1_pothole")
+tuning = ExtResource("2_tuning")

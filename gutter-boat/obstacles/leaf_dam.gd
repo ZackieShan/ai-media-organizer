@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 		leaf.position += _leaf_drift[index] * delta
 		leaf.scale = leaf.scale.lerp(Vector3.ZERO, 1.0 - exp(-2.5 * delta))
 	_since_bake += delta
-	if _since_bake >= 0.07 or _hold <= 0.0:
+	if _since_bake >= 0.1 or _hold <= 0.0:
 		_since_bake = 0.0
 		flow_changed.emit(self)
 	if _hold <= 0.0:

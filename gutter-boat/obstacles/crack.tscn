@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://obstacles/crack.gd" id="1_crack"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="Crack" type="Node3D"]
+script = ExtResource("1_crack")
+tuning = ExtResource("2_tuning")
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Collision" type="CollisionShape3D" parent="Body"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]

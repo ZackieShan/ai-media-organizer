@@ -45,11 +45,12 @@ func reach_downstream() -> float:
 func shape_flow(along: float, _offset: float, cell: FlowCell) -> void:
 	var span: float = street.drain_end() - street.drain_start()
 	# Everything is drawn in toward the curb, harder the closer it gets.
-	cell.side_push -= tuning.drain_pull * ramp(along, -0.4, span * 0.5)
+	var slowed: float = lerpf(1.0, 0.3, ramp(along, 0.0, span))
+	cell.side_push -= tuning.drain_pull * ramp(along, -0.4, span * 0.5) * slowed
 	if along <= 0.0:
 		return
 	# Across the opening the water pours away: slower, thinner, churning.
-	cell.speed_scale *= lerpf(1.0, 0.3, ramp(along, 0.0, span))
+	cell.speed_scale *= slowed
 	cell.depth_scale *= 1.0 - ramp(along, span * 0.35, span)
 	cell.roughness += 0.6 * bump(along, span * 0.4, span * 0.5)
 

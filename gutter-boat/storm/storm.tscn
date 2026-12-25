@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://storm/storm.gd" id="1_storm"]
 [ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
 [ext_resource type="Script" path="res://storm/rain.gd" id="3_rain"]
+[ext_resource type="Script" path="res://storm/lightning.gd" id="4_lightning"]
 
 [node name="Storm" type="Node"]
 script = ExtResource("1_storm")
@@ -10,5 +11,12 @@ tuning = ExtResource("2_tuning")
 
 [node name="Rain" type="GPUParticles3D" parent="." node_paths=PackedStringArray("storm")]
 script = ExtResource("3_rain")
+tuning = ExtResource("2_tuning")
+storm = NodePath("..")
+
+[node name="Lightning" type="DirectionalLight3D" parent="." node_paths=PackedStringArray("storm")]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 8, 0)
+light_color = Color(0.75, 0.82, 1, 1)
+script = ExtResource("4_lightning")
 tuning = ExtResource("2_tuning")
 storm = NodePath("..")

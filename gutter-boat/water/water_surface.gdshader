@@ -16,6 +16,16 @@ uniform sampler2D flow_map : filter_linear, repeat_disable;
 uniform vec2 flow_map_size = vec2(406.0, 22.0);
 uniform float flow_map_cell = 0.1;
 
+// Places where water joins or leaves the gutter: where each starts, how far
+// it takes to mix in, and the depth it adds from there on down.
+const int INFLOWS = 8;
+uniform float inflow_start[INFLOWS];
+uniform float inflow_mix[INFLOWS];
+uniform float inflow_amount[INFLOWS];
+uniform float speed_per_depth = 26.0;
+uniform float depth_floor = 0.003;
+uniform float speed_floor = 0.05;
+
 uniform float water_level = 0.07;
 uniform float flow_speed = 1.9;
 uniform float flow_time = 0.0;
@@ -57,6 +67,7 @@ varying vec2 course;
 varying float still_depth;
 varying float pulse_lift;
 varying float local_level;
+varying float open_speed;
 
 vec4 flow_at(vec2 at) {
 	return textureLod(flow_map, (at / flow_map_cell + 0.5) / flow_map_size, 0.0);
@@ -119,7 +130,12 @@ float streaks(vec2 at) {
 void vertex() {
 	course = UV;
 	vec4 flow = flow_at(UV);
-	local_level = water_level * flow.r;
+	float added = 0.0;
+	for (int i = 0; i < INFLOWS; i++) {
+		added += inflow_amount[i] * smoothstep(inflow_start[i], inflow_start[i] + inflow_mix[i], UV.x);
+	}
+	local_level = max(water_level + added, depth_floor) * flow.r;
+	open_speed = max(flow_speed + added * speed_per_depth, speed_floor);
 	still_depth = local_level - UV2.x;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	pulse_lift = pulses_at(world.xz) * clamp(still_depth / pulse_full_depth, 0.0, 1.0);
@@ -137,7 +153,7 @@ void fragment() {
 	float depth = max(still_depth, 0.0);
 	float deepness = clamp(depth / deep_depth, 0.0, 1.0);
 	vec4 flow = flow_at(course);
-	float speed = flow_speed * flow.g
+	float speed = open_speed * flow.g
 			* pow(clamp(depth / max(local_level, 0.0001), 0.0, 1.0), depth_speed_exponent);
 
 	// Carry the streaks downstream at the local speed. Two copies take turns
@@ -178,7 +194,7 @@ void fragment() {
 	ALBEDO = mix(water, foam_color, foam);
 	ALPHA = mix(mix(opacity_shallow, opacity_deep, deepness), 0.96, foam);
 	// Foam glows a little so it stays bright on a dark day.
-	EMISSION = foam_color * foam * 0.35;
+	EMISSION = foam_color * foam * 0.12;
 	ROUGHNESS = mix(roughness, 0.9, foam);
 	SPECULAR = 0.5;
 	METALLIC = 0.0;

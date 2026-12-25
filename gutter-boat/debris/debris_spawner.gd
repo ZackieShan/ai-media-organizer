@@ -1,0 +1,115 @@
+class_name DebrisSpawner
+extends Node3D
+## Feeds junk into the gutter. A few pieces are already lying about when the
+## day starts. After that the storm brings more: the harder it rains, the
+## more often something washes down from the top of the block or slides in
+## off the road ahead of the boat. It never keeps more than the limit in the
+## tuning resource afloat at once.
+
+@export var tuning: Tuning
+@export var street: Street
+@export var flow: FlowField
+@export var storm: Storm
+@export var drain: StormDrain
+
+## The boat the junk is thrown in ahead of. Set by the game loop.
+var target: FloatingBody = null
+
+var _pieces: Array[Debris] = []
+var _wait: float = 0.0
+var _made: int = 0
+var _random: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_random.seed = 77
+	drain.swallowed.connect(_on_drain_swallowed)
+	_wait = 2.0
+	_scatter.call_deferred()
+
+
+func _physics_process(delta: float) -> void:
+	_clear_away()
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = lerpf(tuning.debris_gap_drizzle, tuning.debris_gap_downpour, storm.intensity)
+	_wait *= _random.randf_range(0.6, 1.4)
+	if _pieces.size() >= tuning.debris_limit:
+		return
+	var ahead: bool = (
+		target != null and is_instance_valid(target)
+		and storm.intensity >= tuning.debris_side_storm
+		and _random.randf() < tuning.debris_side_share
+	)
+	if ahead:
+		var distance: float = target.course.x + _random.randf_range(
+			tuning.debris_ahead_min, tuning.debris_ahead_max
+		)
+		if distance < street.drain_start() - 2.0:
+			# Sliding in off the road, at the shallow edge of the water.
+			var depth: float = flow.channel_depth_at(distance)
+			var edge: float = tuning.channel_offset + maxf(depth - 0.025, 0.0) / tuning.pan_slope
+			_spawn(distance, edge)
+			return
+	_spawn(_random.randf_range(0.3, 0.9), tuning.channel_offset + _random.randf_range(-0.08, 0.15))
+
+
+## How many pieces of junk are in the gutter right now.
+func count() -> int:
+	return _pieces.size()
+
+
+## The junk lying about before the first boat is launched.
+func _scatter() -> void:
+	for index: int in tuning.debris_start_count:
+		var distance: float = lerpf(
+			3.0, street.drain_start() - 3.0, (float(index) + _random.randf()) / float(tuning.debris_start_count)
+		)
+		_spawn(distance, tuning.channel_offset + _random.randf_range(0.0, 0.5))
+
+
+func _spawn(distance: float, offset: float) -> void:
+	var piece: Debris = Debris.new()
+	var roll: float = _random.randf()
+	if roll < 0.4:
+		piece.kind = Debris.Kind.TWIG
+	elif roll < 0.6:
+		piece.kind = Debris.Kind.BALL
+	elif roll < 0.8:
+		piece.kind = Debris.Kind.CAN
+	else:
+		piece.kind = Debris.Kind.CUP
+	_made += 1
+	piece.variety = _made
+	piece.tuning = tuning
+	piece.flow = flow
+	var water: FlowSample = flow.sample_course(distance, offset)
+	var at: Vector3 = street.to_world(distance, offset)
+	at.y = maxf(water.surface_y, water.ground_y) + 0.06
+	var heading: Basis = Basis.looking_at(street.tangent_at(distance), Vector3.UP).rotated(
+		Vector3.UP, _random.randf_range(0.0, TAU)
+	)
+	piece.transform = Transform3D(heading, at)
+	piece.linear_velocity = water.velocity
+	add_child(piece)
+	piece.reset_physics_interpolation()
+	_pieces.append(piece)
+
+
+## Drops pieces that have left the block.
+func _clear_away() -> void:
+	var lowest: float = street.position_at(street.length).y - 2.0
+	for index: int in range(_pieces.size() - 1, -1, -1):
+		var piece: Debris = _pieces[index]
+		if not is_instance_valid(piece):
+			_pieces.remove_at(index)
+		elif piece.global_position.y < lowest or not piece.visible:
+			piece.queue_free()
+			_pieces.remove_at(index)
+
+
+func _on_drain_swallowed(body: Node3D) -> void:
+	var piece: Debris = body as Debris
+	if piece != null and not piece.finished:
+		piece.go_down_drain(drain.throat())

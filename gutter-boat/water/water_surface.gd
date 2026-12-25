@@ -64,7 +64,27 @@ func _update_shader() -> void:
 		&"flow_map_size", Vector2(float(flow.grid.columns), float(flow.grid.rows))
 	)
 	_material.set_shader_parameter(&"flow_map_cell", flow.grid.cell_size)
+	_update_inflows()
 	_update_pulses()
+
+
+## Tells the shader where water joins or leaves the gutter.
+func _update_inflows() -> void:
+	var starts: PackedFloat32Array = flow.inflow_starts().duplicate()
+	var mixes: PackedFloat32Array = flow.inflow_mixes().duplicate()
+	var amounts: PackedFloat32Array = flow.inflow_amounts().duplicate()
+	starts.resize(FlowField.MAX_INFLOWS)
+	amounts.resize(FlowField.MAX_INFLOWS)
+	var filled: int = mixes.size()
+	mixes.resize(FlowField.MAX_INFLOWS)
+	for index: int in range(filled, FlowField.MAX_INFLOWS):
+		mixes[index] = 1.0
+	_material.set_shader_parameter(&"inflow_start", starts)
+	_material.set_shader_parameter(&"inflow_mix", mixes)
+	_material.set_shader_parameter(&"inflow_amount", amounts)
+	_material.set_shader_parameter(&"speed_per_depth", flow.speed_per_depth())
+	_material.set_shader_parameter(&"depth_floor", tuning.depth_floor)
+	_material.set_shader_parameter(&"speed_floor", tuning.speed_floor)
 
 
 ## Hands the stick's disturbances to the shader so the surface shows them.
@@ -135,5 +155,7 @@ func _build_mesh() -> ArrayMesh:
 func _add_facet(surface: SurfaceTool, street: Street, p0: Vector2, p1: Vector2, p2: Vector2) -> void:
 	for corner: Vector2 in [p0, p1, p2]:
 		surface.set_uv(corner)
-		surface.set_uv2(Vector2(street.profile_height(corner.y), 0.0))
+		surface.set_uv2(Vector2(
+			street.profile_height(corner.y) - street.pit_depth(corner.x, corner.y), 0.0
+		))
 		surface.add_vertex(street.to_world(corner.x, corner.y))

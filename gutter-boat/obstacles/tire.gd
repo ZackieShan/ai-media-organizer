@@ -63,7 +63,7 @@ func shape_flow(along: float, offset: float, cell: FlowCell) -> void:
 	if offset >= near_edge and along < 0.0:
 		# Water heading for the tire is turned in toward the gap.
 		var funnel: float = ramp(along, -1.4, -0.1) * (1.0 - ramp(offset, far_edge, far_edge + 0.5))
-		cell.side_push -= 0.5 * funnel
+		cell.side_push -= 0.5 * funnel * maxf(cell.speed_scale, 0.0)
 
 
 ## A flat-shaded wheel: a many-sided drum with a hubcap on the road side.

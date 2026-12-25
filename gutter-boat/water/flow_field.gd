@@ -7,11 +7,14 @@ extends Node3D
 ## low line and thins to nothing up the road. The current runs downstream,
 ## fastest where the water is deepest, with a gentle pull back toward the low
 ## line and a slow sideways wander so nothing rides on rails. Obstacles bend
-## all of that locally through a baked grid, and the stick adds short-lived
-## pokes and waves on top.
+## all of that locally through a baked grid, hoses, pipes and cracks add or
+## take water from where they sit on downstream, and the stick adds
+## short-lived pokes and waves on top.
 
 ## The most stick disturbances alive at once. Matches the water shader.
 const MAX_PULSES: int = 8
+## The most places water can join or leave the gutter. Matches the water shader.
+const MAX_INFLOWS: int = 8
 ## Size of one square of the obstacle grid.
 const GRID_CELL: float = 0.1
 
@@ -27,6 +30,11 @@ var grid: FlowGrid = null
 var _storm: float = 0.0
 var _pulses: Array[FlowPulse] = []
 var _obstacles: Array[FlowObstacle] = []
+## Obstacles that add or take water, and how much each adds right now.
+var _sources: Array[FlowObstacle] = []
+var _inflow_starts: PackedFloat32Array = PackedFloat32Array()
+var _inflow_mixes: PackedFloat32Array = PackedFloat32Array()
+var _inflow_amounts: PackedFloat32Array = PackedFloat32Array()
 ## Scratch cell reused by every sample.
 var _cell: FlowCell = FlowCell.new()
 
@@ -47,6 +55,15 @@ func prepare() -> void:
 		var obstacle: FlowObstacle = node as FlowObstacle
 		_obstacles.append(obstacle)
 		obstacle.flow_changed.connect(_on_obstacle_flow_changed)
+		var gives_water: bool = (
+			not is_zero_approx(obstacle.inflow(0.0)) or not is_zero_approx(obstacle.inflow(1.0))
+		)
+		if gives_water and _sources.size() < MAX_INFLOWS:
+			_sources.append(obstacle)
+			_inflow_starts.append(obstacle.distance())
+			_inflow_mixes.append(obstacle.inflow_mix())
+			_inflow_amounts.append(0.0)
+	_update_inflows()
 	_bake(0.0, street.length)
 
 
@@ -76,6 +93,48 @@ func channel_speed() -> float:
 	return lerpf(tuning.speed_drizzle, tuning.speed_downpour, _storm)
 
 
+## Depth added to (or taken from) open flow at this distance by hoses, pipes and cracks.
+func added_depth(distance: float) -> float:
+	var total: float = 0.0
+	for index: int in _inflow_starts.size():
+		var start: float = _inflow_starts[index]
+		if distance > start:
+			total += _inflow_amounts[index] * smoothstep(start, start + _inflow_mixes[index], distance)
+	return total
+
+
+## Water depth over the gutter's low line in open flow at this distance.
+func channel_depth_at(distance: float) -> float:
+	return maxf(channel_depth() + added_depth(distance), tuning.depth_floor)
+
+
+## Current speed over the gutter's low line in open flow at this distance.
+## Added water speeds the current up just as a stronger storm would.
+func channel_speed_at(distance: float) -> float:
+	return maxf(channel_speed() + added_depth(distance) * speed_per_depth(), tuning.speed_floor)
+
+
+## How much faster the current runs for each metre of extra depth.
+func speed_per_depth() -> float:
+	return (tuning.speed_downpour - tuning.speed_drizzle) / maxf(
+		tuning.depth_downpour - tuning.depth_drizzle, 0.001
+	)
+
+
+## Where water joins or leaves the gutter, for the water surface to draw:
+## distances, mixing lengths and the depth each adds right now.
+func inflow_starts() -> PackedFloat32Array:
+	return _inflow_starts
+
+
+func inflow_mixes() -> PackedFloat32Array:
+	return _inflow_mixes
+
+
+func inflow_amounts() -> PackedFloat32Array:
+	return _inflow_amounts
+
+
 ## Samples the water at a world position.
 func sample(world_position: Vector3) -> FlowSample:
 	var course: Vector2 = street.to_course(world_position)
@@ -90,8 +149,9 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	grid.sample(distance, offset, _cell)
 
 	var low_line_y: float = street.position_at(distance).y
-	var deepest: float = channel_depth() * _cell.depth_scale
-	var ground: float = street.profile_height(offset)
+	var added: float = added_depth(distance)
+	var deepest: float = maxf(channel_depth() + added, tuning.depth_floor) * _cell.depth_scale
+	var ground: float = street.profile_height(offset) - street.pit_depth(distance, offset)
 	var still_depth: float = deepest - ground
 	result.ground_y = low_line_y + ground
 	result.surface_y = low_line_y + deepest
@@ -102,16 +162,18 @@ func sample_course(distance: float, offset: float) -> FlowSample:
 	result.surface_y += result.wave_height * _wave_shape(distance, offset)
 
 	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
-	var speed: float = (
-		channel_speed() * pow(depth_ratio, tuning.depth_speed_exponent) * _cell.speed_scale
-	)
+	var open_speed: float = maxf(
+		channel_speed() + added * speed_per_depth(), tuning.speed_floor
+	) * pow(depth_ratio, tuning.depth_speed_exponent)
+	var speed: float = open_speed * _cell.speed_scale
 	var pull: float = clampf(
 		(tuning.channel_offset - offset) * tuning.channel_pull,
 		-tuning.channel_pull_limit,
 		tuning.channel_pull_limit,
 	)
-	var sideways: float = speed * (
-		pull + tuning.turbulence * _swirl(distance, offset) + _cell.side_push
+	var sideways: float = (
+		speed * (pull + tuning.turbulence * _swirl(distance, offset))
+		+ open_speed * _cell.side_push
 	)
 	result.velocity = street.tangent_at(distance) * speed + street.road_dir_at(distance) * sideways
 
@@ -173,15 +235,20 @@ func _bake(from_distance: float, to_distance: float) -> void:
 	var first: int = clampi(int(floorf(from_distance / GRID_CELL)), 0, grid.columns - 1)
 	var last: int = clampi(int(ceilf(to_distance / GRID_CELL)), 0, grid.columns - 1)
 	var cell: FlowCell = FlowCell.new()
+	var near: Array[FlowObstacle] = []
 	for column: int in range(first, last + 1):
 		var distance: float = float(column) * GRID_CELL
+		# Only the obstacles whose reach covers this slice of gutter matter here.
+		near.clear()
+		for obstacle: FlowObstacle in _obstacles:
+			var along: float = distance - obstacle.distance()
+			if along >= -obstacle.reach_upstream() and along <= obstacle.reach_downstream():
+				near.append(obstacle)
 		for row: int in grid.rows:
 			var offset: float = float(row) * GRID_CELL
 			cell.reset()
-			for obstacle: FlowObstacle in _obstacles:
-				var along: float = distance - obstacle.distance()
-				if along >= -obstacle.reach_upstream() and along <= obstacle.reach_downstream():
-					obstacle.shape_flow(along, offset, cell)
+			for obstacle: FlowObstacle in near:
+				obstacle.shape_flow(distance - obstacle.distance(), offset, cell)
 			grid.write(column, row, cell)
 	grid.refresh_texture()
 
@@ -240,19 +307,25 @@ func _age_pulses(delta: float) -> void:
 ## The current with no waves, swirls or disturbances: what carries a pulse along.
 func _calm_velocity(distance: float, offset: float) -> Vector3:
 	grid.sample(distance, offset, _cell)
-	var deepest: float = channel_depth() * _cell.depth_scale
-	var still_depth: float = deepest - street.profile_height(offset)
+	var deepest: float = channel_depth_at(distance) * _cell.depth_scale
+	var still_depth: float = deepest - street.profile_height(offset) + street.pit_depth(distance, offset)
 	if still_depth <= 0.0:
 		return Vector3.ZERO
 	var depth_ratio: float = clampf(still_depth / deepest, 0.0, 1.0)
 	var speed: float = (
-		channel_speed() * pow(depth_ratio, tuning.depth_speed_exponent) * _cell.speed_scale
+		channel_speed_at(distance) * pow(depth_ratio, tuning.depth_speed_exponent) * _cell.speed_scale
 	)
 	return street.tangent_at(distance) * speed
 
 
+func _update_inflows() -> void:
+	for index: int in _sources.size():
+		_inflow_amounts[index] = _sources[index].inflow(_storm)
+
+
 func _on_storm_intensity_changed(intensity: float) -> void:
 	_storm = intensity
+	_update_inflows()
 
 
 func _on_obstacle_flow_changed(obstacle: FlowObstacle) -> void:

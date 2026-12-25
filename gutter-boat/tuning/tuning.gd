@@ -50,9 +50,45 @@ extends Resource
 ## Width of a rain streak.
 @export_range(0.001, 0.1, 0.001, "suffix:m") var rain_streak_width: float = 0.009
 ## Colour of the rain. Alpha is how solid each streak is.
-@export var rain_color: Color = Color(0.92, 0.95, 1.0, 0.4)
+@export var rain_color: Color = Color(0.7, 0.8, 1.0, 0.3)
 ## How thickly raindrops speckle the water in a downpour.
 @export_range(0.0, 1.0, 0.01) var rain_speckle: float = 0.5
+
+@export_group("Night")
+## Distance along the gutter of the first streetlamp.
+@export_range(0.0, 40.0, 0.5, "suffix:m") var lamp_first_distance: float = 6.0
+## Distance from one streetlamp to the next.
+@export_range(4.0, 60.0, 0.5, "suffix:m") var lamp_spacing: float = 11.0
+## Height of the lamp above the sidewalk.
+@export_range(1.5, 8.0, 0.1, "suffix:m") var lamp_height: float = 3.4
+## How far the lamp's arm reaches out over the gutter.
+@export_range(0.2, 3.0, 0.05, "suffix:m") var lamp_arm: float = 1.9
+## Colour of the lamplight.
+@export var lamp_color: Color = Color(1.0, 0.62, 0.28)
+## Brightness of the lamplight.
+@export_range(0.0, 40.0, 0.1) var lamp_energy: float = 9.0
+## Half-angle of the cone of lamplight.
+@export_range(10.0, 85.0, 1.0, "suffix:deg") var lamp_cone: float = 58.0
+## How often the lamp with the bad bulb dips, in dips per second. 0 keeps it steady.
+@export_range(0.0, 5.0, 0.05) var lamp_flicker: float = 0.5
+## How far back from the sidewalk the houses stand.
+@export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
+## Colour of the house walls.
+@export var house_color: Color = Color(0.07, 0.07, 0.11)
+## Colour of a lit window.
+@export var window_color: Color = Color(1.0, 0.72, 0.32)
+## Colour of a window with the television on.
+@export var window_tv_color: Color = Color(0.45, 0.7, 1.0)
+## Colour of an unlit window.
+@export var window_dark_color: Color = Color(0.03, 0.035, 0.06)
+## Share of windows that are lit.
+@export_range(0.0, 1.0, 0.01) var window_lit_share: float = 0.3
+## Storm strength above which lightning starts.
+@export_range(0.0, 1.01, 0.01) var lightning_storm: float = 0.75
+## Typical wait between lightning flashes.
+@export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 14.0
+## How bright a lightning flash is. 0 turns lightning off.
+@export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 1.6
 
 @export_group("Water level and current")
 ## Water depth over the deepest line of the gutter in a drizzle.
@@ -76,6 +112,11 @@ extends Resource
 @export_range(0.5, 10.0, 0.1, "suffix:m") var turbulence_length: float = 2.6
 ## How fast the swirls change over time.
 @export_range(0.0, 3.0, 0.01) var turbulence_rate: float = 0.6
+
+## Open flow never runs thinner than this, however many cracks drink from it.
+@export_range(0.0, 0.02, 0.0005, "suffix:m") var depth_floor: float = 0.003
+## Open flow never runs slower than this.
+@export_range(0.0, 0.5, 0.01, "suffix:m/s") var speed_floor: float = 0.05
 
 @export_group("Waves")
 ## Wave height in a drizzle.
@@ -107,17 +148,17 @@ extends Resource
 ## How strongly facets are pushed lighter or darker by their tilt.
 @export_range(0.0, 1.0, 0.01) var facet_contrast: float = 0.5
 ## Colour of deep water.
-@export var water_deep_color: Color = Color(0.08, 0.47, 0.6)
+@export var water_deep_color: Color = Color(0.02, 0.11, 0.17)
 ## Colour of shallow water.
-@export var water_shallow_color: Color = Color(0.42, 0.8, 0.76)
+@export var water_shallow_color: Color = Color(0.1, 0.3, 0.33)
 ## Colour of foam and streaks.
-@export var foam_color: Color = Color(0.94, 0.98, 0.96)
+@export var foam_color: Color = Color(0.8, 0.9, 0.93)
 ## Depth at which the water reaches its deep colour.
 @export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.07
 ## How see-through deep water is. 1 is solid.
 @export_range(0.0, 1.0, 0.01) var water_opacity_deep: float = 0.9
 ## How see-through shallow water is.
-@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.55
+@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.6
 ## Water shallower than this shows as a foam line along the shore.
 @export_range(0.0, 0.03, 0.0005, "suffix:m") var shore_foam_depth: float = 0.005
 ## How much of the surface carries foam streaks, from none to crowded.
@@ -127,11 +168,11 @@ extends Resource
 ## Width of a foam streak.
 @export_range(0.01, 0.3, 0.005, "suffix:m") var streak_width: float = 0.016
 ## How solid the foam streaks are.
-@export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.45
+@export_range(0.0, 1.0, 0.01) var streak_strength: float = 0.3
 ## How readily rough water turns white. Lower shows more white water.
 @export_range(0.1, 4.0, 0.05) var white_water_threshold: float = 0.9
 ## How glossy the water is. Lower is shinier.
-@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.22
+@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.16
 
 @export_group("Floating")
 ## How hard the water drags a hull sideways and downstream toward the current.
@@ -203,6 +244,102 @@ extends Resource
 @export_range(0.0, 4.0, 0.05) var dip_roughness: float = 1.6
 ## Width of the driveway that crosses the sidewalk above the drop.
 @export_range(1.0, 8.0, 0.1, "suffix:m") var driveway_width: float = 3.4
+
+@export_group("Gravel")
+## Distance along the gutter to the middle of the gravel bar.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var gravel_distance: float = 5.5
+## Length of the gravel bar.
+@export_range(0.5, 6.0, 0.1, "suffix:m") var gravel_length: float = 1.6
+## How far the bar stands above the gutter bed. A boat grounds on it in water thinner than this plus its draft.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var gravel_height: float = 0.011
+## Number of stones drawn.
+@export_range(0, 600, 1) var gravel_stones: int = 170
+## How much faster the water runs over the bar.
+@export_range(0.5, 2.5, 0.01) var gravel_speed: float = 1.15
+## How rough the water is over and just below the bar.
+@export_range(0.0, 4.0, 0.05) var gravel_roughness: float = 1.1
+
+@export_group("Cracks")
+## Distance along the gutter of each crack. The scene has one crack for each of the first two entries.
+@export var crack_distances: PackedFloat32Array = PackedFloat32Array([9.0, 26.5])
+## Height of the heaved lip a boat has to get over.
+@export_range(0.0, 0.03, 0.0005, "suffix:m") var crack_lip: float = 0.006
+## Depth of water each crack drinks from the gutter below it.
+@export_range(0.0, 0.02, 0.0005, "suffix:m") var crack_leak: float = 0.0025
+## How rough the water is just below a crack.
+@export_range(0.0, 4.0, 0.05) var crack_roughness: float = 0.5
+## How far out from the curb the crack is drawn.
+@export_range(0.3, 4.0, 0.05, "suffix:m") var crack_reach: float = 1.7
+
+@export_group("Pothole")
+## Distance along the gutter to the middle of the pothole.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var pothole_distance: float = 18.0
+## Distance from the curb to the middle of the pothole.
+@export_range(0.1, 2.0, 0.01, "suffix:m") var pothole_offset: float = 0.36
+## Length of the pothole along the gutter.
+@export_range(0.2, 3.0, 0.05, "suffix:m") var pothole_length: float = 1.2
+## Width of the pothole across the gutter. Keep it clear of the curb.
+@export_range(0.2, 2.0, 0.01, "suffix:m") var pothole_width: float = 0.5
+## Depth of the pothole.
+@export_range(0.005, 0.2, 0.005, "suffix:m") var pothole_depth: float = 0.05
+## Current speed inside the pothole, as a share of open flow.
+@export_range(0.0, 1.0, 0.01) var pothole_slack: float = 0.2
+## How strongly the pool turns on itself.
+@export_range(0.0, 1.5, 0.01) var pothole_turn: float = 0.7
+## How rough the water is where it climbs out of the pothole.
+@export_range(0.0, 4.0, 0.05) var pothole_boil: float = 1.2
+
+@export_group("Hose and curb pipe")
+## Distance along the gutter of the garden hose.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var hose_distance: float = 15.0
+## Depth the hose adds to the gutter below it, whatever the weather.
+@export_range(0.0, 0.05, 0.0005, "suffix:m") var hose_depth: float = 0.01
+## Distance along the gutter of the pipe through the curb.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var pipe_distance: float = 23.6
+## Depth the pipe adds to the gutter below it in a downpour. It falls off with the storm.
+@export_range(0.0, 0.08, 0.0005, "suffix:m") var pipe_depth: float = 0.015
+## How far out from the curb the pipe throws its water in a downpour.
+@export_range(0.05, 1.5, 0.01, "suffix:m") var inflow_throw: float = 0.42
+## How hard the landing water shoves the current out from the curb, as a share of its speed.
+@export_range(0.0, 2.0, 0.01) var inflow_push: float = 0.55
+## How rough the water is where the stream lands.
+@export_range(0.0, 4.0, 0.05) var inflow_roughness: float = 1.3
+
+@export_group("Whirlpool")
+## Distance along the gutter to the middle of the whirlpool.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var whirlpool_distance: float = 33.5
+## Distance from the curb to the middle of the whirlpool.
+@export_range(0.0, 2.0, 0.01, "suffix:m") var whirlpool_offset: float = 0.5
+## Radius of the whirlpool.
+@export_range(0.1, 1.5, 0.01, "suffix:m") var whirlpool_radius: float = 0.55
+## How hard it turns, as a share of the current's speed at its rim.
+@export_range(0.0, 3.0, 0.01) var whirlpool_spin: float = 1.0
+## How hard it draws toward its middle.
+@export_range(0.0, 2.0, 0.01) var whirlpool_pull: float = 0.45
+## Share of the current that carries on straight through the middle in a downpour. The rest goes down the grate.
+@export_range(0.0, 1.0, 0.01) var whirlpool_through: float = 0.2
+## How much of its strength the whirlpool keeps in a drizzle.
+@export_range(0.0, 1.0, 0.01) var whirlpool_calm: float = 0.55
+## How far the surface dips in the middle, as a share of the depth.
+@export_range(0.0, 0.9, 0.01) var whirlpool_dimple: float = 0.4
+
+@export_group("Debris")
+## The most pieces of junk afloat at once.
+@export_range(0, 40, 1) var debris_limit: int = 10
+## Pieces already lying in the gutter when the day starts.
+@export_range(0, 40, 1) var debris_start_count: int = 4
+## Typical wait between new pieces in a drizzle.
+@export_range(0.5, 120.0, 0.5, "suffix:s") var debris_gap_drizzle: float = 20.0
+## Typical wait between new pieces in a downpour.
+@export_range(0.5, 120.0, 0.5, "suffix:s") var debris_gap_downpour: float = 4.0
+## Share of new pieces that slide in off the road ahead of the boat, not from the top of the block.
+@export_range(0.0, 1.0, 0.01) var debris_side_share: float = 0.45
+## Storm strength above which pieces start sliding in off the road.
+@export_range(0.0, 1.0, 0.01) var debris_side_storm: float = 0.3
+## Nearest a piece slides in ahead of the boat.
+@export_range(1.0, 30.0, 0.5, "suffix:m") var debris_ahead_min: float = 5.0
+## Farthest a piece slides in ahead of the boat.
+@export_range(1.0, 30.0, 0.5, "suffix:m") var debris_ahead_max: float = 9.0
 
 @export_group("Storm drain")
 ## Length of the drain opening in the curb.
@@ -323,3 +460,11 @@ extends Resource
 @export var test_block: BoatMaterial
 ## Folded newspaper. Light, rides high, soaks through.
 @export var paper: BoatMaterial
+## A fallen twig. Light, low in the water, long enough to jam.
+@export var twig: BoatMaterial
+## A lost rubber ball. Heavy for its size, rides high, rolls and bounces.
+@export var rubber_ball: BoatMaterial
+## An empty drink can. Light and tippy.
+@export var soda_can: BoatMaterial
+## A paper cup. Almost weightless, shoved about by everything.
+@export var paper_cup: BoatMaterial
