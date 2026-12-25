@@ -1,17 +1,18 @@
 class_name Debris
 extends FloatingBody
-## A piece of junk riding the gutter: a twig, a lost rubber ball, a drink can
-## or a paper cup. It floats on the same water as the boats and is made of a
+## A piece of junk riding the gutter: a twig, a lost rubber ball, a drink
+## can, a paper cup or, now and then, a rubber duck. It floats on the same water as the boats and is made of a
 ## material from the tuning resource, so it bumps, jams, spins and strands by
 ## the same rules they do.
 
-enum Kind { TWIG, BALL, CAN, CUP }
+enum Kind { TWIG, BALL, CAN, CUP, DUCK }
 
 const MATERIAL_IDS: Dictionary[Kind, StringName] = {
 	Kind.TWIG: &"twig",
 	Kind.BALL: &"rubber_ball",
 	Kind.CAN: &"soda_can",
 	Kind.CUP: &"paper_cup",
+	Kind.DUCK: &"rubber_duck",
 }
 const TWIG_COLORS: Array[Color] = [Color(0.3, 0.2, 0.12), Color(0.22, 0.16, 0.1), Color(0.38, 0.27, 0.16)]
 const BALL_COLORS: Array[Color] = [Color(0.92, 0.14, 0.12), Color(0.98, 0.78, 0.1), Color(0.15, 0.6, 0.95)]
@@ -36,6 +37,8 @@ func _ready() -> void:
 			_build_tube(0.033, 0.033, 0.12, CAN_COLORS[variety % CAN_COLORS.size()])
 		Kind.CUP:
 			_build_tube(0.042, 0.028, 0.095, CUP_COLORS[variety % CUP_COLORS.size()])
+		Kind.DUCK:
+			_build_duck()
 	super._ready()
 
 
@@ -111,6 +114,30 @@ func _build_ball(random: RandomNumberGenerator) -> void:
 	float_points = PackedVector3Array([
 		Vector3(reach, 0.0, 0.0), Vector3(-reach, 0.0, 0.0), Vector3(0.0, reach, 0.0),
 		Vector3(0.0, -reach, 0.0), Vector3(0.0, 0.0, reach), Vector3(0.0, 0.0, -reach),
+	])
+
+
+func _build_duck() -> void:
+	var yellow: Color = Color(1.0, 0.84, 0.1)
+	var lump: SphereMesh = SphereMesh.new()
+	lump.radius = 1.0
+	lump.height = 2.0
+	lump.radial_segments = 7
+	lump.rings = 4
+	# The duck faces down the body's -Z.
+	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.036, 0.028, 0.048)), Vector3.ZERO))
+	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3.ONE * 0.022), Vector3(0.0, 0.038, -0.03)))
+	_add_mesh(Debris.faceted(lump, yellow), Transform3D(Basis.from_scale(Vector3(0.02, 0.012, 0.016)), Vector3(0.0, 0.018, 0.045)))
+	_add_mesh(Debris.faceted(lump, Color(1.0, 0.45, 0.1)), Transform3D(Basis.from_scale(Vector3(0.012, 0.006, 0.014)), Vector3(0.0, 0.034, -0.054)))
+	for side: float in [-1.0, 1.0]:
+		_add_mesh(Debris.faceted(lump, Color(0.05, 0.05, 0.05)), Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(side * 0.016, 0.046, -0.044)))
+	var shape: SphereShape3D = SphereShape3D.new()
+	shape.radius = 0.034
+	_add_shape(shape, Transform3D.IDENTITY)
+	float_depth = 0.05
+	float_points = PackedVector3Array([
+		Vector3(0.022, -0.012, 0.03), Vector3(-0.022, -0.012, 0.03),
+		Vector3(0.022, -0.012, -0.03), Vector3(-0.022, -0.012, -0.03),
 	])
 
 

@@ -51,6 +51,14 @@ weight = 0.006
 stability = 0.2
 soak_rate = 0.0
 
+[sub_resource type="Resource" id="Material_rubber_duck"]
+script = ExtResource("2_material")
+display_name = "Rubber duck"
+buoyancy = 6.0
+weight = 0.03
+stability = 1.0
+soak_rate = 0.0
+
 [sub_resource type="Curve" id="Curve_storm"]
 _data = [Vector2(0, 0.3), 1.4285713, 1.4285713, 0, 0, Vector2(0.14, 0.5), 1.8055555, 1.8055555, 0, 0, Vector2(0.36, 0.95), 1.3888888, 1.3888888, 0, 0, Vector2(0.5, 1), -0.4999999, -0.4999999, 0, 0, Vector2(0.66, 0.8), -1.8888888, -1.8888888, 0, 0, Vector2(0.86, 0.32), -2.3529413, -2.3529413, 0, 0, Vector2(1, 0), -2.2857144, -2.2857144, 0, 0]
 point_count = 7
@@ -64,3 +72,4 @@ twig = SubResource("Material_twig")
 rubber_ball = SubResource("Material_rubber_ball")
 soda_can = SubResource("Material_soda_can")
 paper_cup = SubResource("Material_paper_cup")
+rubber_duck = SubResource("Material_rubber_duck")

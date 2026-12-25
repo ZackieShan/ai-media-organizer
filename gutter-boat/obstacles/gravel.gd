@@ -6,8 +6,8 @@ extends FlowObstacle
 ## or a poke lifts it over.
 
 const STONE_COLORS: Array[Color] = [
-	Color(0.34, 0.33, 0.36), Color(0.25, 0.24, 0.28), Color(0.42, 0.38, 0.34),
-	Color(0.2, 0.2, 0.22), Color(0.48, 0.46, 0.45),
+	Color(0.62, 0.58, 0.55), Color(0.45, 0.43, 0.46), Color(0.72, 0.66, 0.56),
+	Color(0.36, 0.35, 0.38), Color(0.8, 0.77, 0.72),
 ]
 
 @onready var _collision: CollisionShape3D = $Body/Collision
@@ -51,7 +51,7 @@ func _scatter_stones() -> void:
 	stone.size = Vector3.ONE
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.5
+	material.roughness = 0.8
 	stone.material = material
 	var stones: MultiMesh = MultiMesh.new()
 	stones.transform_format = MultiMesh.TRANSFORM_3D

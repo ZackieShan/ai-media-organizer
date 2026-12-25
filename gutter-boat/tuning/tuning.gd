@@ -50,11 +50,77 @@ extends Resource
 ## Width of a rain streak.
 @export_range(0.001, 0.1, 0.001, "suffix:m") var rain_streak_width: float = 0.009
 ## Colour of the rain. Alpha is how solid each streak is.
-@export var rain_color: Color = Color(0.7, 0.8, 1.0, 0.3)
+@export var rain_color: Color = Color(0.92, 0.95, 1.0, 0.38)
 ## How thickly raindrops speckle the water in a downpour.
 @export_range(0.0, 1.0, 0.01) var rain_speckle: float = 0.5
 
-@export_group("Night")
+@export_group("Daylight")
+## Below this storm strength the sun is fully out: a sun shower.
+@export_range(0.0, 1.0, 0.01) var sun_out_below: float = 0.2
+## Above this storm strength the sun is gone behind the clouds.
+@export_range(0.0, 1.0, 0.01) var sun_gone_above: float = 0.62
+## Sky overhead in a sun shower, and at the height of the storm.
+@export var sky_top_sun: Color = Color(0.3, 0.55, 0.9)
+@export var sky_top_gloom: Color = Color(0.27, 0.3, 0.4)
+## Sky at the horizon in a sun shower, and at the height of the storm.
+@export var sky_horizon_sun: Color = Color(0.93, 0.88, 0.74)
+@export var sky_horizon_gloom: Color = Color(0.55, 0.57, 0.64)
+## Colour and strength of the sun in a sun shower.
+@export var sun_color_sun: Color = Color(1.0, 0.92, 0.74)
+@export_range(0.0, 4.0, 0.05) var sun_energy_sun: float = 1.5
+## Colour and strength of the daylight that gets through the storm clouds.
+@export var sun_color_gloom: Color = Color(0.74, 0.8, 0.92)
+@export_range(0.0, 4.0, 0.05) var sun_energy_gloom: float = 0.45
+## Colour and strength of the light in the shade in a sun shower.
+@export var ambient_color_sun: Color = Color(0.62, 0.62, 0.8)
+@export_range(0.0, 4.0, 0.05) var ambient_energy_sun: float = 1.25
+## Colour and strength of the light in the shade at the height of the storm.
+@export var ambient_color_gloom: Color = Color(0.5, 0.56, 0.72)
+@export_range(0.0, 4.0, 0.05) var ambient_energy_gloom: float = 0.9
+## How hazy the air is in a sun shower, and at the height of the storm.
+@export_range(0.0, 0.1, 0.0005) var fog_density_sun: float = 0.002
+@export_range(0.0, 0.1, 0.0005) var fog_density_gloom: float = 0.014
+## Number of clouds.
+@export_range(0, 60, 1) var cloud_count: int = 18
+## Width of the patch of sky the clouds drift across.
+@export_range(40.0, 400.0, 5.0, "suffix:m") var cloud_spread: float = 150.0
+## How fast the clouds drift.
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var cloud_speed: float = 1.2
+## How much the clouds swell at the height of the storm.
+@export_range(1.0, 3.0, 0.05) var cloud_swell: float = 1.7
+## Colour of the clouds in a sun shower, and at the height of the storm.
+@export var cloud_color_sun: Color = Color(1.0, 1.0, 1.0)
+@export var cloud_color_gloom: Color = Color(0.36, 0.38, 0.47)
+## How solid the rainbow is when the sun is out and it is raining. 0 turns it off.
+@export_range(0.0, 1.0, 0.01) var rainbow_strength: float = 0.6
+## How far past the end of the block the rainbow stands, and how big it is.
+@export_range(10.0, 300.0, 1.0, "suffix:m") var rainbow_distance: float = 70.0
+@export_range(10.0, 200.0, 1.0, "suffix:m") var rainbow_radius: float = 55.0
+## How thickly the sun glints off the water in a sun shower.
+@export_range(0.0, 1.0, 0.01) var water_sparkle: float = 0.6
+## Storm strength above which lightning starts.
+@export_range(0.0, 1.01, 0.01) var lightning_storm: float = 0.75
+## Typical wait between lightning flashes.
+@export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 14.0
+## How bright a lightning flash is. 0 turns lightning off.
+@export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 1.0
+
+@export_group("Street scenery")
+## Colours the houses are painted.
+@export var house_colors: PackedColorArray = PackedColorArray([
+	Color(0.93, 0.47, 0.36), Color(0.98, 0.8, 0.42), Color(0.45, 0.72, 0.78),
+	Color(0.9, 0.86, 0.76), Color(0.62, 0.78, 0.5), Color(0.8, 0.58, 0.78),
+])
+## How far back from the sidewalk the houses stand.
+@export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
+## Colour of window glass.
+@export var window_color: Color = Color(0.5, 0.72, 0.88)
+## Colour of a window with a lamp on inside.
+@export var window_lit_color: Color = Color(1.0, 0.82, 0.45)
+## Share of windows with a lamp on.
+@export_range(0.0, 1.0, 0.01) var window_lit_share: float = 0.25
+## Flowers along the edge of each lawn.
+@export_range(0, 600, 1) var flower_count: int = 110
 ## Distance along the gutter of the first streetlamp.
 @export_range(0.0, 40.0, 0.5, "suffix:m") var lamp_first_distance: float = 6.0
 ## Distance from one streetlamp to the next.
@@ -63,6 +129,8 @@ extends Resource
 @export_range(1.5, 8.0, 0.1, "suffix:m") var lamp_height: float = 3.4
 ## How far the lamp's arm reaches out over the gutter.
 @export_range(0.2, 3.0, 0.05, "suffix:m") var lamp_arm: float = 1.9
+## Whether the streetlamps are on. Off by day. A night level would turn them on.
+@export var lamps_lit: bool = false
 ## Colour of the lamplight.
 @export var lamp_color: Color = Color(1.0, 0.62, 0.28)
 ## Brightness of the lamplight.
@@ -71,24 +139,20 @@ extends Resource
 @export_range(10.0, 85.0, 1.0, "suffix:deg") var lamp_cone: float = 58.0
 ## How often the lamp with the bad bulb dips, in dips per second. 0 keeps it steady.
 @export_range(0.0, 5.0, 0.05) var lamp_flicker: float = 0.5
-## How far back from the sidewalk the houses stand.
-@export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
-## Colour of the house walls.
-@export var house_color: Color = Color(0.07, 0.07, 0.11)
-## Colour of a lit window.
-@export var window_color: Color = Color(1.0, 0.72, 0.32)
-## Colour of a window with the television on.
-@export var window_tv_color: Color = Color(0.45, 0.7, 1.0)
-## Colour of an unlit window.
-@export var window_dark_color: Color = Color(0.03, 0.035, 0.06)
-## Share of windows that are lit.
-@export_range(0.0, 1.0, 0.01) var window_lit_share: float = 0.3
-## Storm strength above which lightning starts.
-@export_range(0.0, 1.01, 0.01) var lightning_storm: float = 0.75
-## Typical wait between lightning flashes.
-@export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 14.0
-## How bright a lightning flash is. 0 turns lightning off.
-@export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 1.6
+
+@export_group("Frogs")
+## Distance along the gutter where each frog sits on the curb. The scene has one frog for each of the first three entries.
+@export var frog_distances: PackedFloat32Array = PackedFloat32Array([7.5, 19.5, 28.0])
+## How close the boat gets before a frog jumps in ahead of it.
+@export_range(0.2, 5.0, 0.05, "suffix:m") var frog_notice: float = 1.1
+## How long a hop takes.
+@export_range(0.1, 2.0, 0.05, "suffix:s") var frog_hop_time: float = 0.5
+## How high a hop goes.
+@export_range(0.02, 1.0, 0.01, "suffix:m") var frog_hop_height: float = 0.16
+## How long a frog rides the current before climbing out.
+@export_range(0.2, 10.0, 0.1, "suffix:s") var frog_swim_time: float = 1.8
+## How long a frog sits still before it will jump again.
+@export_range(0.0, 60.0, 0.5, "suffix:s") var frog_rest: float = 5.0
 
 @export_group("Water level and current")
 ## Water depth over the deepest line of the gutter in a drizzle.
@@ -148,11 +212,11 @@ extends Resource
 ## How strongly facets are pushed lighter or darker by their tilt.
 @export_range(0.0, 1.0, 0.01) var facet_contrast: float = 0.5
 ## Colour of deep water.
-@export var water_deep_color: Color = Color(0.02, 0.11, 0.17)
+@export var water_deep_color: Color = Color(0.07, 0.44, 0.6)
 ## Colour of shallow water.
-@export var water_shallow_color: Color = Color(0.1, 0.3, 0.33)
+@export var water_shallow_color: Color = Color(0.4, 0.8, 0.78)
 ## Colour of foam and streaks.
-@export var foam_color: Color = Color(0.8, 0.9, 0.93)
+@export var foam_color: Color = Color(0.95, 0.98, 0.97)
 ## Depth at which the water reaches its deep colour.
 @export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.07
 ## How see-through deep water is. 1 is solid.
@@ -172,7 +236,7 @@ extends Resource
 ## How readily rough water turns white. Lower shows more white water.
 @export_range(0.1, 4.0, 0.05) var white_water_threshold: float = 0.9
 ## How glossy the water is. Lower is shinier.
-@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.16
+@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.2
 
 @export_group("Floating")
 ## How hard the water drags a hull sideways and downstream toward the current.
@@ -336,6 +400,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var debris_side_share: float = 0.45
 ## Storm strength above which pieces start sliding in off the road.
 @export_range(0.0, 1.0, 0.01) var debris_side_storm: float = 0.3
+## Share of new pieces that are rubber ducks.
+@export_range(0.0, 1.0, 0.01) var duck_share: float = 0.1
 ## Nearest a piece slides in ahead of the boat.
 @export_range(1.0, 30.0, 0.5, "suffix:m") var debris_ahead_min: float = 5.0
 ## Farthest a piece slides in ahead of the boat.
@@ -468,3 +534,10 @@ extends Resource
 @export var soda_can: BoatMaterial
 ## A paper cup. Almost weightless, shoved about by everything.
 @export var paper_cup: BoatMaterial
+## A rubber duck. Bobs upright whatever happens to it.
+@export var rubber_duck: BoatMaterial
+
+
+## How much the sun is out at this storm strength, from 0 (gone) to 1 (a sun shower).
+func sunshine(storm_strength: float) -> float:
+	return 1.0 - smoothstep(sun_out_below, sun_gone_above, storm_strength)

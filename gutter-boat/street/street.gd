@@ -14,16 +14,16 @@ const FRAME_STEP: float = 0.1
 const PIT_GRAIN: float = 0.07
 
 @export var tuning: Tuning
-@export var sidewalk_color: Color = Color(0.36, 0.35, 0.4)
-@export var curb_color: Color = Color(0.43, 0.42, 0.47)
-@export var gutter_color: Color = Color(0.22, 0.21, 0.26)
-@export var road_color: Color = Color(0.12, 0.12, 0.17)
-@export var lawn_color: Color = Color(0.1, 0.2, 0.13)
-@export var driveway_color: Color = Color(0.29, 0.29, 0.35)
-@export var pothole_color: Color = Color(0.035, 0.035, 0.05)
-@export var drain_color: Color = Color(0.01, 0.01, 0.02)
+@export var sidewalk_color: Color = Color(0.7, 0.64, 0.54)
+@export var curb_color: Color = Color(0.78, 0.72, 0.61)
+@export var gutter_color: Color = Color(0.47, 0.44, 0.46)
+@export var road_color: Color = Color(0.3, 0.28, 0.37)
+@export var lawn_color: Color = Color(0.42, 0.66, 0.24)
+@export var driveway_color: Color = Color(0.6, 0.58, 0.63)
+@export var pothole_color: Color = Color(0.1, 0.09, 0.13)
+@export var drain_color: Color = Color(0.04, 0.03, 0.06)
 ## How shiny the wet street is. Lower is shinier.
-@export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.42
+@export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.55
 ## Width of the bumpy lawn built behind each sidewalk.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## How lumpy the lawns are.
@@ -228,9 +228,9 @@ func _build_mesh() -> void:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
-	# Everything is wet, so the lamplight glints off it.
+	# Everything is wet, so it has a little shine.
 	material.roughness = wet_roughness
-	material.metallic_specular = 0.5
+	material.metallic_specular = 0.25
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
 

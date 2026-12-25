@@ -88,6 +88,7 @@ func launch() -> void:
 	_boat.transform = Transform3D(Basis.looking_at(downstream, Vector3.UP), drop_point)
 	add_child(_boat)
 	_boat.reset_physics_interpolation()
+	_boat.add_to_group(&"player_boat")
 	_debris.target = _boat
 	_camera.follow(_boat, true)
 

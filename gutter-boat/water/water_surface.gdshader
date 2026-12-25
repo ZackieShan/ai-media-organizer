@@ -54,6 +54,7 @@ uniform float roughness = 0.22;
 uniform float facet_contrast = 0.5;
 uniform float white_water_threshold = 0.9;
 uniform float rain_speckle = 0.0;
+uniform float sparkle = 0.0;
 
 // Stick disturbances, the same ones the flow field feels.
 const int PULSES = 8;
@@ -193,8 +194,17 @@ void fragment() {
 	water *= 1.0 + tilt * facet_contrast * 0.35;
 	ALBEDO = mix(water, foam_color, foam);
 	ALPHA = mix(mix(opacity_shallow, opacity_deep, deepness), 0.96, foam);
+	// Sun glints: small diamonds of light that wink on and off.
+	vec2 glint_grid = vec2(course.x - speed * flow_time * 0.3, course.y) * vec2(34.0, 46.0);
+	vec2 glint_cell = floor(glint_grid);
+	float glint_turn = floor(flow_time * 6.0 + hash(glint_cell + 3.1) * 6.0);
+	float glint = step(1.0 - sparkle * 0.05, hash(glint_cell + glint_turn * 0.291));
+	vec2 glint_at = abs(fract(glint_grid) - 0.5);
+	glint *= 1.0 - smoothstep(0.2, 0.45, glint_at.x + glint_at.y);
+	glint *= smoothstep(0.006, 0.02, depth);
+	ALBEDO = mix(ALBEDO, vec3(1.0, 0.98, 0.9), glint);
 	// Foam glows a little so it stays bright on a dark day.
-	EMISSION = foam_color * foam * 0.12;
+	EMISSION = foam_color * foam * 0.25 + vec3(1.0, 0.96, 0.8) * glint * 1.2;
 	ROUGHNESS = mix(roughness, 0.9, foam);
 	SPECULAR = 0.5;
 	METALLIC = 0.0;

@@ -72,7 +72,9 @@ func _scatter() -> void:
 func _spawn(distance: float, offset: float) -> void:
 	var piece: Debris = Debris.new()
 	var roll: float = _random.randf()
-	if roll < 0.4:
+	if roll < tuning.duck_share:
+		piece.kind = Debris.Kind.DUCK
+	elif roll < 0.4:
 		piece.kind = Debris.Kind.TWIG
 	elif roll < 0.6:
 		piece.kind = Debris.Kind.BALL

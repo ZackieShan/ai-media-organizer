@@ -59,6 +59,7 @@ func _update_shader() -> void:
 	_material.set_shader_parameter(&"pulse_full_depth", tuning.pulse_full_depth)
 	_material.set_shader_parameter(&"white_water_threshold", tuning.white_water_threshold)
 	_material.set_shader_parameter(&"rain_speckle", tuning.rain_speckle * storm)
+	_material.set_shader_parameter(&"sparkle", tuning.water_sparkle * tuning.sunshine(storm))
 	_material.set_shader_parameter(&"flow_map", flow.grid.texture)
 	_material.set_shader_parameter(
 		&"flow_map_size", Vector2(float(flow.grid.columns), float(flow.grid.rows))

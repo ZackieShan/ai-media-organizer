@@ -20,32 +20,30 @@
 [ext_resource type="PackedScene" path="res://obstacles/whirlpool.tscn" id="18_whirlpool"]
 [ext_resource type="PackedScene" path="res://obstacles/inflow.tscn" id="19_inflow"]
 [ext_resource type="Script" path="res://debris/debris_spawner.gd" id="20_debris"]
+[ext_resource type="Script" path="res://scenery/weather.gd" id="21_weather"]
+[ext_resource type="Script" path="res://scenery/frog.gd" id="22_frog"]
 
-[sub_resource type="ProceduralSkyMaterial" id="Sky_night"]
-sky_top_color = Color(0.012, 0.016, 0.04, 1)
-sky_horizon_color = Color(0.1, 0.085, 0.16, 1)
-sky_curve = 0.25
-ground_bottom_color = Color(0.02, 0.02, 0.04, 1)
-ground_horizon_color = Color(0.1, 0.085, 0.16, 1)
+[sub_resource type="ProceduralSkyMaterial" id="Sky_day"]
+sky_top_color = Color(0.3, 0.55, 0.9, 1)
+sky_horizon_color = Color(0.93, 0.88, 0.74, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.5, 0.5, 0.45, 1)
+ground_horizon_color = Color(0.93, 0.88, 0.74, 1)
 sun_angle_max = 0.0
 
-[sub_resource type="Sky" id="Sky_storm"]
-sky_material = SubResource("Sky_night")
+[sub_resource type="Sky" id="Sky_weather"]
+sky_material = SubResource("Sky_day")
 
-[sub_resource type="Environment" id="Environment_night"]
+[sub_resource type="Environment" id="Environment_day"]
 background_mode = 2
-sky = SubResource("Sky_storm")
+sky = SubResource("Sky_weather")
 ambient_light_source = 2
-ambient_light_color = Color(0.3, 0.36, 0.6, 1)
-ambient_light_energy = 0.7
+ambient_light_color = Color(0.62, 0.62, 0.8, 1)
+ambient_light_energy = 1.25
 fog_enabled = true
-fog_light_color = Color(0.05, 0.055, 0.1, 1)
-fog_density = 0.03
-fog_sky_affect = 0.3
-glow_enabled = true
-glow_intensity = 0.5
-glow_bloom = 0.04
-glow_hdr_threshold = 1.1
+fog_light_color = Color(0.93, 0.88, 0.74, 1)
+fog_density = 0.002
+fog_sky_affect = 0.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_game")
@@ -53,12 +51,14 @@ tuning = ExtResource("2_tuning")
 boat_scene = ExtResource("7_boat")
 
 [node name="Sky" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_night")
+environment = SubResource("Environment_day")
 
-[node name="Moonlight" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.692532, 0.519711, -0.5003, -0, 0.693525, 0.720432, 0.721387, -0.498922, 0.480288, 0, 6, 0)
-light_color = Color(0.55, 0.65, 1, 1)
-light_energy = 0.35
+light_color = Color(1, 0.92, 0.74, 1)
+light_energy = 1.5
+shadow_enabled = true
+directional_shadow_max_distance = 30.0
 
 [node name="Street" parent="." instance=ExtResource("3_street")]
 
@@ -117,6 +117,35 @@ street = NodePath("../Street")
 flow = NodePath("../Water")
 storm = NodePath("../Storm")
 drain = NodePath("../StormDrain")
+
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("street", "storm", "sky", "sun")]
+script = ExtResource("21_weather")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+storm = NodePath("../Storm")
+sky = NodePath("../Sky")
+sun = NodePath("../Sun")
+
+[node name="FrogUpper" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow")]
+script = ExtResource("22_frog")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+flow = NodePath("../Water")
+index = 0
+
+[node name="FrogMiddle" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow")]
+script = ExtResource("22_frog")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+flow = NodePath("../Water")
+index = 1
+
+[node name="FrogLower" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow")]
+script = ExtResource("22_frog")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+flow = NodePath("../Water")
+index = 2
 
 [node name="Camera" parent="." node_paths=PackedStringArray("street") instance=ExtResource("6_camera")]
 street = NodePath("../Street")

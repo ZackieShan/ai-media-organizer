@@ -6,8 +6,8 @@ extends FlowObstacle
 ## stirs, a downpour spins hard enough to throw the water back upstream
 ## along the curb.
 
-const FOAM: Color = Color(0.6, 0.74, 0.8, 0.5)
-const GRATE: Color = Color(0.02, 0.02, 0.035)
+const FOAM: Color = Color(0.93, 0.98, 0.98, 0.65)
+const GRATE: Color = Color(0.08, 0.07, 0.1)
 const ARMS: int = 4
 
 @export var flow: FlowField

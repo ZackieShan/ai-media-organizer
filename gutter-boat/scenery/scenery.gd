@@ -1,9 +1,8 @@
 class_name Scenery
 extends Node3D
-## The dark neighbourhood around the gutter: streetlamps that throw warm
-## pools of light on the wet road, and the black shapes of houses with a few
-## windows still lit. Placeholder art, built in code. Nothing here touches
-## the water or the boats.
+## The neighbourhood around the gutter: brightly painted houses, flowers
+## along the lawns and streetlamps. The lamps are off by day. Placeholder
+## art, built in code. Nothing here touches the water or the boats.
 
 @export var tuning: Tuning
 @export var street: Street
@@ -18,10 +17,11 @@ func _ready() -> void:
 	_random.seed = 21
 	_build_lamps()
 	_build_houses()
+	_build_flowers()
 
 
 func _process(delta: float) -> void:
-	if _lamps.is_empty() or tuning.lamp_flicker <= 0.0:
+	if _lamps.is_empty() or tuning.lamp_flicker <= 0.0 or not tuning.lamps_lit:
 		return
 	# One lamp has a bad bulb. It dips now and then and comes back.
 	if _random.randf() < tuning.lamp_flicker * delta:
@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 
 func _build_lamps() -> void:
 	var pole_material: StandardMaterial3D = StandardMaterial3D.new()
-	pole_material.albedo_color = Color(0.05, 0.05, 0.07)
+	pole_material.albedo_color = Color(0.2, 0.33, 0.3)
 	pole_material.roughness = 0.6
 	var distance: float = tuning.lamp_first_distance
 	while distance < street.length:
@@ -71,14 +71,17 @@ func _build_lamps() -> void:
 		head_mesh.size = Vector3(0.34, 0.07, 0.16)
 		head.mesh = head_mesh
 		var bulb: StandardMaterial3D = StandardMaterial3D.new()
-		bulb.albedo_color = tuning.lamp_color
-		bulb.emission_enabled = true
+		bulb.albedo_color = tuning.lamp_color if tuning.lamps_lit else Color(0.85, 0.86, 0.8)
+		bulb.emission_enabled = tuning.lamps_lit
 		bulb.emission = tuning.lamp_color
 		bulb.emission_energy_multiplier = 3.0
 		head.material_override = bulb
 		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.position = Vector3(tuning.lamp_arm, tuning.lamp_height - 0.05, 0.0)
 		lamp.add_child(head)
+		distance += tuning.lamp_spacing
+		if not tuning.lamps_lit:
+			continue
 
 		var light: SpotLight3D = SpotLight3D.new()
 		light.light_color = tuning.lamp_color
@@ -93,11 +96,10 @@ func _build_lamps() -> void:
 		lamp.add_child(light)
 		_lamps.append(light)
 		_bulbs.append(bulb)
-		distance += tuning.lamp_spacing
 
 
-## A row of house shapes behind each sidewalk: a dark box, a dark roof and a
-## few windows, some of them lit.
+## A row of houses behind each sidewalk: a painted box, a roof and a few
+## windows, some with a lamp on inside against the gloom.
 func _build_houses() -> void:
 	var walls: SurfaceTool = SurfaceTool.new()
 	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -121,8 +123,8 @@ func _build_houses() -> void:
 				Basis(street.tangent_at(at), Vector3.UP, street.road_dir_at(at) * -side).orthonormalized(),
 				ground,
 			)
-			var shade: float = _random.randf_range(0.8, 1.2)
-			_add_house(walls, frame, Vector3(width, height, depth), tuning.house_color * shade)
+			var paint: Color = tuning.house_colors[_random.randi() % tuning.house_colors.size()]
+			_add_house(walls, frame, Vector3(width, height, depth), paint)
 			_add_windows(lit, frame, Vector3(width, height, depth))
 			distance += width + _random.randf_range(1.5, 4.0)
 
@@ -137,10 +139,9 @@ func _build_houses() -> void:
 	add_child(houses)
 
 	var window_material: StandardMaterial3D = StandardMaterial3D.new()
-	window_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	window_material.vertex_color_use_as_albedo = true
 	window_material.vertex_color_is_srgb = true
-	window_material.disable_fog = true
+	window_material.roughness = 0.3
 	lit.set_material(window_material)
 	var windows: MeshInstance3D = MeshInstance3D.new()
 	windows.mesh = lit.commit()
@@ -168,26 +169,22 @@ func _add_house(surface: SurfaceTool, frame: Transform3D, size: Vector3, color: 
 	var rise: float = size.x * 0.22
 	var ridge_left: Vector3 = frame * Vector3(-half.x, size.y + rise, 0.0)
 	var ridge_right: Vector3 = frame * Vector3(half.x, size.y + rise, 0.0)
-	var roof: Color = color * 0.6
+	var roof: Color = Color(0.36, 0.28, 0.33)
 	_add_quad(surface, corners[4], corners[5], ridge_right, ridge_left, middle, roof)
 	_add_quad(surface, corners[7], corners[6], ridge_right, ridge_left, middle, roof * 0.8)
 	_add_triangle(surface, corners[4], corners[7], ridge_left, middle, color * 0.9)
 	_add_triangle(surface, corners[5], corners[6], ridge_right, middle, color * 0.9)
 
 
-## Windows on the wall that faces the street. Most are dark.
+## Windows on the wall that faces the street.
 func _add_windows(surface: SurfaceTool, frame: Transform3D, size: Vector3) -> void:
 	var count: int = 3
 	var middle: Vector3 = frame * Vector3(0.0, size.y * 0.5, 0.0)
 	for index: int in count:
 		var x: float = size.x * (float(index) + 0.5) / float(count) - size.x * 0.5
-		var color: Color = tuning.window_dark_color
-		var roll: float = _random.randf()
-		if roll < tuning.window_lit_share:
-			color = tuning.window_color * _random.randf_range(0.7, 1.0)
-		elif roll < tuning.window_lit_share + 0.08:
-			# Somebody is still up watching television.
-			color = tuning.window_tv_color
+		var color: Color = tuning.window_color
+		if _random.randf() < tuning.window_lit_share:
+			color = tuning.window_lit_color
 		var low: float = 1.0
 		var high: float = minf(2.1, size.y - 0.4)
 		var z: float = size.z * 0.5 + 0.02
@@ -197,6 +194,58 @@ func _add_windows(surface: SurfaceTool, frame: Transform3D, size: Vector3) -> vo
 			frame * Vector3(x + 0.45, high, z), frame * Vector3(x - 0.45, high, z),
 			middle, color,
 		)
+
+
+## Flowers on stalks along the edge of each lawn.
+func _build_flowers() -> void:
+	if tuning.flower_count <= 0:
+		return
+	var petal_colors: Array[Color] = [
+		Color(1.0, 0.85, 0.2), Color(1.0, 0.45, 0.6), Color(1.0, 1.0, 1.0),
+		Color(0.95, 0.3, 0.25), Color(0.65, 0.5, 0.95),
+	]
+	var blossom: BoxMesh = BoxMesh.new()
+	blossom.size = Vector3(0.06, 0.035, 0.06)
+	var petals: StandardMaterial3D = StandardMaterial3D.new()
+	petals.vertex_color_use_as_albedo = true
+	petals.roughness = 1.0
+	blossom.material = petals
+	var stalk: BoxMesh = BoxMesh.new()
+	stalk.size = Vector3(0.012, 0.5, 0.012)
+	var green: StandardMaterial3D = StandardMaterial3D.new()
+	green.albedo_color = Color(0.25, 0.5, 0.2)
+	green.roughness = 1.0
+	stalk.material = green
+	var heads: MultiMesh = MultiMesh.new()
+	heads.transform_format = MultiMesh.TRANSFORM_3D
+	heads.use_colors = true
+	heads.mesh = blossom
+	heads.instance_count = tuning.flower_count * 2
+	var stalks: MultiMesh = MultiMesh.new()
+	stalks.transform_format = MultiMesh.TRANSFORM_3D
+	stalks.mesh = stalk
+	stalks.instance_count = tuning.flower_count * 2
+	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	for flower: int in tuning.flower_count * 2:
+		var near_side: bool = flower % 2 == 0
+		var distance: float = _random.randf_range(0.5, street.length - 0.5)
+		var back: float = _random.randf_range(0.1, 0.9)
+		var offset: float = -tuning.sidewalk_width - back
+		var ground: float = tuning.curb_height
+		if not near_side:
+			offset = tuning.road_width + tuning.sidewalk_width + back
+			ground = far_height
+		var top: Vector3 = street.to_world(distance, offset, ground + _random.randf_range(0.14, 0.3))
+		var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
+		heads.set_instance_transform(flower, Transform3D(turn, top))
+		heads.set_instance_color(flower, petal_colors[flower % petal_colors.size()].srgb_to_linear())
+		stalks.set_instance_transform(flower, Transform3D(turn, top - Vector3.UP * 0.26))
+	for patch: MultiMesh in [heads, stalks]:
+		var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		instance.multimesh = patch
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+		instance.global_transform = Transform3D.IDENTITY
 
 
 func _add_quad(

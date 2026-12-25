@@ -78,7 +78,7 @@ func _build_mesh() -> ArrayMesh:
 		along = next_along
 		width = next_width
 	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = Color(0.015, 0.015, 0.025)
+	material.albedo_color = Color(0.09, 0.08, 0.11)
 	material.roughness = 1.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	surface.set_material(material)
