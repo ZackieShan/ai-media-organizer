@@ -29,6 +29,8 @@ water's path by putting things in it.
 | Click on the gutter or the road's edge | Set a rock down. The water piles up in front of it, parts, and runs faster down its flanks. A row of rocks is a dam: the gutter backs up behind it and spills round the end |
 | Click on a rock | Pick it back up |
 | Click on the leaf dam | Pull it apart. The pool behind it goes all at once and a surge runs down the gutter |
+| Click on the fire hydrant | Open it, or shut it |
+| Click your stranded boat, or N | Lift it back into the water. It costs you (see Stranded, below) |
 | R | Gather all your rocks. Whatever they were holding back lets go |
 | Space | During a run or at the report: go back to the bench. Rocks stay where you put them |
 
@@ -40,8 +42,9 @@ At the build bench:
 | Input | What it does |
 | --- | --- |
 | The row of buttons along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket |
+| The Tie with row above it | Pick what parts are tied or stuck on with. Each shows how many lashings' worth is left |
 | Press on the cardboard | Set one down |
-| Drag a part | Move it. It comes to the top of the pile |
+| Drag a part | Move it. It comes to the top of the pile, and is tied on afresh with whatever is picked |
 | Click a part | Turn it an eighth of a turn |
 | Drag a part off the cardboard | Put it back in your pocket |
 | Click a red outline | Put a new part where one was lost |
@@ -77,6 +80,24 @@ report tells you how it went, and Space takes what is left of the boat back
 to the bench. Once the rain has stopped, Space starts a new day with a full
 pocket.
 
+## Wind, the hydrant and the burst main
+
+- **Wind.** Gusts come from any quarter, a few seconds each, stronger and
+  more often the harder it storms. They push on whatever stands above the
+  water, so a leaf sail that was a help in a breath can run the boat onto
+  the shallows in a gust. Leaves skitter along the ground ahead of one and
+  the rain leans over in it.
+- **The fire hydrant.** Its cap does not hold. Partway through the storm
+  it lets go for about twenty seconds and throws six litres a second over
+  the curb into the channel. A boat coming down on it is stopped and
+  thrown out into the road. Click the hydrant to open or shut it yourself.
+- **The burst water main.** Out in the road the asphalt has heaved up and
+  water wells out of the break, storm or no storm. It runs down the camber
+  into the gutter as a wide shallow sheet from the road side.
+
+Our street has the hydrant, the hill has the burst main and the strongest
+gusts, and the bottom road has both.
+
 ## The gutters
 
 There are three gutters to work through. Getting a boat to the storm drain
@@ -109,8 +130,19 @@ of the cardboard.
 | Cork | 4 cm long | 3.6 g | Lots of float in a small space |
 | Leaf sail | 7 cm tall | 0.6 g | Catches your breath and the wind. Top heavy and weak |
 
-Parts that touch or cross are lashed together, and a part set down later
-lies on top of the ones it crosses. The more parts something is lashed to,
+Parts that touch or cross are tied together, and a part set down later
+lies on top of the ones it crosses. What they are tied with is yours to
+choose, part by part, and every lashing adds its weight to the boat:
+
+| Tie with | Weight of one lashing | What it is like |
+| --- | --- | --- |
+| Fishing line | 0.03 g | Light and strong, but slippery: its knots work loose easily |
+| Butcher's twine | 0.12 g | Grips well, so it takes a lot to work loose. Cotton, so it soaks up its own weight in water |
+| Yo-yo string | 0.25 g | The strongest string and the heaviest. Only one yo-yo's worth |
+| Super glue | 0.05 g | Strongest of all and never works loose. It holds, or it snaps clean off |
+
+When what you are tying with runs out, the parts still sit where you put
+them but are not tied, and the bench says so. The more parts something is lashed to,
 the harder it is to knock off. The bench tells you the weight, how much the
 boat can carry before it goes under, and whether any bit is not tied to the
 rest. You can use every part in your pocket, so a raft can be as big as the
@@ -120,6 +152,16 @@ In the water the boat is one body made of all its parts. Each part floats
 by what it really weighs and how much water it really pushes aside, so a
 raft that is heavy at one end sits low at that end. Wood soaks up water as
 it goes and gets heavier.
+
+## Stranded
+
+A boat left high and dry (washed onto the sidewalk, grounded on the
+gravel, hung on a crack in a trickle) no longer ends the run. Click it, or
+press N, and the kid lifts it back into the channel beside where it lay.
+There are three lifts to a run, and each has a price: five seconds on the
+clock, and fingers that work the worst held part loose (a paper boat gets
+soggier in the hand instead). The report says how many lifts it took.
+Space leaves the boat where it lies and ends the run.
 
 ## Damage and the report
 
@@ -235,6 +277,26 @@ a tape measure and a kitchen scale.
 The readout at the top left shows how deep and how fast the water is under
 the boat and how many millimetres the boat draws.
 
+## The look
+
+The look is going from the low-poly prototype toward the real thing. So
+far:
+
+- The street is wet asphalt, concrete and lawn, made in a shader from
+  noise (no texture files): stones in the tar, pits and stains in the
+  concrete, puddles on the road, all darker and shinier the harder it rains.
+- The water is clear rain water. You see the gutter bed through it, bent
+  by the ripples and dimmed and stained with depth, the sky mirrors in it
+  at a low angle, and rain lands as spreading rings.
+- Boat parts are bark, bare wood, cork, glossy plastic and a veined leaf,
+  and every twig is a different crooked shape.
+- The leaf dam is a sodden mat of real leaf shapes.
+- The camera has a lens: the far street is out of focus, which is what
+  makes the boat read as small.
+
+Still blocks, to be modelled properly: houses, flowers, lamp posts, the
+tire, the car, frogs, rocks and floating junk.
+
 ## Art
 
 The look is the diorama: soft rounded shapes, wet glossy surfaces and shallow
@@ -336,10 +398,15 @@ After milestone one:
 - [x] World effects that come out of that water: backwater, dam break, waterfall, pooling, standing waves, a drain grate
 - [x] Passing cars that throw a wave at the gutter
 - [x] Rocks as real dams
-- [ ] More world effects: wind gusts, a burst pipe, a second car lane, things washed in off the road
+- [x] Wind gusts, a fire hydrant that lets go, a burst water main
+- [x] Lifting a stranded boat back in, at a price
+- [x] Things to tie with: fishing line, butcher's twine, yo-yo string, super glue
+- [x] First pass at a realistic look: street, water, boat parts, leaves, lens
+- [ ] Realistic models for what is still blocks: houses, flowers, lamps, tire, car, frogs, rocks, junk
+- [ ] More world effects: a second car lane, things washed in off the road
 - [x] Several gutters to work through, each with its own shape and trouble
 - [ ] More gutters, a night one among them, and things only one gutter has
 - [x] Ship building from small found parts: twigs, matchsticks, lolly sticks, bottle caps, corks, a leaf sail
 - [x] Damage, and the report at the end of a run: what broke, what held, what to replace
-- [ ] More to build with: string you tie yourself, foil, a paper sail, things found along the gutter
+- [ ] More to build with: foil, a paper sail, things found along the gutter
 - [ ] Bring the Blender props (leaves, can, hydrant, houses, trees) into the game

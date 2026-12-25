@@ -9,10 +9,10 @@ extends FlowObstacle
 signal cleared
 
 const LEAF_COLORS: Array[Color] = [
-	Color(0.85, 0.42, 0.12), Color(0.74, 0.22, 0.12), Color(0.92, 0.68, 0.18),
-	Color(0.55, 0.33, 0.14), Color(0.8, 0.55, 0.15),
+	Color(0.62, 0.27, 0.06), Color(0.5, 0.13, 0.06), Color(0.72, 0.5, 0.1),
+	Color(0.33, 0.2, 0.08), Color(0.56, 0.36, 0.08), Color(0.3, 0.3, 0.08),
 ]
-const LEAF_COUNT: int = 44
+const LEAF_COUNT: int = 260
 
 ## 1 while the dam holds, falling to 0 as it washes away.
 var _hold: float = 1.0
@@ -120,29 +120,27 @@ func _build_leaves() -> void:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 21
 	var half_width: float = tuning.leaf_dam_width * 0.5
+	# Real leaves: sodden, a hand's width or less, every one a bit different.
+	var shape: ArrayMesh = PartLook.leaf_mesh(0.028, 0.085, 0.009)
+	var looks: Array[ShaderMaterial] = []
+	for color: Color in LEAF_COLORS:
+		looks.append(PartLook.leaf_look(color, 0.45))
 	for index: int in LEAF_COUNT:
 		var leaf: MeshInstance3D = MeshInstance3D.new()
-		var mesh: PrismMesh = PrismMesh.new()
-		mesh.size = Vector3(
-			random.randf_range(0.1, 0.19), random.randf_range(0.1, 0.19), random.randf_range(0.02, 0.04)
-		)
-		var material: StandardMaterial3D = StandardMaterial3D.new()
-		material.albedo_color = LEAF_COLORS[index % LEAF_COLORS.size()] * random.randf_range(0.85, 1.1)
-		material.roughness = 1.0
-		material.metallic_specular = 0.0
-		mesh.material = material
-		leaf.mesh = mesh
+		leaf.mesh = shape
+		leaf.material_override = looks[index % looks.size()]
+		leaf.scale = Vector3.ONE * random.randf_range(0.75, 1.5)
 		var across: float = lerpf(-half_width, half_width, (float(index) + 0.5) / float(LEAF_COUNT))
 		across += random.randf_range(-0.05, 0.05)
 		# Heaped highest against the curb and thinning out toward the road.
 		var heap: float = tuning.leaf_dam_height * lerpf(1.0, 0.45, (across + half_width) / tuning.leaf_dam_width)
 		leaf.position = Vector3(
 			across,
-			random.randf_range(0.03, heap * 1.35),
+			random.randf_range(0.005, heap * 1.15),
 			random.randf_range(-0.5, 0.5) * tuning.leaf_dam_thickness,
 		)
 		leaf.rotation = Vector3(
-			random.randf_range(-1.3, 1.3), random.randf_range(0.0, TAU), random.randf_range(-0.6, 0.6)
+			-PI * 0.5 + random.randf_range(-0.7, 0.7), random.randf_range(0.0, TAU), random.randf_range(-0.5, 0.5)
 		)
 		add_child(leaf)
 		_leaves.append(leaf)

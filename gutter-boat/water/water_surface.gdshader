@@ -9,11 +9,13 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 // deep the water is in that cell and lifts the corner to the real surface.
 // Dry corners are tucked level with the water next to them, so the sheet
 // runs into the ground and the ground hides it: that line is the shore.
-// The fragment stage colours the water by depth, lays small ripples on it
-// that ride the real current, and whitens it where the simulation says the
-// water is breaking.
+// The fragment stage shows the street through the water, bent by the
+// ripples and dimmed and stained by however much water is in the way, lays
+// small ripples on it that ride the real current, rings it where the rain
+// lands, and whitens it where the simulation says the water is breaking.
+// The sky is mirrored in it by the engine's own lighting.
 //
-// It uses no screen or depth textures.
+// It reads the screen behind it, so it is drawn after everything solid.
 
 // depth, depth * speed along, depth * speed across, foam
 uniform sampler2D water_map : filter_nearest, repeat_disable;
@@ -23,12 +25,16 @@ uniform vec2 cell_size = vec2(0.04, 0.025);
 uniform float offset_min = -0.25;
 uniform float flow_time = 0.0;
 
-uniform vec3 deep_color : source_color = vec3(0.08, 0.47, 0.6);
-uniform vec3 shallow_color : source_color = vec3(0.42, 0.8, 0.76);
+uniform sampler2D screen_behind : hint_screen_texture, repeat_disable, filter_linear;
+// The colour of the water itself, where it is too deep to see through.
+uniform vec3 deep_color : source_color = vec3(0.2, 0.21, 0.17);
+// What a thin film of it does to the colour of what lies under it.
+uniform vec3 shallow_color : source_color = vec3(0.86, 0.9, 0.88);
+// How fast the water hides its bed, for each metre of depth.
+uniform float murk = 16.0;
+// How far the ripples bend what is seen through them.
+uniform float bending = 0.05;
 uniform vec3 foam_color : source_color = vec3(0.94, 0.98, 0.96);
-uniform float deep_depth = 0.07;
-uniform float opacity_deep = 0.9;
-uniform float opacity_shallow = 0.55;
 uniform float roughness = 0.06;
 // How lively the small ripples that catch the light are.
 uniform float ripple_detail = 0.6;
@@ -107,7 +113,6 @@ void vertex() {
 void fragment() {
 	vec3 surface_normal = normalize(NORMAL);
 	float deep = max(depth, 0.0);
-	float deepness = clamp(deep / deep_depth, 0.0, 1.0);
 	float speed = length(current);
 	// Froude number: above 1 the water is shooting, and its surface is
 	// covered in small standing waves locked to the bed.
@@ -140,32 +145,41 @@ void fragment() {
 	float thick = smoothstep(0.001, 0.008, deep);
 	float lively = ripple_detail * thick * (0.25 + 0.5 * rain_speckle + 0.3 * clamp(speed, 0.0, 2.0) + 0.6 * foam_here);
 	float hatched = ripple_detail * thick * 0.5 * smoothstep(0.6, 1.6, shooting);
+	// Raindrops: rings that spread and fade, tilting the surface as they go.
+	vec2 drop_grid = course * 42.0;
+	vec2 drop_cell = floor(drop_grid);
+	float drop_clock = flow_time * 2.2 + hash(drop_cell) * 7.0;
+	float drop_turn = floor(drop_clock);
+	float drop_age = fract(drop_clock);
+	float falls = step(1.0 - rain_speckle * 0.16, hash(drop_cell + drop_turn * 0.173));
+	vec2 from_drop = fract(drop_grid) - 0.5 - (vec2(hash(drop_cell + drop_turn), hash(drop_cell - drop_turn)) - 0.5) * 0.4;
+	float ring_at = length(from_drop) - drop_age * 0.42;
+	float ring = falls * (1.0 - drop_age) * exp(-ring_at * ring_at * 900.0) * smoothstep(0.001, 0.006, deep);
+	vec2 ring_tilt = normalize(from_drop + vec2(0.0001)) * ring * sin(ring_at * 90.0);
+
+	vec3 flat_normal = surface_normal;
 	surface_normal = normalize(surface_normal
 			+ (TANGENT * wiggle.x + BINORMAL * wiggle.y) * 0.1 * lively
-			+ (TANGENT * standing.x + BINORMAL * standing.y) * 0.08 * hatched);
+			+ (TANGENT * standing.x + BINORMAL * standing.y) * 0.08 * hatched
+			+ (TANGENT * ring_tilt.x + BINORMAL * ring_tilt.y) * 0.9);
 	NORMAL = surface_normal;
 
 	// White water, where the simulation says the surface is breaking. It is
 	// torn into patches that ride the current.
 	float foam = 0.9 * smoothstep(0.3, 0.9, foam_here * foam_amount * (0.2 + 0.9 * broken)) * smoothstep(0.0005, 0.003, deep);
-	// Raindrops: small rings that come and go.
-	vec2 drop_grid = course * 55.0;
-	vec2 drop_cell = floor(drop_grid);
-	float drop_turn = floor(flow_time * 9.0 + hash(drop_cell) * 9.0);
-	float drop = step(1.0 - rain_speckle * 0.06, hash(drop_cell + drop_turn * 0.173));
-	float drop_reach = length(fract(drop_grid) - 0.5);
-	drop *= (1.0 - smoothstep(0.2, 0.4, drop_reach)) * smoothstep(0.12, 0.24, drop_reach);
-	foam = clamp(max(foam, drop * 0.75 * smoothstep(0.002, 0.01, deep)), 0.0, 1.0);
 
-	ALBEDO = mix(mix(shallow_color, deep_color, deepness), foam_color, foam);
-	// Seen at a low angle, water stops being see-through and turns into a mirror.
-	float grazing = pow(1.0 - clamp(dot(surface_normal, VIEW), 0.0, 1.0), 4.0);
-	float body = mix(mix(opacity_shallow, opacity_deep, deepness), 1.0, grazing * 0.5);
-	// The thinnest film at the shore fades away to wet concrete.
-	ALPHA = mix(body, 0.96, foam) * smoothstep(-0.0005, 0.0025, depth);
-	// Foam glows a little so it stays bright on a dark day.
-	EMISSION = foam_color * foam * 0.25;
-	ROUGHNESS = mix(roughness, 0.9, foam);
+	// What lies under the water, seen through it: bent by the ripples,
+	// dimmed and stained the more water there is in the way.
+	float wet = smoothstep(-0.0005, 0.0025, depth);
+	vec2 bend = (surface_normal.xy - flat_normal.xy) * bending * clamp(deep / 0.02, 0.0, 1.0);
+	vec3 behind = texture(screen_behind, clamp(SCREEN_UV + bend, vec2(0.001), vec2(0.999))).rgb;
+	float clear = exp(-deep * murk);
+	vec3 seen = behind * mix(vec3(1.0), shallow_color, wet) * clear;
+	ALBEDO = mix(deep_color * (1.0 - clear), foam_color, foam);
+	EMISSION = seen * (1.0 - foam) + foam_color * foam * 0.12;
+	// Past the shore there is no water at all: only the street shows.
+	ALPHA = wet;
+	ROUGHNESS = mix(roughness, 0.85, foam);
 	SPECULAR = 0.5;
 	METALLIC = 0.0;
 }

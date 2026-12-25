@@ -261,12 +261,8 @@ func _build_mesh() -> void:
 	_add_lawn(surface, to_local_space, -tuning.sidewalk_width, profile_height(-tuning.sidewalk_width), -1.0)
 	_add_lawn(surface, to_local_space, tuning.road_width + tuning.sidewalk_width, far_walk, 1.0)
 
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	# Everything is wet, so it shines.
-	material.roughness = wet_roughness
-	material.metallic_specular = 0.4
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = preload("res://street/street_surface.gdshader")
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
 

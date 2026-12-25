@@ -62,6 +62,8 @@ func _apply(force: bool) -> void:
 	var horizon: Color = tuning.sky_horizon_gloom.lerp(tuning.sky_horizon_sun, sunshine)
 	air.fog_light_color = horizon
 	air.fog_density = lerpf(tuning.fog_density_gloom, tuning.fog_density_sun, sunshine)
+	# The ground is wet from the first drops and wetter the harder it rains.
+	RenderingServer.global_shader_parameter_set(&"wetness", clampf(0.45 + 0.6 * storm.intensity, 0.0, 1.0))
 	var paint: ProceduralSkyMaterial = air.sky.sky_material as ProceduralSkyMaterial
 	paint.sky_top_color = tuning.sky_top_gloom.lerp(tuning.sky_top_sun, sunshine)
 	paint.sky_horizon_color = horizon

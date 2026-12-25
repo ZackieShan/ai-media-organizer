@@ -14,6 +14,7 @@ var _aim: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	_set_lens()
 	# Moved every drawn frame, so it must not also be smoothed between physics ticks.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
@@ -73,3 +74,14 @@ func _place() -> void:
 		_run_distance, tuning.camera_side_distance, tuning.camera_height
 	)
 	look_at_from_position(eye, _aim, Vector3.UP)
+
+
+## A real lens this close to something this small cannot hold the far end
+## of the street sharp. The blur is what makes it read as small.
+func _set_lens() -> void:
+	var lens: CameraAttributesPractical = CameraAttributesPractical.new()
+	lens.dof_blur_far_enabled = true
+	lens.dof_blur_far_distance = tuning.lens_sharp_to
+	lens.dof_blur_far_transition = tuning.lens_blur_over
+	lens.dof_blur_amount = tuning.lens_blur
+	attributes = lens

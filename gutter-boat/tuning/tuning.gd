@@ -38,7 +38,7 @@ extends Resource
 
 @export_group("Rain")
 ## Number of rain streaks in the air in a downpour.
-@export_range(100, 20000, 50) var rain_drops: int = 2600
+@export_range(100, 20000, 50) var rain_drops: int = 5200
 ## Share of those still falling in a drizzle.
 @export_range(0.0, 1.0, 0.01) var rain_drizzle_share: float = 0.12
 ## How fast the rain falls.
@@ -50,11 +50,11 @@ extends Resource
 ## How far the rain leans with the wind.
 @export_range(0.0, 1.0, 0.01) var rain_slant: float = 0.12
 ## Length of a rain streak.
-@export_range(0.02, 2.0, 0.01, "suffix:m") var rain_streak_length: float = 0.3
+@export_range(0.02, 2.0, 0.01, "suffix:m") var rain_streak_length: float = 0.22
 ## Width of a rain streak.
-@export_range(0.001, 0.1, 0.001, "suffix:m") var rain_streak_width: float = 0.009
+@export_range(0.001, 0.1, 0.001, "suffix:m") var rain_streak_width: float = 0.0025
 ## Colour of the rain. Alpha is how solid each streak is.
-@export var rain_color: Color = Color(0.92, 0.95, 1.0, 0.38)
+@export var rain_color: Color = Color(0.86, 0.89, 0.93, 0.3)
 ## How thickly raindrops speckle the water in a downpour.
 @export_range(0.0, 1.0, 0.01) var rain_speckle: float = 0.5
 
@@ -64,11 +64,11 @@ extends Resource
 ## Above this storm strength the sun is gone behind the clouds.
 @export_range(0.0, 1.0, 0.01) var sun_gone_above: float = 0.62
 ## Sky overhead in a sun shower, and at the height of the storm.
-@export var sky_top_sun: Color = Color(0.3, 0.55, 0.9)
-@export var sky_top_gloom: Color = Color(0.27, 0.3, 0.4)
+@export var sky_top_sun: Color = Color(0.3, 0.47, 0.72)
+@export var sky_top_gloom: Color = Color(0.36, 0.38, 0.43)
 ## Sky at the horizon in a sun shower, and at the height of the storm.
 @export var sky_horizon_sun: Color = Color(0.93, 0.88, 0.74)
-@export var sky_horizon_gloom: Color = Color(0.55, 0.57, 0.64)
+@export var sky_horizon_gloom: Color = Color(0.66, 0.67, 0.7)
 ## Colour and strength of the sun in a sun shower.
 @export var sun_color_sun: Color = Color(1.0, 0.92, 0.74)
 @export_range(0.0, 4.0, 0.05) var sun_energy_sun: float = 1.5
@@ -76,10 +76,10 @@ extends Resource
 @export var sun_color_gloom: Color = Color(0.74, 0.8, 0.92)
 @export_range(0.0, 4.0, 0.05) var sun_energy_gloom: float = 0.45
 ## Colour and strength of the light in the shade in a sun shower.
-@export var ambient_color_sun: Color = Color(0.62, 0.62, 0.8)
+@export var ambient_color_sun: Color = Color(0.68, 0.7, 0.8)
 @export_range(0.0, 4.0, 0.05) var ambient_energy_sun: float = 1.25
 ## Colour and strength of the light in the shade at the height of the storm.
-@export var ambient_color_gloom: Color = Color(0.5, 0.56, 0.72)
+@export var ambient_color_gloom: Color = Color(0.62, 0.65, 0.71)
 @export_range(0.0, 4.0, 0.05) var ambient_energy_gloom: float = 0.9
 ## How hazy the air is in a sun shower, and at the height of the storm.
 @export_range(0.0, 0.1, 0.0005) var fog_density_sun: float = 0.002
@@ -114,8 +114,7 @@ extends Resource
 @export_group("Street scenery")
 ## Colours the houses are painted.
 @export var house_colors: PackedColorArray = PackedColorArray([
-	Color(0.93, 0.47, 0.36), Color(0.98, 0.8, 0.42), Color(0.45, 0.72, 0.78),
-	Color(0.9, 0.86, 0.76), Color(0.62, 0.78, 0.5), Color(0.8, 0.58, 0.78),
+	Color(0.65, 0.49, 0.45), Color(0.75, 0.68, 0.55), Color(0.51, 0.61, 0.63), Color(0.78, 0.76, 0.73), Color(0.57, 0.62, 0.52), Color(0.68, 0.6, 0.67),
 ])
 ## How far back from the sidewalk the houses stand.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
@@ -187,21 +186,28 @@ extends Resource
 ## How much a steep water surface (a jump, a fall) counts as splash.
 @export_range(0.0, 3.0, 0.05) var splash_from_slope: float = 0.5
 
+@export_group("Lens")
+## Everything nearer than this is sharp.
+@export_range(0.5, 50.0, 0.1, "suffix:m") var lens_sharp_to: float = 3.0
+## How far beyond that the blur takes to build.
+@export_range(0.5, 50.0, 0.1, "suffix:m") var lens_blur_over: float = 9.0
+## How strong the blur of the far street is. 0 turns it off.
+@export_range(0.0, 1.0, 0.01) var lens_blur: float = 0.1
+
 @export_group("Water look")
-## Colour of deep water.
-@export var water_deep_color: Color = Color(0.06, 0.47, 0.55)
-## Colour of shallow water.
-@export var water_shallow_color: Color = Color(0.36, 0.82, 0.8)
+## The colour of the water itself, where it is too deep to see the bed:
+## rain off a street, a little silty.
+@export var water_deep_color: Color = Color(0.2, 0.21, 0.17)
+## What a thin film of water does to the colour of what is under it.
+@export var water_shallow_color: Color = Color(0.86, 0.9, 0.88)
 ## Colour of foam and streaks.
-@export var foam_color: Color = Color(0.95, 0.98, 0.97)
-## Depth at which the water reaches its deep colour.
-@export_range(0.01, 0.3, 0.005, "suffix:m") var water_deep_depth: float = 0.05
-## How see-through deep water is. 1 is solid.
-@export_range(0.0, 1.0, 0.01) var water_opacity_deep: float = 0.88
-## How see-through shallow water is.
-@export_range(0.0, 1.0, 0.01) var water_opacity_shallow: float = 0.42
+@export var foam_color: Color = Color(0.9, 0.92, 0.9)
+## How fast the water hides its bed, for each metre of depth. Higher is muddier.
+@export_range(0.0, 80.0, 0.5, "suffix:/m") var water_murk: float = 16.0
+## How far ripples bend what is seen through the water.
+@export_range(0.0, 0.3, 0.005) var water_bending: float = 0.05
 ## How glossy the water is. Lower is shinier.
-@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.06
+@export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.04
 ## How lively the small ripples that catch the light are.
 @export_range(0.0, 2.0, 0.05) var water_ripple_detail: float = 0.6
 ## How readily breaking water turns white.

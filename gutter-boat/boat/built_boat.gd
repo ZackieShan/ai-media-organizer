@@ -149,7 +149,7 @@ func _assemble() -> void:
 		solid.shape = PartLook.shape(kind)
 		solid.transform = Transform3D(turned, at)
 		add_child(solid)
-		var look: Node3D = PartLook.build(kind)
+		var look: Node3D = PartLook.build(kind, member)
 		look.transform = Transform3D(turned, at)
 		add_child(look)
 		_looks[member] = look

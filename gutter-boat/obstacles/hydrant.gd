@@ -6,9 +6,9 @@ extends Node3D
 ## whatever is passing out toward the road and floods the gutter below. A
 ## click on the hydrant opens or shuts it.
 
-const RED: Color = Color(0.72, 0.1, 0.08)
+const RED: Color = Color(0.5, 0.07, 0.05)
 const CAP: Color = Color(0.78, 0.76, 0.7)
-const JET: Color = Color(0.86, 0.94, 0.98, 0.8)
+const JET: Color = Color(0.88, 0.92, 0.95, 0.7)
 const JET_PIECES: int = 10
 ## How high up the hydrant the nozzle is.
 const NOZZLE_HEIGHT: float = 0.42
@@ -155,8 +155,18 @@ func _build() -> void:
 		arc.add_vertex(Vector3(along, -along * along, half))
 		arc.set_normal(Vector3.UP)
 		arc.add_vertex(Vector3(along, -along * along, -half))
+	var flat: ArrayMesh = arc.commit()
+	# And the same arc on edge, so the jet has body from every side.
+	arc.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for piece: int in JET_PIECES + 1:
+		var along: float = float(piece) / float(JET_PIECES)
+		var half: float = 0.03 + 0.05 * along
+		arc.set_normal(Vector3.BACK)
+		arc.add_vertex(Vector3(along, -along * along + half, 0.0))
+		arc.set_normal(Vector3.BACK)
+		arc.add_vertex(Vector3(along, -along * along - half, 0.0))
 	_jet = MeshInstance3D.new()
-	_jet.mesh = arc.commit()
+	_jet.mesh = arc.commit(flat)
 	var water: StandardMaterial3D = StandardMaterial3D.new()
 	water.albedo_color = JET
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

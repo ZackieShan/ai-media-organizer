@@ -225,7 +225,7 @@ func _refresh() -> void:
 		_parts.remove_child(child)
 		child.queue_free()
 	for index: int in design.count():
-		var look: Node3D = PartLook.build(design.kinds[index])
+		var look: Node3D = PartLook.build(design.kinds[index], index)
 		look.transform = Transform3D(design.basis(index), design.middle(index))
 		if index == _held:
 			look.position.y += 0.004

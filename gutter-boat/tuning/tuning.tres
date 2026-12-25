@@ -78,7 +78,7 @@ displaces = 3.46
 soak_rate = 0.004
 soak_gain = 0.45
 strength = 0.9
-color = Color(0.45, 0.31, 0.2, 1)
+color = Color(0.3, 0.21, 0.14, 1)
 pocket = 14
 
 [sub_resource type="Resource" id="Part_matchstick"]
@@ -93,7 +93,7 @@ displaces = 0.218
 soak_rate = 0.012
 soak_gain = 0.7
 strength = 0.5
-color = Color(0.9, 0.8, 0.58, 1)
+color = Color(0.82, 0.71, 0.5, 1)
 pocket = 24
 
 [sub_resource type="Resource" id="Part_lolly_stick"]
@@ -108,7 +108,7 @@ displaces = 2.28
 soak_rate = 0.006
 soak_gain = 0.5
 strength = 1.2
-color = Color(0.88, 0.74, 0.52, 1)
+color = Color(0.8, 0.67, 0.46, 1)
 pocket = 8
 
 [sub_resource type="Resource" id="Part_bottle_cap"]
@@ -124,7 +124,7 @@ swamps = true
 soak_rate = 0.0
 soak_gain = 0.0
 strength = 0.7
-color = Color(0.9, 0.2, 0.22, 1)
+color = Color(0.7, 0.09, 0.1, 1)
 pocket = 6
 
 [sub_resource type="Resource" id="Part_cork"]
@@ -139,7 +139,7 @@ displaces = 15.2
 soak_rate = 0.0
 soak_gain = 0.0
 strength = 0.8
-color = Color(0.78, 0.62, 0.42, 1)
+color = Color(0.62, 0.47, 0.3, 1)
 pocket = 3
 
 [sub_resource type="Resource" id="Part_leaf_sail"]
@@ -155,7 +155,7 @@ soak_rate = 0.01
 soak_gain = 0.8
 strength = 0.45
 sail_area = 0.0028
-color = Color(0.86, 0.45, 0.14, 1)
+color = Color(0.7, 0.33, 0.07, 1)
 pocket = 2
 
 [sub_resource type="Curve3D" id="Curve_hill"]
