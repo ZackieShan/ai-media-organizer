@@ -23,7 +23,7 @@
 [ext_resource type="Script" path="res://scenery/weather.gd" id="21_weather"]
 [ext_resource type="Script" path="res://scenery/frog.gd" id="22_frog"]
 [ext_resource type="Script" path="res://scenery/car.gd" id="23_car"]
-[ext_resource type="Script" path="res://build/build_bench.gd" id="24_bench"]
+[ext_resource type="Script" path="res://bench/build_bench.gd" id="24_bench"]
 [ext_resource type="Script" path="res://game/run_report.gd" id="25_report"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_day"]

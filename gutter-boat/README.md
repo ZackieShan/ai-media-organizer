@@ -249,7 +249,7 @@ in that folder are ready but not placed yet.
 | `street/` | The block: curb, gutter, road and pothole, built in code along a curve |
 | `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
 | `boat/` | Floating bodies and boat materials, the kinds of part, a boat's design, the boat built from one, and the record of what a run did to it |
-| `build/` | The build bench |
+| `bench/` | The build bench |
 | `storm/` | The storm clock, the rain and the lightning |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `kid/` | The player: blowing, and rocks set down in the gutter |
