@@ -1,0 +1,348 @@
+class_name BuiltBoat
+extends FloatingBody
+## A boat the kid built: twigs, matchsticks, bottle caps and whatever else,
+## lashed together. It floats part by part. Every part is lifted by the
+## water its own shape pushes aside, and weighs what it really weighs, so
+## how the boat sits, trims and tips comes from how it was built.
+##
+## It also comes apart part by part. A knock against something solid, or
+## water tearing past faster than the boat can follow (a wave, the foot of
+## a fall), can loosen a part or tear it off, weakest and worst-lashed first. A bottle
+## cap fills if water comes over its rim. Wood and leaf soak and grow
+## heavy. Parts that are torn off float away as boats of their own.
+## Everything that happens is written in the boat's [ShipLog].
+
+## A piece has broken away and is now a body of its own.
+signal broke(piece: BuiltBoat)
+
+## Knocks softer than this are just the boat resting on something.
+const FAINT_KNOCK: float = 0.2
+## A knock is felt half as hard by parts away from where it landed.
+const KNOCK_CARRY: float = 0.5
+
+## What has happened to the boat. Shared by every piece of it.
+var ship: ShipLog = null
+## Which parts of the design this body is made of.
+var members: PackedInt32Array = PackedInt32Array()
+## False for a piece that has broken away from the hull.
+var is_main: bool = true
+
+## Where this body's own origin is in the design's space: the balance point of its parts.
+var _frame: Vector3 = Vector3.ZERO
+var _looks: Dictionary[int, Node3D] = {}
+var _offsets: Dictionary[int, Vector3] = {}
+## Which part each float point belongs to.
+var _point_part: PackedInt32Array = PackedInt32Array()
+var _age: float = 0.0
+var _since_weighed: float = 0.0
+var _over_rim: Dictionary[int, float] = {}
+## The hardest knock this tick: how hard, and where on the boat.
+var _knock: float = 0.0
+var _knock_at: Vector3 = Vector3.ZERO
+var _knock_rest: float = 0.0
+## How hard the water has been wrenching at each part lately.
+var _wrench: Dictionary[int, float] = {}
+## When each part was worked loose on this run.
+var _loosened: Dictionary[int, float] = {}
+## Where a broken-away piece starts: the hull's place and frame when it tore off.
+var _torn_from: Transform3D = Transform3D.IDENTITY
+var _torn_frame: Vector3 = Vector3.ZERO
+var _is_torn: bool = false
+
+
+## A fresh boat built to a design.
+static func build(design: BoatDesign, with_tuning: Tuning, on: FlowField) -> BuiltBoat:
+	var boat: BuiltBoat = BuiltBoat.new()
+	boat.tuning = with_tuning
+	boat.flow = on
+	boat.ship = ShipLog.new(design)
+	boat.members = PackedInt32Array(range(design.count()))
+	return boat
+
+
+func _ready() -> void:
+	material = BoatMaterial.new()
+	material.display_name = "Your boat" if is_main else "A piece of your boat"
+	material.stability = 0.0
+	material.soak_rate = 0.0
+	contact_monitor = true
+	max_contacts_reported = 6
+	_assemble()
+	if _is_torn:
+		global_transform = Transform3D(_torn_from.basis, _torn_from * (_frame - _torn_frame))
+	material.weight = mass
+	super._ready()
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	for contact: int in state.get_contact_count():
+		var knock: float = state.get_contact_impulse(contact).length() / mass
+		if knock > _knock:
+			_knock = knock
+			_knock_at = state.get_contact_local_position(contact)
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	_age += delta
+	if is_main:
+		ship.time += delta
+		ship.distance = maxf(ship.distance, course.x)
+		ship.top_speed = maxf(ship.top_speed, linear_velocity.length())
+	_soak_parts(delta)
+	_check_swamping(delta)
+	_check_knock(delta)
+
+
+## Most weight of water the boat could push aside right now, as a multiple of its own weight.
+func reserve() -> float:
+	var displaced: float = 0.0
+	for member: int in members:
+		displaced += ship.design.kinds[member].displaced(ship.flooded[member] != 0)
+	return displaced * tuning.water_density / mass
+
+
+## How much the whole boat weighs right now, dry.
+func dry_weight() -> float:
+	var total: float = 0.0
+	for member: int in members:
+		total += ship.design.kinds[member].weight
+	return total
+
+
+## Builds the body from its parts: shapes to bump with, what it looks like,
+## where it floats, and what it weighs.
+func _assemble() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_looks.clear()
+	_offsets.clear()
+	var design: BoatDesign = ship.design
+
+	var total: float = 0.0
+	var balance: Vector3 = Vector3.ZERO
+	for member: int in members:
+		var weight: float = _weight(member)
+		total += weight
+		balance += design.middle(member) * weight
+	balance /= total
+	if is_inside_tree() and _frame != balance:
+		# Keep every part where it is as the balance point shifts.
+		global_position += global_basis * (balance - _frame)
+	_frame = balance
+
+	float_points = PackedVector3Array()
+	point_footprints = PackedFloat32Array()
+	point_depths = PackedFloat32Array()
+	_point_part = PackedInt32Array()
+	var lowest: float = INF
+	var highest: float = -INF
+	var catches_wind: float = 0.0
+	var holds_out: float = 0.0
+	for member: int in members:
+		var kind: BoatPart = design.kinds[member]
+		var at: Vector3 = design.middle(member) - balance
+		var turned: Basis = design.basis(member)
+		_offsets[member] = at
+		var solid: CollisionShape3D = CollisionShape3D.new()
+		solid.shape = PartLook.shape(kind)
+		solid.transform = Transform3D(turned, at)
+		add_child(solid)
+		var look: Node3D = PartLook.build(kind)
+		look.transform = Transform3D(turned, at)
+		add_child(look)
+		_looks[member] = look
+		PartLook.show_soak(look, ship.soak[member])
+
+		var displaced: float = kind.displaced(ship.flooded[member] != 0)
+		holds_out += displaced
+		var spots: PackedVector3Array = PackedVector3Array()
+		var tall: float = kind.height
+		match kind.shape:
+			BoatPart.Shape.CAP:
+				for corner: int in 3:
+					var angle: float = TAU * float(corner) / 3.0
+					spots.append(Vector3(cos(angle), 0.0, sin(angle)) * kind.width * 0.3)
+			BoatPart.Shape.SAIL:
+				# Only the foot of the mast is ever in the water.
+				tall = 0.01
+				spots.append(Vector3(0.0, (tall - kind.height) * 0.5, 0.0))
+				catches_wind += kind.sail_area * (1.0 - 0.6 * ship.soak[member])
+			_:
+				spots.append(Vector3(0.0, 0.0, -kind.length * 0.3))
+				spots.append(Vector3(0.0, 0.0, kind.length * 0.3))
+		if kind.shape != BoatPart.Shape.SAIL:
+			catches_wind += kind.length * kind.height * 0.6
+			lowest = minf(lowest, at.y - kind.height * 0.5)
+			highest = maxf(highest, at.y + kind.height * 0.5)
+		for spot: Vector3 in spots:
+			float_points.append(at + turned * spot)
+			point_footprints.append(displaced / float(spots.size()) / tall)
+			point_depths.append(tall)
+			_point_part.append(member)
+	float_depth = maxf(highest - lowest, 0.004) if highest > lowest else 0.01
+	volume = holds_out
+	windage = maxf(catches_wind, 0.00001)
+	mass = total
+
+
+## What a part weighs right now, soaked as it is.
+func _weight(member: int) -> float:
+	var kind: BoatPart = ship.design.kinds[member]
+	return kind.weight * (1.0 + kind.soak_gain * ship.soak[member])
+
+
+func _soak_parts(delta: float) -> void:
+	if wet_fraction <= 0.0:
+		return
+	var rough: float = 1.0 + tuning.splash_soak_boost * splashed
+	for member: int in members:
+		var kind: BoatPart = ship.design.kinds[member]
+		if kind.soak_rate > 0.0:
+			ship.soak[member] = minf(ship.soak[member] + kind.soak_rate * rough * delta, 1.0)
+	_since_weighed += delta
+	if _since_weighed < 0.5:
+		return
+	_since_weighed = 0.0
+	var total: float = 0.0
+	for member: int in members:
+		total += _weight(member)
+		PartLook.show_soak(_looks[member], ship.soak[member])
+	mass = total
+
+
+## A bottle cap fills once water has been over its rim for a moment, or at
+## once if the boat turns over.
+func _check_swamping(delta: float) -> void:
+	var over: Dictionary[int, bool] = {}
+	var upside_down: bool = global_basis.y.y < 0.2 and wet_fraction > 0.0
+	for point: int in _point_part.size():
+		var member: int = _point_part[point]
+		if not ship.design.kinds[member].swamps or ship.flooded[member] != 0:
+			continue
+		if point_wet[point] >= 1.0 or (upside_down and point_wet[point] > 0.0):
+			over[member] = true
+	var filled: bool = false
+	for member: int in over:
+		_over_rim[member] = _over_rim.get(member, 0.0) + delta
+		if _over_rim[member] >= tuning.swamp_time or upside_down:
+			ship.flooded[member] = 1
+			ship.note(member, ShipLog.SWAMPED, course.x)
+			filled = true
+	for member: int in _over_rim.keys():
+		if not over.has(member):
+			_over_rim.erase(member)
+	if filled:
+		_assemble()
+
+
+## Works out what this tick's knocks and wrenching do to the boat.
+func _check_knock(delta: float) -> void:
+	var knock: float = _knock
+	var struck_at: Vector3 = _knock_at
+	_knock = 0.0
+	_knock_rest = maxf(_knock_rest - delta, 0.0)
+	if _age < tuning.knock_grace or members.size() < 2:
+		return
+	# Water tearing past a part pulls at its lashings. It has to keep it up
+	# for a moment: one sharp slap does not count.
+	var blend: float = 1.0 - exp(-delta / tuning.knock_window)
+	var torn: Dictionary[int, float] = {}
+	for point: int in _point_part.size():
+		var member: int = _point_part[point]
+		torn[member] = maxf(torn.get(member, 0.0), point_slip[point] * tuning.water_wrench)
+	for member: int in members:
+		_wrench[member] = lerpf(_wrench.get(member, 0.0), torn.get(member, 0.0), blend)
+		if is_main:
+			ship.worst_wrench = maxf(ship.worst_wrench, _wrench[member])
+
+	# A knock against something solid. The part nearest the blow takes all
+	# of it. The rest feel some of it.
+	var struck: int = -1
+	if knock >= FAINT_KNOCK and _knock_rest <= 0.0:
+		_knock_rest = 0.15
+		if is_main:
+			ship.worst_knock = maxf(ship.worst_knock, knock)
+		var nearest: float = INF
+		var local: Vector3 = global_transform.affine_inverse() * struck_at
+		for member: int in members:
+			var away: float = _offsets[member].distance_squared_to(local)
+			if away < nearest:
+				nearest = away
+				struck = member
+	else:
+		knock = 0.0
+
+	var worst: int = -1
+	var worst_share: float = 0.0
+	var worst_felt: float = 0.0
+	for member: int in members:
+		var felt: float = maxf(knock if member == struck else knock * KNOCK_CARRY, _wrench[member])
+		var share: float = felt / _holds(member)
+		if share > worst_share:
+			worst_share = share
+			worst = member
+			worst_felt = felt
+		if share >= tuning.loosen_share and share < 1.0 and ship.loose[member] == 0:
+			ship.loose[member] = 1
+			_loosened[member] = ship.time
+			ship.note(member, ShipLog.LOOSE, course.x, felt, _wrench[member] >= felt)
+	if worst_share < 1.0:
+		return
+	ship.cut_loose(worst)
+	ship.note(worst, ShipLog.LOST, course.x, worst_felt, _wrench[worst] >= worst_felt)
+	_wrench.erase(worst)
+	_come_apart(worst)
+
+
+## How hard a knock a part's lashings can take.
+func _holds(member: int) -> float:
+	var kind: BoatPart = ship.design.kinds[member]
+	var lashings: int = clampi(ship.lashings_on(member), 1, 4)
+	var holds: float = kind.strength * (1.0 + tuning.lashing_share * float(lashings - 1))
+	# The knock that works a lashing loose does not also get to tear it off:
+	# it takes the next one to do that.
+	if ship.loose[member] != 0 and ship.time - _loosened.get(member, -INF) >= tuning.loose_grace:
+		holds *= tuning.loose_strength
+	return holds
+
+
+## After a lashing goes: whatever no longer hangs together floats off by itself.
+func _come_apart(torn: int = -1) -> void:
+	var groups: Array[PackedInt32Array] = ship.design.groups(members, ship.holding)
+	if groups.size() < 2:
+		return
+	var here: Transform3D = global_transform
+	var frame: Vector3 = _frame
+	# The biggest piece is still the boat. Between pieces the same size, it
+	# is not the one with the part that was just torn off.
+	var keep: int = 0
+	for index: int in groups.size():
+		var bigger: bool = groups[index].size() > groups[keep].size()
+		var as_big: bool = groups[index].size() == groups[keep].size()
+		if bigger or (as_big and groups[keep].has(torn) and not groups[index].has(torn)):
+			keep = index
+	members = groups[keep]
+	for index: int in groups.size():
+		if index == keep:
+			continue
+		var piece: BuiltBoat = BuiltBoat.new()
+		piece.tuning = tuning
+		piece.flow = flow
+		piece.ship = ship
+		piece.members = groups[index]
+		piece.is_main = false
+		# A piece that has broken away never ends the run.
+		piece.finished = true
+		piece._is_torn = true
+		piece._torn_from = here
+		piece._torn_frame = frame
+		piece.linear_velocity = linear_velocity
+		piece.angular_velocity = angular_velocity
+		for member: int in groups[index]:
+			ship.gone[member] = 1
+		get_parent().add_child(piece)
+		piece.reset_physics_interpolation()
+		broke.emit(piece)
+	_assemble()

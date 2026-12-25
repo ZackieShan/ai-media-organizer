@@ -23,6 +23,8 @@
 [ext_resource type="Script" path="res://scenery/weather.gd" id="21_weather"]
 [ext_resource type="Script" path="res://scenery/frog.gd" id="22_frog"]
 [ext_resource type="Script" path="res://scenery/car.gd" id="23_car"]
+[ext_resource type="Script" path="res://build/build_bench.gd" id="24_bench"]
+[ext_resource type="Script" path="res://game/run_report.gd" id="25_report"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_day"]
 sky_top_color = Color(0.3, 0.55, 0.9, 1)
@@ -178,6 +180,12 @@ flow = NodePath("../Water")
 street = NodePath("../Street")
 pointer = NodePath("../Pointer")
 
+[node name="Bench" type="Node3D" parent="." node_paths=PackedStringArray("street", "pointer")]
+script = ExtResource("24_bench")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
+pointer = NodePath("../Pointer")
+
 [node name="Hud" type="CanvasLayer" parent="."]
 
 [node name="Readout" type="Label" parent="Hud"]
@@ -208,3 +216,11 @@ theme_override_constants/outline_size = 22
 theme_override_font_sizes/font_size = 84
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="Report" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("25_report")

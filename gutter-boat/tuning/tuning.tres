@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://tuning/tuning.gd" id="1_tuning"]
 [ext_resource type="Script" path="res://boat/boat_material.gd" id="2_material"]
+[ext_resource type="Script" path="res://boat/boat_part.gd" id="3_part"]
 
 [sub_resource type="Resource" id="Material_test_block"]
 script = ExtResource("2_material")
@@ -63,6 +64,98 @@ soak_rate = 0.0
 _data = [Vector2(0, 0.3), 1.4285713, 1.4285713, 0, 0, Vector2(0.14, 0.5), 1.8055555, 1.8055555, 0, 0, Vector2(0.36, 0.95), 1.3888888, 1.3888888, 0, 0, Vector2(0.5, 1), -0.4999999, -0.4999999, 0, 0, Vector2(0.66, 0.8), -1.8888888, -1.8888888, 0, 0, Vector2(0.86, 0.32), -2.3529413, -2.3529413, 0, 0, Vector2(1, 0), -2.2857144, -2.2857144, 0, 0]
 point_count = 7
 
+[sub_resource type="Resource" id="Part_twig"]
+script = ExtResource("3_part")
+display_name = "Twig"
+shape = 0
+length = 0.09
+width = 0.007
+height = 0.007
+weight = 0.0021
+displaces = 3.46
+soak_rate = 0.004
+soak_gain = 0.45
+strength = 0.9
+color = Color(0.45, 0.31, 0.2, 1)
+pocket = 14
+
+[sub_resource type="Resource" id="Part_matchstick"]
+script = ExtResource("3_part")
+display_name = "Matchstick"
+shape = 0
+length = 0.045
+width = 0.0022
+height = 0.0022
+weight = 0.00011
+displaces = 0.218
+soak_rate = 0.012
+soak_gain = 0.7
+strength = 0.5
+color = Color(0.9, 0.8, 0.58, 1)
+pocket = 24
+
+[sub_resource type="Resource" id="Part_lolly_stick"]
+script = ExtResource("3_part")
+display_name = "Lolly stick"
+shape = 1
+length = 0.114
+width = 0.01
+height = 0.002
+weight = 0.00125
+displaces = 2.28
+soak_rate = 0.006
+soak_gain = 0.5
+strength = 1.2
+color = Color(0.88, 0.74, 0.52, 1)
+pocket = 8
+
+[sub_resource type="Resource" id="Part_bottle_cap"]
+script = ExtResource("3_part")
+display_name = "Bottle cap"
+shape = 2
+length = 0.03
+width = 0.03
+height = 0.013
+weight = 0.0022
+displaces = 9.2
+swamps = true
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.7
+color = Color(0.9, 0.2, 0.22, 1)
+pocket = 6
+
+[sub_resource type="Resource" id="Part_cork"]
+script = ExtResource("3_part")
+display_name = "Cork"
+shape = 3
+length = 0.04
+width = 0.022
+height = 0.022
+weight = 0.0036
+displaces = 15.2
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.8
+color = Color(0.78, 0.62, 0.42, 1)
+pocket = 3
+
+[sub_resource type="Resource" id="Part_leaf_sail"]
+script = ExtResource("3_part")
+display_name = "Leaf sail"
+shape = 4
+length = 0.012
+width = 0.012
+height = 0.07
+weight = 0.0006
+displaces = 0.5
+soak_rate = 0.01
+soak_gain = 0.8
+strength = 0.45
+sail_area = 0.0028
+color = Color(0.86, 0.45, 0.14, 1)
+pocket = 2
+
 [resource]
 script = ExtResource("1_tuning")
 storm_curve = SubResource("Curve_storm")
@@ -73,3 +166,11 @@ rubber_ball = SubResource("Material_rubber_ball")
 soda_can = SubResource("Material_soda_can")
 paper_cup = SubResource("Material_paper_cup")
 rubber_duck = SubResource("Material_rubber_duck")
+parts = Dictionary[StringName, ExtResource("3_part")]({
+&"twig": SubResource("Part_twig"),
+&"matchstick": SubResource("Part_matchstick"),
+&"lolly_stick": SubResource("Part_lolly_stick"),
+&"bottle_cap": SubResource("Part_bottle_cap"),
+&"cork": SubResource("Part_cork"),
+&"leaf_sail": SubResource("Part_leaf_sail")
+})

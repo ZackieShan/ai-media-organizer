@@ -22,6 +22,8 @@ const RAY_LENGTH: float = 14.0
 @export var pointer: PointerInput
 
 ## Air left in the lungs, from 0 (empty) to 1 (full).
+## False while the kid is busy at the build bench and not minding the gutter.
+var active: bool = true
 var lungs: float = 1.0
 ## Rocks not yet set down.
 var rocks_in_hand: int = 0
@@ -56,6 +58,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not active:
+		flow.clear_wind()
+		return
 	if is_blowing():
 		lungs = maxf(lungs - delta / tuning.breath_lungs, 0.0)
 		if lungs <= 0.0:
@@ -68,6 +73,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not active:
+		_puffs.emitting = false
+		_marker.visible = false
+		return
 	_aim(pointer.screen_position)
 	var blowing: bool = is_blowing()
 	_puffs.emitting = blowing
@@ -91,6 +100,8 @@ func gather_rocks() -> void:
 
 
 func _on_pointer_pressed(screen_position: Vector2) -> void:
+	if not active:
+		return
 	_aim(screen_position)
 	_press_screen = screen_position
 	_press_point = _target
@@ -103,6 +114,8 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 
 
 func _on_pointer_dragged(screen_position: Vector2, _movement: Vector2) -> void:
+	if not active:
+		return
 	_aim(screen_position)
 	if not _press_in_reach or not _target_found:
 		return
@@ -114,6 +127,9 @@ func _on_pointer_dragged(screen_position: Vector2, _movement: Vector2) -> void:
 
 
 func _on_pointer_released(_screen_position: Vector2) -> void:
+	if not active:
+		_blowing = false
+		return
 	var was_blowing: bool = _blowing
 	_blowing = false
 	_winded = false

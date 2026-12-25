@@ -1,0 +1,84 @@
+class_name ShipLog
+extends RefCounted
+## What has happened to a built boat on its run, part by part. Every piece
+## of the boat, including pieces that have broken away, writes to the same
+## log, and the report at the end of the run is read from it.
+
+## The part was knocked off and is gone.
+const LOST: StringName = &"lost"
+## The part took a hard knock and its lashings are loose, but it held.
+const LOOSE: StringName = &"loose"
+## The bottle cap filled with water.
+const SWAMPED: StringName = &"swamped"
+
+var design: BoatDesign = null
+## The lashings still holding.
+var holding: Array[Vector2i] = []
+## How soaked each part is, from 0 to 1.
+var soak: PackedFloat32Array = PackedFloat32Array()
+## True for each open part that has filled with water.
+var flooded: PackedByteArray = PackedByteArray()
+## True for each part whose lashings have been knocked loose.
+var loose: PackedByteArray = PackedByteArray()
+## True for each part no longer on the main hull.
+var gone: PackedByteArray = PackedByteArray()
+## What happened, in order. Each is {part, what, distance, time, knock, by_water}.
+var events: Array[Dictionary] = []
+## Seconds since launch.
+var time: float = 0.0
+## The hardest knock the main hull has taken.
+var worst_knock: float = 0.0
+## The hardest the water has wrenched at any part of the main hull.
+var worst_wrench: float = 0.0
+var top_speed: float = 0.0
+## How far down the block the main hull got.
+var distance: float = 0.0
+
+
+func _init(from: BoatDesign) -> void:
+	design = from
+	holding = from.lashings.duplicate()
+	soak.resize(from.count())
+	flooded.resize(from.count())
+	loose = from.loose.duplicate()
+	loose.resize(from.count())
+	gone.resize(from.count())
+
+
+func note(part: int, what: StringName, at_distance: float, knock: float = 0.0, by_water: bool = true) -> void:
+	events.append({
+		"part": part, "what": what, "distance": at_distance, "time": time, "knock": knock, "by_water": by_water,
+	})
+
+
+## The design as it stands after the run: what is still on the hull, with
+## what was knocked loose marked. Also gives what was lost, as
+## [kind, spot, turn] for each, so the bench can show where it went.
+func what_is_left(lost: Array[Array]) -> BoatDesign:
+	var left: BoatDesign = BoatDesign.new()
+	for part: int in design.count():
+		if gone[part] != 0:
+			lost.append([design.kinds[part], design.spots[part], design.turns[part]])
+			continue
+		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part])
+		left.loose[index] = loose[part]
+	return left
+
+
+## How many lashings are still holding this part on.
+func lashings_on(part: int) -> int:
+	var total: int = 0
+	for lashing: Vector2i in holding:
+		if lashing.x == part or lashing.y == part:
+			total += 1
+	return total
+
+
+## Cuts every lashing on a part.
+func cut_loose(part: int) -> void:
+	holding = holding.filter(func(lashing: Vector2i) -> bool: return lashing.x != part and lashing.y != part)
+
+
+## How many parts made it to the end still on the hull.
+func kept() -> int:
+	return gone.count(0)

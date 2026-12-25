@@ -1,9 +1,10 @@
 # Gutter Boat
 
 A kid sails homemade boats down a rain gutter. This is the prototype: one
-block, one storm, one paper boat, a lungful of air and a pocket of rocks,
-on water that is really simulated. The only question it answers is whether
-the water feels good.
+block, one storm, a pocketful of twigs, matchsticks and bottle caps to build
+a boat from, a lungful of air and a pocket of rocks, on water that is really
+simulated. You build a boat, sail it, see what the gutter did to it, mend it
+and go again.
 
 ## How to run
 
@@ -29,10 +30,23 @@ water's path by putting things in it.
 | Click on a rock | Pick it back up |
 | Click on the leaf dam | Pull it apart. The pool behind it goes all at once and a surge runs down the gutter |
 | R | Gather all your rocks. Whatever they were holding back lets go |
-| Space | Launch a fresh boat at the top of the block. Rocks stay where you put them |
+| Space | During a run or at the report: go back to the bench. Rocks stay where you put them |
 
 A lungful lasts three seconds and takes two to get back. You have twelve rocks.
 You can only reach about a metre and a half from where you are.
+
+At the build bench:
+
+| Input | What it does |
+| --- | --- |
+| The row of buttons along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket |
+| Press on the cardboard | Set one down |
+| Drag a part | Move it. It comes to the top of the pile |
+| Click a part | Turn it an eighth of a turn |
+| Drag a part off the cardboard | Put it back in your pocket |
+| Click a red outline | Put a new part where one was lost |
+| Space, or Launch | Put the boat in the water |
+| P, or Paper boat | Fold a paper boat and launch that |
 
 | Key | What it does |
 | --- | --- |
@@ -52,10 +66,63 @@ It is a stormy day, seen from a child's height. The storm lasts three
 minutes. It starts as a sun shower, with warm light, glints on the water and
 a rainbow down the street. It builds to a downpour under swollen grey clouds,
 with lightning at its height, and eases off until the sun is back.
-Launch a boat and follow it down the block. A run ends when the boat sinks,
-strands or goes down the storm drain at the end of the block. Space launches
-the next boat and heaps the leaf dam back up. Once the rain has stopped,
-Space starts a new day.
+The game opens at the build bench, a flattened cardboard box on the sidewalk
+by the top of the block, with a small raft already laid out. Change it or
+clear it and build your own, then launch it and follow it down the block.
+The storm clock waits while you build. A run ends when the boat sinks,
+strands or goes down the storm drain at the end of the block. Then the
+report tells you how it went, and Space takes what is left of the boat back
+to the bench. Once the rain has stopped, Space starts a new day with a full
+pocket.
+
+## Building a boat
+
+Everything is small and at its real size and weight. The bow is at the top
+of the cardboard.
+
+| Part | Size | Weight | What it is good for |
+| --- | --- | --- | --- |
+| Twig | 9 cm long, 7 mm thick | 2.1 g | The logs of a raft. Floats well, soaks slowly |
+| Matchstick | 4.5 cm long | 0.1 g | Rails, spars and trim. Weak, and easily torn off |
+| Lolly stick | 11.4 cm by 1 cm | 1.3 g | Cross pieces. The strongest part, so it ties a raft together |
+| Bottle cap | 3 cm across | 2.2 g | A little hull by itself. Carries the most for its weight until a wave comes over the rim, then it fills and carries almost nothing |
+| Cork | 4 cm long | 3.6 g | Lots of float in a small space |
+| Leaf sail | 7 cm tall | 0.6 g | Catches your breath and the wind. Top heavy and weak |
+
+Parts that touch or cross are lashed together, and a part set down later
+lies on top of the ones it crosses. The more parts something is lashed to,
+the harder it is to knock off. The bench tells you the weight, how much the
+boat can carry before it goes under, and whether any bit is not tied to the
+rest. You can use every part in your pocket, so a raft can be as big as the
+cardboard.
+
+In the water the boat is one body made of all its parts. Each part floats
+by what it really weighs and how much water it really pushes aside, so a
+raft that is heavy at one end sits low at that end. Wood soaks up water as
+it goes and gets heavier.
+
+## Damage and the report
+
+Two things break a boat. A knock against something solid (the curb, a rock,
+the tire, a can) lands hardest on the part nearest the blow. And water
+tearing past faster than the boat can follow wrenches at every part it
+touches: a car's wave, the foot of the driveway fall, or the boat hung up
+on something with the current pouring over it. A part takes this according
+to how strong it is and how many lashings hold it. Past a point its
+lashings work loose, and it is weaker from then on. Past its limit it is
+torn off, and it floats away with whatever was tied only to it. The biggest
+piece left is still your boat.
+
+At the end of a run the report lists how far the boat got and how fast,
+what was lost, where, and whether it was knocked off or torn off by the
+water, what was damaged but held (worked loose, swamped, soaked), what did
+well, and what to do before the next run. Beside it is the boat as you laid
+it out, each part coloured by what became of it.
+
+Back at the bench the boat is as the run left it. Lost parts are red
+outlines: click one to put a new part there. Parts lost are gone from your
+pocket until the next day. Parts that worked loose are yellow and stay
+weak until you pick them up and set them down again.
 
 ## The block
 
@@ -101,6 +168,9 @@ Every tuning number lives in `tuning/tuning.tres`. Open it in the Godot
 inspector, change a value, and press F5 again. Each value has a tooltip.
 Boats and junk are all materials in that same file (weight, buoyancy,
 stability, soak rate), so a new hull material is a new entry there.
+The kinds of boat part are in the same file under Ship building (size,
+weight, how much water each pushes aside, strength, how many are in the
+pocket), with the numbers for lashings, knocks and wrenching beside them.
 Lightning is two soft flashes; set its brightness to 0 to turn it off.
 
 ## Water and scale
@@ -178,7 +248,8 @@ in that folder are ready but not placed yet.
 | `tuning/` | The one tuning resource and its script |
 | `street/` | The block: curb, gutter, road and pothole, built in code along a curve |
 | `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
-| `boat/` | Floating bodies and boat materials |
+| `boat/` | Floating bodies and boat materials, the kinds of part, a boat's design, the boat built from one, and the record of what a run did to it |
+| `build/` | The build bench |
 | `storm/` | The storm clock, the rain and the lightning |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `kid/` | The player: blowing, and rocks set down in the gutter |
@@ -187,7 +258,7 @@ in that folder are ready but not placed yet.
 | `scenery/` | Houses, flowers, streetlamps, the sky and weather, the frogs and the passing car |
 | `art/` | The Blender scene script, the saved scene and the exported models |
 | `camera/` | The camera that runs beside the boat |
-| `game/` | The main scene and the thin game loop |
+| `game/` | The main scene, the thin game loop and the end of run report |
 | `tools/` | Command line checks |
 
 ## Checking from the command line
@@ -244,6 +315,7 @@ After milestone one:
 - [x] Rocks as real dams
 - [ ] More world effects: wind gusts, a burst pipe, a second car lane, things washed in off the road
 - [ ] Several gutters to work through, each with its own shape and trouble
-- [ ] Ship building from small found parts: twigs, matchsticks, bottle caps, string
-- [ ] Damage, and the report at the end of a run: what broke, what held, what to replace
+- [x] Ship building from small found parts: twigs, matchsticks, lolly sticks, bottle caps, corks, a leaf sail
+- [x] Damage, and the report at the end of a run: what broke, what held, what to replace
+- [ ] More to build with: string you tie yourself, foil, a paper sail, things found along the gutter
 - [ ] Bring the Blender props (leaves, can, hydrant, houses, trees) into the game

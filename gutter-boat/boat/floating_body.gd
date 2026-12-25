@@ -44,6 +44,17 @@ signal stranded
 ## Area the hull shows to the wind, side on. 0 works it out from the volume.
 @export_range(0.0, 1.0, 0.0001, "suffix:m²") var windage: float = 0.0
 
+## For a hull made of unlike pieces: the area seen from above, and the
+## height, of each float point's own share. Leave both empty for a hull that
+## is all of a piece, and every point gets an equal share.
+var point_footprints: PackedFloat32Array = PackedFloat32Array()
+var point_depths: PackedFloat32Array = PackedFloat32Array()
+## How far under each float point is, as a share of its own height. Above 1
+## the water is over the top of it. Filled in every tick.
+var point_wet: PackedFloat32Array = PackedFloat32Array()
+## How fast the water is tearing past each float point, in metres a second. Filled in every tick.
+var point_slip: PackedFloat32Array = PackedFloat32Array()
+
 var material: BoatMaterial = null
 ## How waterlogged the hull is, from 0 (dry) to 1 (soaked through).
 var sogginess: float = 0.0
@@ -71,7 +82,8 @@ var _aground_for: float = 0.0
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	material = tuning.get(material_id) as BoatMaterial
+	if material == null:
+		material = tuning.get(material_id) as BoatMaterial
 	if windage <= 0.0:
 		windage = pow(volume, 2.0 / 3.0) * 0.5
 	mass = material.weight
@@ -91,36 +103,45 @@ func _physics_process(delta: float) -> void:
 	var share: float = mass / float(count)
 	# Each point's share of the hull, seen from above, and the lift it gains
 	# for every metre deeper it sits.
-	var footprint: float = dry_volume() / float(count) / float_depth
-	var stiffness: float = tuning.water_density * _gravity * footprint
-	# A step this long cannot follow a spring stiffer than this without shaking.
-	stiffness = minf(stiffness, share / (delta * delta))
-	var heave: float = tuning.water_density * footprint * tuning.heave_damping
+	var own_shares: bool = point_footprints.size() == count and point_depths.size() == count
+	var footprint: float = 0.0 if own_shares else dry_volume() / float(count) / float_depth
+	var depth: float = float_depth
+	point_wet.resize(count)
+	point_slip.resize(count)
 
 	var submerged_total: float = 0.0
 	var swamped_total: float = 0.0
 	var wave_total: float = 0.0
 	var lift_total: float = 0.0
 	draft = 0.0
-	for local_point: Vector3 in float_points:
-		var point: Vector3 = body_transform * local_point
+	for index: int in count:
+		var point: Vector3 = body_transform * float_points[index]
 		var water: FlowSample = flow.sample(point)
+		if own_shares:
+			footprint = point_footprints[index]
+			depth = point_depths[index]
 		# How much of this point's share of the hull is below the surface.
-		var immersed: float = water.surface_y - (point.y - float_depth * 0.5)
+		var immersed: float = water.surface_y - (point.y - depth * 0.5)
+		point_wet[index] = maxf(immersed / depth, 0.0) if water.depth > 0.0 else 0.0
+		point_slip[index] = 0.0
 		if immersed <= 0.0 or water.depth <= 0.0:
 			continue
-		var fraction: float = minf(immersed / float_depth, 1.0)
-		draft = maxf(draft, minf(immersed, float_depth))
+		# The lift it gains for every metre deeper it sits. A step this long
+		# cannot follow a spring stiffer than this without shaking.
+		var stiffness: float = minf(tuning.water_density * _gravity * footprint, share / (delta * delta))
+		var heave: float = tuning.water_density * footprint * tuning.heave_damping
+		var fraction: float = minf(immersed / depth, 1.0)
+		draft = maxf(draft, minf(immersed, depth))
 		submerged_total += fraction
 		wave_total += water.wave_height
 		# Water above the top of the hull's side is coming aboard.
-		swamped_total += clampf((immersed / float_depth - 1.0) * 2.0, 0.0, 1.0)
+		swamped_total += clampf((immersed / depth - 1.0) * 2.0, 0.0, 1.0)
 		var point_velocity: Vector3 = linear_velocity + angular_velocity.cross(point - mass_center)
 		var slip: Vector3 = water.velocity - point_velocity
 		var arm: Vector3 = point - body_transform.origin
 
 		# Archimedes: the weight of the water pushed aside, straight up.
-		var lift: float = stiffness * fraction * float_depth
+		var lift: float = stiffness * fraction * depth
 		lift_total += lift
 		# Bobbing is damped by the water. Worked out so that even a very
 		# light hull cannot be thrown back the other way in one step.
@@ -132,6 +153,7 @@ func _physics_process(delta: float) -> void:
 		# drag does, plus a little that keeps a slow hull from coasting for
 		# ever. A hull's whole bottom is wet long before it is deep.
 		var flat: Vector3 = Vector3(slip.x, 0.0, slip.z)
+		point_slip[index] = flat.length()
 		var wet: float = minf(fraction * tuning.wet_bottom_share, 1.0)
 		var rate: float = tuning.water_density * footprint * wet * (
 			0.5 * tuning.water_drag * flat.length() + tuning.water_drag_slow

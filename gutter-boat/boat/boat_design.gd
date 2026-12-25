@@ -1,0 +1,190 @@
+class_name BoatDesign
+extends RefCounted
+## A boat as the kid laid it out on the bench: which parts, where, and
+## turned which way. Parts put down later lie on top of the ones they
+## cross. Wherever two parts touch they are lashed together.
+##
+## Spots are in metres on the bench. X is to starboard, Y is toward the bow.
+
+## Parts lying this close count as touching, and get lashed.
+const TOUCH: float = 0.0015
+
+var kinds: Array[BoatPart] = []
+var spots: PackedVector2Array = PackedVector2Array()
+## How far each part is turned, clockwise from pointing at the bow.
+var turns: PackedFloat32Array = PackedFloat32Array()
+## True for each part whose lashings were knocked loose on the last run and
+## have not been seen to. Picking a part up and setting it down ties it afresh.
+var loose: PackedByteArray = PackedByteArray()
+## Height of the underside of each part above the bench. Worked out by [method settle].
+var bottoms: PackedFloat32Array = PackedFloat32Array()
+## Pairs of parts that are lashed together. Worked out by [method settle].
+var lashings: Array[Vector2i] = []
+
+
+func count() -> int:
+	return kinds.size()
+
+
+func add(kind: BoatPart, spot: Vector2, turn: float) -> int:
+	kinds.append(kind)
+	spots.append(spot)
+	turns.append(turn)
+	loose.append(0)
+	settle()
+	return kinds.size() - 1
+
+
+func remove(index: int) -> void:
+	kinds.remove_at(index)
+	spots.remove_at(index)
+	turns.remove_at(index)
+	loose.remove_at(index)
+	settle()
+
+
+## Lifts a part off and puts it back down on top of everything else.
+func bring_to_top(index: int) -> int:
+	var kind: BoatPart = kinds[index]
+	var spot: Vector2 = spots[index]
+	var turn: float = turns[index]
+	remove(index)
+	return add(kind, spot, turn)
+
+
+func clear() -> void:
+	kinds.clear()
+	spots.clear()
+	turns.clear()
+	loose.clear()
+	settle()
+
+
+func copy() -> BoatDesign:
+	var twin: BoatDesign = BoatDesign.new()
+	twin.kinds = kinds.duplicate()
+	twin.spots = spots.duplicate()
+	twin.turns = turns.duplicate()
+	twin.loose = loose.duplicate()
+	twin.settle()
+	return twin
+
+
+## Total dry weight, in kilograms.
+func weight() -> float:
+	var total: float = 0.0
+	for kind: BoatPart in kinds:
+		total += kind.weight
+	return total
+
+
+## Most weight of water the boat can push aside, in kilograms.
+func carries() -> float:
+	var total: float = 0.0
+	for kind: BoatPart in kinds:
+		total += kind.displaced(false) * 1000.0
+	return total
+
+
+## How many parts of this kind the design uses.
+func used(kind: BoatPart) -> int:
+	return kinds.count(kind)
+
+
+## The outline of a part where it lies on the bench.
+func outline(index: int, grow: float = 0.0) -> PackedVector2Array:
+	var placed: PackedVector2Array = kinds[index].outline(grow)
+	var turn: Transform2D = Transform2D(-turns[index], spots[index])
+	for corner: int in placed.size():
+		placed[corner] = turn * placed[corner]
+	return placed
+
+
+## The topmost part under a spot on the bench, or -1.
+func part_at(spot: Vector2) -> int:
+	var found: int = -1
+	for index: int in count():
+		if Geometry2D.is_point_in_polygon(spot, outline(index, 0.003)):
+			if found < 0 or bottoms[index] >= bottoms[found]:
+				found = index
+	return found
+
+
+## Works out which parts lie on which, and what is lashed to what.
+func settle() -> void:
+	bottoms.resize(count())
+	lashings.clear()
+	var outlines: Array[PackedVector2Array] = []
+	for index: int in count():
+		outlines.append(outline(index, TOUCH))
+		var rests_at: float = 0.0
+		for below: int in index:
+			if Geometry2D.intersect_polygons(outlines[index], outlines[below]).is_empty():
+				continue
+			lashings.append(Vector2i(below, index))
+			if _crosses(index, below):
+				rests_at = maxf(rests_at, bottoms[below] + kinds[below].height)
+		bottoms[index] = rests_at
+
+
+## Splits a set of parts into the groups that still hang together, given the
+## lashings that are still holding. Biggest group first.
+func groups(members: PackedInt32Array, holding: Array[Vector2i]) -> Array[PackedInt32Array]:
+	var group_of: Dictionary[int, int] = {}
+	for member: int in members:
+		group_of[member] = member
+	for lashing: Vector2i in holding:
+		if not group_of.has(lashing.x) or not group_of.has(lashing.y):
+			continue
+		var from: int = group_of[lashing.y]
+		var to: int = group_of[lashing.x]
+		if from == to:
+			continue
+		for member: int in members:
+			if group_of[member] == from:
+				group_of[member] = to
+	var sorted: Dictionary[int, PackedInt32Array] = {}
+	for member: int in members:
+		var group: int = group_of[member]
+		if not sorted.has(group):
+			sorted[group] = PackedInt32Array()
+		sorted[group].append(member)
+	var result: Array[PackedInt32Array] = []
+	result.assign(sorted.values())
+	result.sort_custom(func(a: PackedInt32Array, b: PackedInt32Array) -> bool: return a.size() > b.size())
+	return result
+
+
+## Where the middle of a part is in the boat's own space, before the boat
+## is balanced: X to starboard, Y up from the bench, -Z toward the bow.
+func middle(index: int) -> Vector3:
+	return Vector3(spots[index].x, bottoms[index] + kinds[index].height * 0.5, -spots[index].y)
+
+
+## How a part is turned in the boat's own space.
+func basis(index: int) -> Basis:
+	return Basis(Vector3.UP, -turns[index])
+
+
+## True if one part really lies across another, and is not just alongside it.
+func _crosses(upper: int, lower: int) -> bool:
+	return not Geometry2D.intersect_polygons(outline(upper, -TOUCH), outline(lower, -TOUCH)).is_empty()
+
+
+## A raft to start from: five twigs side by side, two lolly sticks across
+## them, and a leaf for a sail.
+static func starter(tuning: Tuning) -> BoatDesign:
+	var design: BoatDesign = BoatDesign.new()
+	var twig: BoatPart = tuning.part(&"twig")
+	var stick: BoatPart = tuning.part(&"lolly_stick")
+	var sail: BoatPart = tuning.part(&"leaf_sail")
+	if twig == null:
+		return design
+	for index: int in 5:
+		design.add(twig, Vector2((float(index) - 2.0) * (twig.width + 0.001), 0.0), 0.0)
+	if stick != null:
+		design.add(stick, Vector2(0.0, 0.028), PI * 0.5)
+		design.add(stick, Vector2(0.0, -0.028), PI * 0.5)
+	if sail != null:
+		design.add(sail, Vector2(0.0, 0.028), 0.0)
+	return design

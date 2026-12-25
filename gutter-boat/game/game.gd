@@ -1,12 +1,18 @@
 extends Node3D
 ## The thin game loop. Ties the street, the water, the storm, the obstacles,
-## the boat and the camera together. It launches boats, decides when a run is
-## over, and handles the launch key and the debug keys.
+## the boat and the camera together. It goes round from the build bench, to
+## a run down the gutter, to the report on how the boat came through it, and
+## back to the bench. It also handles the launch key and the debug keys.
+
+## Pieces that have broken off the boat join this group.
+const PIECES: StringName = &"boat_pieces"
 
 @export var tuning: Tuning
 ## The scene launched as the boat. Swap in test_cube.tscn to tune the water with a plain block.
 @export var boat_scene: PackedScene
 
+## The boat the kid is working on, as laid out on the bench.
+var _design: BoatDesign = null
 var _boat: FloatingBody = null
 ## How the current run ended, or empty while it is still going.
 var _outcome: String = ""
@@ -24,11 +30,16 @@ var _boats_down_drain: int = 0
 @onready var _camera: FollowCamera = $Camera
 @onready var _readout: Label = $Hud/Readout
 @onready var _message: Label = $Hud/Message
+@onready var _bench: BuildBench = $Bench
+@onready var _report: RunReport = $Hud/Report
 
 
 func _ready() -> void:
 	_drain.swallowed.connect(_on_drain_swallowed)
-	launch()
+	_bench.launch_requested.connect(launch_design)
+	_bench.paper_boat_requested.connect(launch)
+	_design = BoatDesign.starter(tuning)
+	_open_bench()
 
 
 func _physics_process(_delta: float) -> void:
@@ -40,6 +51,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	_readout.visible = not _report.visible
 	_readout.text = _readout_text()
 	_message.text = _message_text()
 
@@ -50,7 +62,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match key.keycode:
 		KEY_SPACE:
-			if not key.echo:
+			if key.echo:
+				pass
+			elif _bench.is_open():
+				_bench.request_launch()
+			else:
+				_open_bench()
+		KEY_P:
+			if not key.echo and _bench.is_open():
 				launch()
 		KEY_UP:
 			_storm.nudge(1.0)
@@ -70,15 +89,60 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_toggle_fullscreen()
 
 
-## Drops a fresh boat into the top of the gutter and removes the old one.
+## Drops a fresh paper boat into the top of the gutter and removes the old one.
 func launch() -> void:
+	_put_in(boat_scene.instantiate() as FloatingBody)
+
+
+## Launches a boat built to a design.
+func launch_design(design: BoatDesign) -> void:
+	var boat: BuiltBoat = BuiltBoat.build(design, tuning, _water)
+	boat.broke.connect(_on_piece_broke)
+	_put_in(boat)
+
+
+## Goes back to the build bench, with the boat as the last run left it.
+func _open_bench() -> void:
+	var lost: Array[Array] = []
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null:
+		_design = built.ship.what_is_left(lost)
+	if _storm.is_over():
+		# The rain had stopped, so this is a new day with a full pocket.
+		_storm.restart()
+		_bench.refill()
+	_clear_boats()
+	_outcome = ""
+	_report.visible = false
+	_kid.active = false
+	_storm.set_physics_process(false)
+	_bench.open(_design, lost)
+
+
+func _clear_boats() -> void:
 	if _boat != null:
 		_boat.queue_free()
+		_boat = null
+	for piece: Node in get_tree().get_nodes_in_group(PIECES):
+		piece.queue_free()
+
+
+## Sets a boat down in the top of the gutter and starts the run.
+func _put_in(boat: FloatingBody) -> void:
+	_bench.close()
+	_report.visible = false
+	_kid.active = true
+	_storm.set_physics_process(true)
+	_camera.current = true
+	if _boat != null:
+		_boat.queue_free()
+	for piece: Node in get_tree().get_nodes_in_group(PIECES):
+		piece.queue_free()
 	if _storm.is_over():
 		# The rain had stopped, so this boat starts a new day.
 		_storm.restart()
 	_leaf_dam.restore()
-	_boat = boat_scene.instantiate() as FloatingBody
+	_boat = boat
 	_boat.tuning = tuning
 	_boat.flow = _water
 	_boat.sank.connect(_on_boat_sank)
@@ -98,8 +162,12 @@ func launch() -> void:
 
 
 func _end_run(outcome: String) -> void:
-	if _outcome.is_empty():
-		_outcome = outcome
+	if not _outcome.is_empty():
+		return
+	_outcome = outcome
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null:
+		_report.show_run(built.ship, outcome)
 
 
 func _on_boat_sank() -> void:
@@ -110,7 +178,14 @@ func _on_boat_stranded() -> void:
 	_end_run("Your boat is stranded.")
 
 
+func _on_piece_broke(piece: BuiltBoat) -> void:
+	piece.add_to_group(PIECES)
+
+
 func _on_drain_swallowed(body: Node3D) -> void:
+	if body.is_in_group(PIECES):
+		(body as BuiltBoat).go_down_drain(_drain.throat())
+		return
 	if body != _boat or not _outcome.is_empty():
 		return
 	_boats_down_drain += 1
@@ -127,14 +202,16 @@ func _toggle_fullscreen() -> void:
 
 
 func _message_text() -> String:
-	if _outcome.is_empty():
+	if _outcome.is_empty() or _report.visible:
 		return ""
 	if _storm.is_over():
 		return "%s\nThe rain has stopped. Press Space for a new day." % _outcome
-	return "%s\nPress Space to launch a new boat." % _outcome
+	return "%s\nPress Space to go back to the bench." % _outcome
 
 
 func _readout_text() -> String:
+	if _bench.is_open():
+		return "Storm %.2f   %d fps" % [_storm.intensity, int(Engine.get_frames_per_second())]
 	var clock: String = "%s of %s" % [_minutes(_storm.elapsed), _minutes(tuning.storm_length)]
 	if _storm.is_over():
 		clock = "the rain has stopped"
@@ -164,7 +241,7 @@ func _readout_text() -> String:
 		"#".repeat(int(round(_kid.lungs * 10.0))).rpad(10, "."), _kid.rocks_in_hand
 	]
 	lines += "\nDrag to blow   click to set a rock down or pick it up   R gather rocks"
-	lines += "\nSpace new boat   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
+	lines += "\nSpace back to the bench   Up/Down hold storm   T storm clock   F1 arrows   F11 fullscreen"
 	return lines
 
 

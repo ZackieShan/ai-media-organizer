@@ -497,6 +497,36 @@ extends Resource
 ## How many times a second each arrow is refreshed.
 @export_range(1.0, 60.0, 1.0, "suffix:Hz") var arrow_refresh_rate: float = 20.0
 
+@export_group("Ship building")
+## Everything a boat can be built from. Each one is a BoatPart: add a new
+## one here and it turns up on the build bench.
+@export var parts: Dictionary[StringName, BoatPart] = {}
+## Parts snap to a grid this fine on the bench.
+@export_range(0.0005, 0.02, 0.0005, "suffix:m") var bench_snap: float = 0.0025
+## How wide the bench is.
+@export_range(0.1, 1.0, 0.01, "suffix:m") var bench_width: float = 0.36
+## How long the bench is, bow to stern.
+@export_range(0.1, 1.0, 0.01, "suffix:m") var bench_length: float = 0.26
+## How far a click turns a part.
+@export_range(5.0, 90.0, 5.0, "suffix:°") var bench_turn: float = 45.0
+## How much better each extra lashing holds a part on, up to four.
+@export_range(0.0, 1.0, 0.05) var lashing_share: float = 0.2
+## A knock this share of what would break a part off leaves it loose instead.
+@export_range(0.1, 1.0, 0.05) var loosen_share: float = 0.6
+## How much weaker a loosened part's lashings are.
+@export_range(0.1, 1.0, 0.05) var loose_strength: float = 0.6
+## How long after a part is worked loose before its lashings are the weaker for it.
+@export_range(0.0, 5.0, 0.1, "suffix:s") var loose_grace: float = 1.5
+## How much of the speed of water tearing past a part pulls at its
+## lashings the way a knock would.
+@export_range(0.0, 2.0, 0.05) var water_wrench: float = 0.75
+## How long water has to keep tearing at a part before it counts.
+@export_range(0.01, 0.5, 0.005, "suffix:s") var knock_window: float = 0.06
+## A fresh boat cannot be damaged for this long, while it drops into the water.
+@export_range(0.0, 3.0, 0.1, "suffix:s") var knock_grace: float = 0.8
+## How long water must be over the rim of a bottle cap before it fills.
+@export_range(0.0, 2.0, 0.05, "suffix:s") var swamp_time: float = 0.25
+
 @export_group("Materials")
 ## The wooden test block used while the water is being tuned.
 @export var test_block: BoatMaterial
@@ -514,5 +544,10 @@ extends Resource
 @export var rubber_duck: BoatMaterial
 
 ## How much the sun is out at this storm strength, from 0 (gone) to 1 (a sun shower).
+## The part kind with this name, or null.
+func part(id: StringName) -> BoatPart:
+	return parts.get(id) as BoatPart
+
+
 func sunshine(storm_strength: float) -> float:
 	return 1.0 - smoothstep(sun_out_below, sun_gone_above, storm_strength)

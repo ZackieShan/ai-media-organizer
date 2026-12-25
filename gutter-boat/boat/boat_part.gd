@@ -1,0 +1,74 @@
+class_name BoatPart
+extends Resource
+## One kind of thing a kid can build a boat out of, as plain data: a twig, a
+## matchstick, a bottle cap. Everything is at its real size and weight.
+##
+## New kinds are added by creating more of these in tuning.tres. No boat
+## code needs to change.
+
+enum Shape {
+	## A round stick lying down: a twig, a matchstick.
+	STICK,
+	## A flat strip: a lolly stick.
+	PLANK,
+	## A little open cup: a bottle cap. Floats like a hull until water gets in.
+	CAP,
+	## A short fat cylinder lying down: a cork.
+	CORK,
+	## Something thin standing up on a short mast: a leaf for a sail.
+	SAIL,
+}
+
+## Name shown on the build bench and in the report.
+@export var display_name: String = "Part"
+@export var shape: Shape = Shape.STICK
+## How long it is, along its own length.
+@export_range(0.005, 0.3, 0.0005, "suffix:m") var length: float = 0.09
+## How wide it is, lying on the bench.
+@export_range(0.001, 0.1, 0.0005, "suffix:m") var width: float = 0.007
+## How tall it stands off the bench.
+@export_range(0.001, 0.1, 0.0005, "suffix:m") var height: float = 0.007
+## Dry weight.
+@export_range(0.00005, 0.1, 0.00005, "suffix:kg") var weight: float = 0.002
+## Volume of water it pushes aside when pushed right under, in cubic
+## centimetres. For a solid thing that is all of it. For a bottle cap it is
+## the hollow, for as long as the hollow stays dry.
+@export_range(0.0, 200.0, 0.01, "suffix:cm³") var displaces: float = 3.5
+## True for something open on top that fills up if water comes over its rim.
+@export var swamps: bool = false
+## How fast it soaks while wet, from 0 (never: plastic, cork) upward.
+@export_range(0.0, 0.2, 0.001, "suffix:/s") var soak_rate: float = 0.0
+## How much heavier it is soaked through, as a share of its dry weight.
+@export_range(0.0, 2.0, 0.05) var soak_gain: float = 0.5
+## How hard a knock its lashings take before it comes off: the sudden
+## change in speed, in metres a second. More lashings hold it better.
+@export_range(0.05, 5.0, 0.05, "suffix:m/s") var strength: float = 0.8
+## Area it shows to a breath of air, standing up. Only a sail has any to speak of.
+@export_range(0.0, 0.02, 0.0001, "suffix:m²") var sail_area: float = 0.0
+@export var color: Color = Color(0.5, 0.36, 0.22)
+## How many of these the kid has in a pocket at the start of a day.
+@export_range(0, 60, 1) var pocket: int = 10
+
+
+## Volume of water it pushes aside right now, in cubic metres.
+func displaced(flooded: bool) -> float:
+	if swamps and flooded:
+		# Full of water, only the stuff it is made of pushes any aside.
+		return weight / 950.0
+	return displaces * 0.000001
+
+
+## Its outline lying on the bench, around its own middle, before it is turned.
+func outline(grow: float = 0.0) -> PackedVector2Array:
+	var half_width: float = width * 0.5 + grow
+	var half_length: float = length * 0.5 + grow
+	if shape == Shape.CAP:
+		var round_outline: PackedVector2Array = PackedVector2Array()
+		for corner: int in 10:
+			var angle: float = TAU * float(corner) / 10.0
+			round_outline.append(Vector2(cos(angle), sin(angle)) * half_width)
+		return round_outline
+	return PackedVector2Array([
+		Vector2(-half_width, -half_length), Vector2(half_width, -half_length),
+		Vector2(half_width, half_length), Vector2(-half_width, half_length),
+	])
