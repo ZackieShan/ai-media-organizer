@@ -72,6 +72,8 @@ var presses_first: bool = false
 ## How far under each float point is, as a share of its own height. Above 1
 ## the water is over the top of it. Filled in every tick.
 var point_wet: PackedFloat32Array = PackedFloat32Array()
+## Height of the water where the body is, in the world. Far below when it is on dry ground.
+var water_level: float = -1000.0
 ## How fast the water is tearing past each float point, in metres a second. Filled in every tick.
 var point_slip: PackedFloat32Array = PackedFloat32Array()
 
@@ -139,9 +141,14 @@ func _physics_process(delta: float) -> void:
 	var pelted_total: float = 0.0
 	draft = 0.0
 	point_slip.fill(0.0)
+	var level: float = 0.0
+	var level_points: int = 0
 	for index: int in count:
 		var point: Vector3 = body_transform * float_points[index]
 		var water: FlowSample = flow.sample(point)
+		if water.depth > 0.0005:
+			level += water.surface_y
+			level_points += 1
 		if own_shares:
 			footprint = point_footprints[index]
 			depth = point_depths[index]
@@ -233,6 +240,7 @@ func _physics_process(delta: float) -> void:
 
 	_blow(delta, body_transform)
 
+	water_level = level / float(level_points) if level_points > 0 else -1000.0
 	wet_fraction = submerged_total / float(count)
 	pelted = pelted_total / float(count)
 	swamped = clampf(swamped_total / float(count) + pelted * tuning.fall_drench, 0.0, 1.0)
@@ -273,7 +281,9 @@ func _blow(delta: float, body_transform: Transform3D) -> void:
 
 
 ## Takes the body out of the water's hands and slides it into the storm drain.
-func go_down_drain(into: Vector3) -> void:
+## With [param then], it carries on from there: down into the catch basin
+## and along it to the pipe, and only then is gone.
+func go_down_drain(into: Vector3, then: PackedVector3Array = PackedVector3Array()) -> void:
 	finished = true
 	freeze = true
 	collision_layer = 0
@@ -282,6 +292,12 @@ func go_down_drain(into: Vector3) -> void:
 	var slide: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	slide.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	slide.tween_property(self, ^"global_position", into, tuning.drain_swallow_time)
+	if then.size() >= 2:
+		# Over the lip and down, then carried off to the pipe, turning as it goes.
+		slide.tween_property(self, ^"global_position", then[0], tuning.drain_fall_time)
+		slide.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		slide.tween_property(self, ^"global_position", then[1], tuning.drain_drift_time)
+		slide.parallel().tween_property(self, ^"rotation:y", rotation.y + 2.5, tuning.drain_drift_time)
 	slide.tween_callback(hide)
 
 

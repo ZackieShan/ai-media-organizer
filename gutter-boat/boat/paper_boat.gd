@@ -16,7 +16,7 @@ const MODEL_SIZE: Vector3 = Vector3(0.065, 0.026, 0.15)
 ## The hull as modelled in Blender. Leave empty to draw the hull in code.
 @export var model: PackedScene
 
-var _paper: StandardMaterial3D = null
+var _paper: ShaderMaterial = null
 var _hull_scale: Vector3 = Vector3.ONE
 
 @onready var _hull: MeshInstance3D = $Hull
@@ -31,7 +31,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_paper.albedo_color = DRY_COLOR.lerp(SOGGY_COLOR, sogginess)
+	# It is dark where it sits in the water, and the wet climbs from there as it soaks.
+	_paper.set_shader_parameter(&"soak", sogginess)
+	_paper.set_shader_parameter(&"water_y", water_level)
+	_paper.set_shader_parameter(&"wick_height", sogginess * tuning.paper_boat_side_height * 2.4)
 	_hull.scale = _hull_scale * Vector3(1.0, 1.0 - SLUMP * sogginess, 1.0)
 
 
@@ -81,11 +84,7 @@ func _build() -> void:
 	# The sail, one sheet seen from both sides.
 	_add_triangle(surface, crease_bow, peak, crease_stern, Vector3.RIGHT)
 
-	_paper = StandardMaterial3D.new()
-	_paper.albedo_color = DRY_COLOR
-	_paper.roughness = 1.0
-	_paper.metallic_specular = 0.0
-	_paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_paper = PartLook.paper_look(DRY_COLOR)
 	surface.set_material(_paper)
 	_hull.mesh = surface.commit()
 	_use_model(side)

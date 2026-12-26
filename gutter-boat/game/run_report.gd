@@ -245,6 +245,9 @@ func _write(ship: ShipLog) -> String:
 	var lost: Dictionary[String, Array] = {}
 	var swamped: Dictionary[BoatPart, Array] = {}
 	var told: Dictionary[int, bool] = {}
+	# What melted, dissolved or fell to bits, and what there is to learn from it.
+	var changed: Array[String] = []
+	var found_out: Array[String] = []
 	for event: Dictionary in ship.events:
 		var part: int = event["part"]
 		var kind: BoatPart = design.kinds[part]
@@ -260,6 +263,12 @@ func _write(ship: ShipLog) -> String:
 			if not swamped.has(kind):
 				swamped[kind] = []
 			swamped[kind].append(where)
+		elif event["what"] == ShipLog.MELTED or event["what"] == ShipLog.CLUMPED:
+			var went: String = kind.melt_word if event["what"] == ShipLog.MELTED else "fell into a clump"
+			changed.append("    The %s %s at %.0f m, after %.0f s\n" % [kind.display_name.to_lower(), went, where, event["time"] as float])
+			told[part] = true
+			if not kind.lesson.is_empty() and not found_out.has(kind.lesson):
+				found_out.append(kind.lesson)
 	var gone_by_kind: Dictionary[BoatPart, int] = {}
 	var went_along: Dictionary[BoatPart, int] = {}
 	for part: int in design.count():
@@ -270,7 +279,7 @@ func _write(ship: ShipLog) -> String:
 		if not told.has(part):
 			went_along[kind] = went_along.get(kind, 0) + 1
 	var replace: Array[String] = []
-	if not gone_by_kind.is_empty():
+	if not lost.is_empty() or not went_along.is_empty():
 		text += "\n[Lost]\n"
 		for key: String in lost:
 			var kind: BoatPart = lost[key][0]
@@ -314,6 +323,13 @@ func _write(ship: ShipLog) -> String:
 		var worst: float = soaks.max()
 		text += "    %s soaked, up to %d%% heavier\n" % [_some(soaks.size(), kind), int(worst * kind.soak_gain * 100.0)]
 
+	if not changed.is_empty():
+		text += "\n[Changed in the water]\n" + "".join(changed)
+	for part: int in design.count():
+		var kind: BoatPart = design.kinds[part]
+		if kind.wicks and ship.soak[part] >= 0.5 and not kind.lesson.is_empty() and not found_out.has(kind.lesson):
+			found_out.append(kind.lesson)
+
 	text += "\n[What went well]\n"
 	var praised: bool = false
 	for kind: BoatPart in total_by_kind:
@@ -340,6 +356,10 @@ func _write(ship: ShipLog) -> String:
 			text += "    Lash again: %s\n" % ", ".join(relash)
 		if not empty_out.is_empty():
 			text += "    Tip the water out of: %s\n" % ", ".join(empty_out)
+	if not found_out.is_empty():
+		text += "\n[What you found out]\n"
+		for lesson: String in found_out:
+			text += "    %s\n" % lesson
 	return text.strip_edges()
 
 

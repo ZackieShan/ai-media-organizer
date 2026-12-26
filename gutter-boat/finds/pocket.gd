@@ -24,15 +24,17 @@ static func has(kind: BoatPart) -> bool:
 
 ## How many of a kind there are to build with today.
 static func holds(kind: BoatPart) -> int:
-	return (kind.pocket if kind.from_the_start else 0) + owned.get(kind, 0)
+	var daily: bool = kind.from_the_start or (kind.comes_daily and known.has(kind))
+	return (kind.pocket if daily else 0) + owned.get(kind, 0)
 
 
 ## Puts some of a kind in the pocket for good, without a word.
 static func give(kind: BoatPart, count: int = 1) -> void:
 	if kind == null or count <= 0:
 		return
-	owned[kind] = owned.get(kind, 0) + count
 	known[kind] = true
+	if not kind.comes_daily:
+		owned[kind] = owned.get(kind, 0) + count
 
 
 ## Takes some of a kind out of the pocket for good: lost down a gutter, or

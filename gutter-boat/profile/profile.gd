@@ -156,13 +156,24 @@ func cleared_count(count: int) -> int:
 	return done
 
 
+## Which rank this much street cred makes, counting from 0.
+static func rank_index(amount: int, tuning: Tuning) -> int:
+	var rank: int = 0
+	for index: int in mini(tuning.cred_ranks.size(), tuning.cred_rank_at.size()):
+		if amount >= tuning.cred_rank_at[index]:
+			rank = index
+	return rank
+
+
 ## The name that goes with this much street cred.
 static func rank_for(amount: int, tuning: Tuning) -> String:
-	var rank: String = ""
-	for index: int in tuning.cred_ranks.size():
-		if index < tuning.cred_rank_at.size() and amount >= tuning.cred_rank_at[index]:
-			rank = tuning.cred_ranks[index]
-	return rank
+	return tuning.cred_ranks[rank_index(amount, tuning)] if not tuning.cred_ranks.is_empty() else ""
+
+
+## How much more street cred the next rank takes, or 0 at the top.
+func to_next_rank(tuning: Tuning) -> int:
+	var next: int = rank_index(cred, tuning) + 1
+	return tuning.cred_rank_at[next] - cred if next < tuning.cred_rank_at.size() else 0
 
 
 func rank(tuning: Tuning) -> String:

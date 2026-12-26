@@ -131,7 +131,7 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 	_lost = lost
 	for gone: Array in lost:
 		var kind: BoatPart = gone[0]
-		if kind.from_the_start:
+		if kind.is_daily():
 			# Out of today's pocketful.
 			spent[kind] = spent.get(kind, 0) + 1
 		else:
@@ -656,7 +656,7 @@ func _keep_boat(called: String) -> void:
 	var kept: BoatDesign = design.copy()
 	kept.name = BoatNames.unlike(called, _kept_names())
 	for kind: BoatPart in kept.kinds:
-		if not kind.from_the_start:
+		if not kind.is_daily():
 			Pocket.lose(kind)
 	Profile.current.hall.append(kept.to_data(tuning))
 	design.clear()

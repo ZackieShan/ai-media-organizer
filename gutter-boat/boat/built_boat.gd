@@ -18,6 +18,10 @@ signal broke(piece: BuiltBoat)
 signal loosened(member: int)
 ## An open part has filled with water.
 signal swamped_part(member: int)
+## A part has melted or dissolved away to nothing.
+signal melted_away(member: int)
+## A sheet of tissue has fallen into a clump.
+signal clumped_part(member: int)
 
 ## Knocks softer than this are just the boat resting on something.
 const FAINT_KNOCK: float = 0.2
@@ -54,6 +58,11 @@ var _loosened: Dictionary[int, float] = {}
 var _torn_from: Transform3D = Transform3D.IDENTITY
 var _torn_frame: Vector3 = Vector3.ZERO
 var _is_torn: bool = false
+## How far under each part is, and how fast the water is tearing past it.
+var _part_wet: Dictionary[int, float] = {}
+var _part_slip: Dictionary[int, float] = {}
+## How far each melting part had got when the boat was last put together, in eighths.
+var _melt_step: Dictionary[int, int] = {}
 
 
 ## A fresh boat built to a design.
@@ -96,6 +105,9 @@ func _physics_process(delta: float) -> void:
 		ship.distance = maxf(ship.distance, course.x)
 		ship.top_speed = maxf(ship.top_speed, linear_velocity.length())
 	_soak_parts(delta)
+	if members.is_empty():
+		return
+	_push_along()
 	_check_swamping(delta)
 	_check_knock(delta)
 
@@ -133,7 +145,7 @@ func _blow(delta: float, body_transform: Transform3D) -> void:
 			var face: Vector3 = turned.z.normalized()
 			# How squarely the air meets the leaf: 1 face on, 0 edge on.
 			var square: float = passing.dot(face) / speed
-			var area: float = kind.sail_area * (1.0 - 0.6 * ship.soak[member])
+			var area: float = kind.sail_area * (1.0 - 0.6 * ship.soak[member]) * (0.0 if ship.clumped[member] != 0 else 1.0)
 			var grip: float = tuning.sail_force * absf(square) / (0.56 + 0.44 * absf(square))
 			force = face * signf(square) * pressure * speed * area * grip
 		else:
@@ -157,7 +169,9 @@ func _blow(delta: float, body_transform: Transform3D) -> void:
 func reserve() -> float:
 	var displaced: float = 0.0
 	for member: int in members:
-		displaced += ship.design.kinds[member].displaced(ship.flooded[member] != 0)
+		displaced += ship.design.kinds[member].displaced(
+			ship.flooded[member] != 0, 1.0 - ship.melted[member], ship.clumped[member] != 0
+		)
 	return displaced * tuning.water_density / mass
 
 
@@ -208,8 +222,11 @@ func _assemble() -> void:
 		var at: Vector3 = design.middle(member) - balance
 		var turned: Basis = design.basis(member)
 		_offsets[member] = at
+		var left: float = 1.0 - ship.melted[member]
+		var shrunk: float = maxf(pow(left, 1.0 / 3.0), 0.05)
+		var is_clump: bool = ship.clumped[member] != 0
 		var solid: CollisionShape3D = CollisionShape3D.new()
-		solid.shape = PartLook.shape(kind)
+		solid.shape = PartLook.shape(kind, shrunk)
 		solid.transform = Transform3D(turned, at)
 		add_child(solid)
 		var look: Node3D = PartLook.build(kind, member)
@@ -219,8 +236,12 @@ func _assemble() -> void:
 		PartLook.show_soak(look, ship.soak[member])
 		PartLook.show_loose(look, look.transform, ship.loose[member] != 0, member, tuning.loose_lean)
 		PartLook.show_flooded(look, kind, ship.flooded[member] != 0)
+		PartLook.show_melt(look, left)
+		if is_clump:
+			PartLook.show_clumped(look, kind)
+		_melt_step[member] = int(ship.melted[member] * 8.0)
 
-		var displaced: float = kind.displaced(ship.flooded[member] != 0)
+		var displaced: float = kind.displaced(ship.flooded[member] != 0, left, is_clump)
 		holds_out += displaced
 		var spots: PackedVector3Array = PackedVector3Array()
 		var tall: float = kind.height
@@ -240,7 +261,7 @@ func _assemble() -> void:
 				spots.append(Vector3(0.0, (tall - kind.height) * 0.5, 0.0))
 				meets_side = 0.002
 				meets_end = 0.002
-				catches_wind += kind.sail_area * (1.0 - 0.6 * ship.soak[member])
+				catches_wind += kind.sail_area * (1.0 - 0.6 * ship.soak[member]) * (0.0 if is_clump else 1.0)
 			_:
 				spots.append(Vector3(0.0, 0.0, -kind.length * 0.3))
 				spots.append(Vector3(0.0, 0.0, kind.length * 0.3))
@@ -271,7 +292,7 @@ func _assemble() -> void:
 ## What a part weighs right now, soaked as it is.
 func _weight(member: int) -> float:
 	var kind: BoatPart = ship.design.kinds[member]
-	var weight: float = kind.weight * (1.0 + kind.soak_gain * ship.soak[member])
+	var weight: float = kind.weight * (1.0 - ship.melted[member]) * (1.0 + kind.soak_gain * ship.soak[member])
 	# Half of every lashing on it: the part at the other end carries the rest.
 	for tie: Binder in ship.ties_on(member):
 		if tie != null:
@@ -279,14 +300,61 @@ func _weight(member: int) -> float:
 	return weight
 
 
+## Water gets into what will take it. Wood and leaf soak while the boat is
+## afloat. Paper takes it up from the water it sits in, from anything wet
+## it is tied to, and slowly from the rain, and tissue falls into a clump
+## once it is wet through. Ice melts and sugar dissolves, faster in water
+## that is tearing past, until there is none left.
 func _soak_parts(delta: float) -> void:
-	if wet_fraction <= 0.0:
-		return
+	var design: BoatDesign = ship.design
 	var rough: float = 1.0 + tuning.splash_soak_boost * splashed
+	_part_wet.clear()
+	_part_slip.clear()
+	for point: int in _point_part.size():
+		var member: int = _point_part[point]
+		_part_wet[member] = maxf(_part_wet.get(member, 0.0), point_wet[point])
+		_part_slip[member] = maxf(_part_slip.get(member, 0.0), point_slip[point])
+	var rebuild: bool = false
+	var gone_now: PackedInt32Array = PackedInt32Array()
 	for member: int in members:
-		var kind: BoatPart = ship.design.kinds[member]
-		if kind.soak_rate > 0.0:
-			ship.soak[member] = minf(ship.soak[member] + kind.soak_rate * rough * delta, 1.0)
+		var kind: BoatPart = design.kinds[member]
+		var in_water: bool = _part_wet.get(member, 0.0) > 0.0
+		if kind.soak_rate > 0.0 and ship.soak[member] < 1.0:
+			var share: float = 1.0 if wet_fraction > 0.0 else 0.0
+			if kind.wicks and not in_water:
+				share = tuning.wick_from_touch if _touches_wet(member) else tuning.rain_soak
+			ship.soak[member] = minf(ship.soak[member] + kind.soak_rate * share * rough * delta, 1.0)
+			if kind.clumps and ship.soak[member] >= 1.0 and ship.clumped[member] == 0:
+				ship.clumped[member] = 1
+				ship.note(member, ShipLog.CLUMPED, course.x)
+				clumped_part.emit(member)
+				rebuild = true
+		if kind.wicks and _looks.has(member):
+			PartLook.show_water(_looks[member], water_level, ship.soak[member] * kind.height * 1.1)
+		if kind.melt_rate > 0.0:
+			var speed: float = (1.0 + tuning.melt_stir * minf(_part_slip.get(member, 0.0), 1.0)) if in_water else kind.melt_dry
+			ship.melted[member] = minf(ship.melted[member] + kind.melt_rate * speed * delta, 1.0)
+			if ship.melted[member] >= 1.0:
+				gone_now.append(member)
+			elif int(ship.melted[member] * 8.0) != _melt_step.get(member, 0):
+				rebuild = true
+	for member: int in gone_now:
+		ship.gone[member] = 1
+		ship.note(member, ShipLog.MELTED, course.x)
+		ship.cut_loose(member)
+		members.remove_at(members.find(member))
+		melted_away.emit(member)
+	if not gone_now.is_empty():
+		if members.is_empty():
+			# There is nothing left of it at all.
+			_assemble_nothing()
+			return
+		# What it was holding together may now drift apart.
+		_come_apart()
+		rebuild = true
+	if rebuild:
+		_assemble()
+		return
 	_since_weighed += delta
 	if _since_weighed < 0.5:
 		return
@@ -295,7 +363,53 @@ func _soak_parts(delta: float) -> void:
 	for member: int in members:
 		total += _weight(member)
 		PartLook.show_soak(_looks[member], ship.soak[member])
-	mass = total
+		PartLook.show_melt(_looks[member], 1.0 - ship.melted[member])
+	mass = maxf(total, 0.00001)
+
+
+## True if a part is tied to another that is in the water or soaked.
+func _touches_wet(member: int) -> bool:
+	for lashing: Vector2i in ship.holding:
+		var other: int = -1
+		if lashing.x == member:
+			other = lashing.y
+		elif lashing.y == member:
+			other = lashing.x
+		if other >= 0 and (_part_wet.get(other, 0.0) > 0.0 or ship.soak[other] > 0.3):
+			return true
+	return false
+
+
+## A sliver of soap in the water spreads a film behind it that drives the
+## boat away from it, for as long as the soap lasts.
+func _push_along() -> void:
+	var design: BoatDesign = ship.design
+	for member: int in members:
+		var kind: BoatPart = design.kinds[member]
+		if kind.push <= 0.0 or _part_wet.get(member, 0.0) <= 0.0:
+			continue
+		var at: Vector3 = global_transform * (_offsets[member] as Vector3)
+		var away: Vector3 = (global_transform * center_of_mass - at).slide(Vector3.UP)
+		if away.length() < 0.004:
+			# Soap in the middle of the boat drives it bow first.
+			away = (-global_basis.z).slide(Vector3.UP)
+		apply_central_force(away.normalized() * kind.push * (1.0 - ship.melted[member]))
+
+
+## Every part has melted or dissolved away. The run is over.
+func _assemble_nothing() -> void:
+	for child: Node in get_children():
+		child.queue_free()
+	_looks.clear()
+	float_points = PackedVector3Array()
+	_point_part = PackedInt32Array()
+	freeze = true
+	if not is_main:
+		# A piece that had already broken away: it is simply gone.
+		queue_free()
+	elif not finished:
+		finished = true
+		sank.emit()
 
 
 ## A bottle cap fills once water has been over its rim for a moment, or at

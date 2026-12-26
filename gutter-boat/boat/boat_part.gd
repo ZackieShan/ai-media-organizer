@@ -44,7 +44,7 @@ const RARITY_WORDS: Array[String] = ["Common", "Uncommon", "Rare", "Super rare"]
 ## How fast it soaks while wet, from 0 (never: plastic, cork) upward.
 @export_range(0.0, 0.2, 0.001, "suffix:/s") var soak_rate: float = 0.0
 ## How much heavier it is soaked through, as a share of its dry weight.
-@export_range(0.0, 2.0, 0.05) var soak_gain: float = 0.5
+@export_range(0.0, 15.0, 0.05) var soak_gain: float = 0.5
 ## How hard a knock its lashings take before it comes off: the sudden
 ## change in speed, in metres a second. More lashings hold it better.
 @export_range(0.05, 5.0, 0.05, "suffix:m/s") var strength: float = 0.8
@@ -59,10 +59,40 @@ const RARITY_WORDS: Array[String] = ["Common", "Uncommon", "Rare", "Super rare"]
 ## A pocketful every day, from the first day. If not, each one has to be
 ## won, found or given, is kept for good, and is gone if it is lost.
 @export var from_the_start: bool = true
+## Something from the kitchen: once the kid has had one, there is a
+## pocketful every day.
+@export var comes_daily: bool = false
 ## How hard it is to come by. Rarer kinds turn up less often.
 @export var rarity: Rarity = Rarity.COMMON
 ## How likely one of these is to turn up floating in a gutter, against the others.
 @export_range(0.0, 10.0, 0.1) var find_chance: float = 1.0
+
+
+@export_group("Changes in the water")
+## The wet creeps through it from wherever it touches water or something
+## wet, and it shows: paper, tissue.
+@export var wicks: bool = false
+## It falls into a sodden clump once it is soaked through, which pushes
+## aside next to nothing and catches no wind: tissue paper.
+@export var clumps: bool = false
+## How fast it melts or dissolves in the water, as a share of itself each
+## second. Nought for things that last.
+@export_range(0.0, 1.0, 0.001, "suffix:/s") var melt_rate: float = 0.0
+## How fast it goes out of the water, as a share of that. An ice cube
+## melts in the air too, slowly. A sugar cube only in the rain.
+@export_range(0.0, 1.0, 0.01) var melt_dry: float = 0.0
+## The word for how it went: "melted", "dissolved", "was used up".
+@export var melt_word: String = "melted"
+## How hard it drives the boat along while it lasts, in newtons: a sliver
+## of soap, spreading on the water behind it.
+@export_range(0.0, 0.05, 0.0001, "suffix:N") var push: float = 0.0
+## One thing a kid can learn from it, said on the bench and in the report.
+@export_multiline var lesson: String = ""
+
+
+## True for a kind that comes by the pocketful every day, and is not counted one by one.
+func is_daily() -> bool:
+	return from_the_start or comes_daily
 
 
 ## "Rare", "Common" and so on.
@@ -71,11 +101,16 @@ func rarity_word() -> String:
 
 
 ## Volume of water it pushes aside right now, in cubic metres.
-func displaced(flooded: bool) -> float:
+## [param left] is how much of it there still is, for something that
+## melts. [param clumped] is true for tissue that has fallen into a clump.
+func displaced(flooded: bool, left: float = 1.0, clumped: bool = false) -> float:
 	if swamps and flooded:
 		# Full of water, only the stuff it is made of pushes any aside.
 		return weight / 950.0
-	return displaces * 0.000001
+	if clumped:
+		# A sodden clump: a little heavier than the water it pushes aside.
+		return weight * (1.0 + soak_gain) / 1040.0
+	return displaces * 0.000001 * left
 
 
 ## Its outline lying on the bench, around its own middle, before it is turned.

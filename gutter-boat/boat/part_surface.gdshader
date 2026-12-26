@@ -5,7 +5,8 @@ render_mode cull_disabled;
 // match head. All from noise laid along the part, so there are no
 // texture files. Parts lie along Z, or stand along Y for a mast.
 
-// 0 bark, 1 bare wood, 2 cork, 3 plastic, 4 leaf, 5 match head
+// 0 bark, 1 bare wood, 2 cork, 3 plastic, 4 leaf, 5 match head, 6 sugar,
+// 7 sponge, 8 crinkled foil, 9 wax, 10 soap, 11 smooth metal
 uniform int stuff = 1;
 uniform vec3 color : source_color = vec3(0.8, 0.7, 0.5);
 // How soaked it is, from 0 to 1: darker and shinier.
@@ -45,6 +46,7 @@ void fragment() {
 	float height = 0.0;
 	float rough = 0.7;
 	float sheen = 0.5;
+	float metal = 0.0;
 	if (stuff == 0) {
 		// Bark: long furrows, flecks, the odd pale scar.
 		float furrow = noise(vec2(round_it * 5.0, along * 55.0));
@@ -86,15 +88,58 @@ void fragment() {
 		rough = 0.55;
 		// Daylight comes through a leaf.
 		BACKLIGHT = shade * 0.5;
-	} else {
+	} else if (stuff == 5) {
 		// A match head: matt and gritty.
 		shade = color * (0.85 + 0.3 * noise(own.xz * 4000.0 + own.y * 3000.0));
 		rough = 0.95;
+	} else if (stuff == 6) {
+		// Sugar: white grains that catch the light.
+		float grain = noise(own.xz * 3600.0 + own.y * 2900.0);
+		float glint = smoothstep(0.8, 0.95, noise(own.xy * 5200.0 + own.z * 4100.0));
+		shade = color * (0.86 + 0.16 * grain);
+		height = grain * 0.00012;
+		rough = mix(0.85, 0.2, glint);
+		sheen = 0.5 + glint * 0.4;
+	} else if (stuff == 7) {
+		// A sponge: full of holes, big and small.
+		float holes = smoothstep(0.55, 0.75, noise(own.xz * 700.0 + own.y * 500.0));
+		float fine = smoothstep(0.5, 0.8, noise(own.xy * 1900.0 + own.z * 1700.0));
+		float pitted = max(holes, fine * 0.6);
+		shade = color * (1.0 - 0.55 * pitted);
+		height = -pitted * 0.0005;
+		rough = 0.95;
+	} else if (stuff == 8) {
+		// Kitchen foil: bright metal, creased every which way.
+		vec2 crease = floor(own.xz * 420.0 + noise(own.xz * 300.0) * 2.0);
+		float facet = hash(crease) + noise(vec2(round_it * 9.0, own.y * 900.0)) * 0.6;
+		shade = color * (0.85 + 0.2 * facet);
+		height = facet * 0.0005;
+		rough = 0.22 + 0.15 * hash(crease + 5.0);
+		metal = 1.0;
+	} else if (stuff == 9) {
+		// Wax or lacquer: one strong colour with a soft shine.
+		float drag = noise(vec2(round_it * 4.0, along * 300.0));
+		shade = color * (0.92 + 0.1 * drag);
+		height = drag * 0.00003;
+		rough = 0.42;
+	} else if (stuff == 10) {
+		// Soap: smooth, pale, a little see-through at the edges.
+		float streak = noise(vec2(across.x * 500.0, along * 60.0));
+		shade = color * (0.95 + 0.07 * streak);
+		rough = 0.3;
+		sheen = 0.6;
+	} else {
+		// Smooth metal, spun: fine rings round its middle.
+		float rings = noise(vec2(length(own.xz) * 2600.0, 0.5));
+		shade = color * (0.9 + 0.12 * rings);
+		rough = 0.3;
+		metal = 1.0;
 	}
 
 	// Wet wood is darker and shines.
-	shade *= mix(1.0, 0.5, soak * (stuff == 3 ? 0.0 : 1.0));
-	rough = mix(rough, 0.3, soak);
+	float takes_water = (stuff == 3 || stuff >= 8) ? 0.0 : 1.0;
+	shade *= mix(1.0, 0.5, soak * takes_water);
+	rough = mix(rough, 0.3, soak * takes_water);
 	shade = mix(shade, tint, tint_amount);
 
 	vec3 d_across = dFdx(VERTEX);
@@ -110,4 +155,5 @@ void fragment() {
 	ALBEDO = shade;
 	ROUGHNESS = rough;
 	SPECULAR = sheen;
+	METALLIC = metal;
 }

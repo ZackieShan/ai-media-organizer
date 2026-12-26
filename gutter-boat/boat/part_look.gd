@@ -5,6 +5,8 @@ extends RefCounted
 ## both. Every part is built lying along -Z with its middle at the origin.
 
 const SURFACE: Shader = preload("res://boat/part_surface.gdshader")
+const PAPER_SURFACE: Shader = preload("res://boat/paper.gdshader")
+const ICE_SURFACE: Shader = preload("res://boat/ice.gdshader")
 const MATCH_HEAD: Color = Color(0.55, 0.08, 0.07)
 ## The pale wood at a twig's broken end.
 const PITH: Color = Color(0.78, 0.68, 0.5)
@@ -15,6 +17,12 @@ const CORK: int = 2
 const PLASTIC: int = 3
 const LEAF: int = 4
 const MATCH: int = 5
+const SUGAR: int = 6
+const SPONGE: int = 7
+const FOIL: int = 8
+const WAX: int = 9
+const SOAP: int = 10
+const METAL: int = 11
 
 
 ## A whole boat as it lies on the bench: every part and every lashing.
@@ -67,8 +75,76 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 				head.rings = 6
 				head.material = _stuff(looks, MATCH, MATCH_HEAD)
 				_add(root, head, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, -kind.length * 0.5))
+			elif kind.look == &"crayon":
+				# A wax crayon: a paper wrapper round its middle and a worn point.
+				var wax: ShaderMaterial = _stuff(looks, WAX, kind.color)
+				var stub: CylinderMesh = _rod(kind.width * 0.5, kind.length * 0.86, wax)
+				stub.radial_segments = 20
+				_add(root, stub, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, kind.length * 0.07))
+				var point: CylinderMesh = _rod(kind.width * 0.5, kind.length * 0.14, wax)
+				point.radial_segments = 20
+				point.bottom_radius = kind.width * 0.16
+				_add(root, point, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, -kind.length * 0.43))
+				var wrapper: CylinderMesh = _rod(kind.width * 0.5 + 0.00015, kind.length * 0.6, _paper(looks, kind.color.lerp(Color.WHITE, 0.55)))
+				wrapper.radial_segments = 20
+				wrapper.cap_top = false
+				wrapper.cap_bottom = false
+				_add(root, wrapper, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, kind.length * 0.1))
+			elif kind.look == &"pencil":
+				# A pencil: six sides of yellow paint, a cut point, a band of tin and a rubber.
+				var paint: ShaderMaterial = _stuff(looks, WAX, kind.color)
+				var barrel: CylinderMesh = _rod(kind.width * 0.5, kind.length * 0.8, paint)
+				barrel.radial_segments = 6
+				_add(root, barrel, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, kind.length * 0.02))
+				var cut: CylinderMesh = _rod(kind.width * 0.5, kind.length * 0.1, _stuff(looks, WOOD, Color(0.86, 0.7, 0.5)))
+				cut.radial_segments = 6
+				cut.bottom_radius = kind.width * 0.14
+				_add(root, cut, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, -kind.length * 0.43))
+				var lead: CylinderMesh = _rod(kind.width * 0.14, kind.length * 0.025, _stuff(looks, MATCH, Color(0.12, 0.12, 0.13)))
+				lead.bottom_radius = 0.0002
+				_add(root, lead, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, -kind.length * 0.49))
+				var band: CylinderMesh = _rod(kind.width * 0.52, kind.length * 0.05, _stuff(looks, METAL, Color(0.75, 0.72, 0.6)))
+				_add(root, band, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, kind.length * 0.44))
+				var rubber: CylinderMesh = _rod(kind.width * 0.48, kind.length * 0.04, _stuff(looks, SOAP, Color(0.9, 0.55, 0.55)))
+				_add(root, rubber, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, kind.length * 0.48))
 			else:
 				_add(root, twig_mesh(kind.length, kind.width * 0.5, variety, _stuff(looks, BARK, kind.color), _stuff(looks, WOOD, PITH)))
+		BoatPart.Shape.PLANK when kind.look == &"paper" or kind.look == &"tissue":
+			# A sheet lying flat. It is drawn a little thicker than it is, or it would not show.
+			var sheet: BoxMesh = BoxMesh.new()
+			sheet.size = Vector3(kind.width, maxf(kind.height * 0.5, 0.0004), kind.length)
+			sheet.subdivide_width = 6
+			sheet.subdivide_depth = 6
+			var paper: ShaderMaterial = _paper(looks, kind.color)
+			paper.set_shader_parameter(&"lies_flat", 1.0)
+			paper.set_shader_parameter(&"half_size", Vector3(kind.width, kind.height, kind.length) * 0.5)
+			paper.set_shader_parameter(&"tissue", 1.0 if kind.look == &"tissue" else 0.0)
+			sheet.material = paper
+			_add(root, sheet)
+		BoatPart.Shape.PLANK when kind.look == &"ice":
+			var cube: BoxMesh = BoxMesh.new()
+			cube.size = Vector3(kind.width, kind.height, kind.length)
+			var ice: ShaderMaterial = ShaderMaterial.new()
+			ice.shader = ICE_SURFACE
+			ice.set_shader_parameter(&"color", kind.color)
+			ice.set_shader_parameter(&"half_size", cube.size * 0.5)
+			looks.append(ice)
+			cube.material = ice
+			_add(root, cube)
+		BoatPart.Shape.PLANK when kind.look == &"sugar" or kind.look == &"sponge":
+			var block: BoxMesh = BoxMesh.new()
+			block.size = Vector3(kind.width, kind.height, kind.length)
+			block.material = _stuff(looks, SUGAR if kind.look == &"sugar" else SPONGE, kind.color)
+			_add(root, block)
+		BoatPart.Shape.PLANK when kind.look == &"soap":
+			# A worn sliver of soap: all its corners gone.
+			var sliver: SphereMesh = SphereMesh.new()
+			sliver.radius = 0.5
+			sliver.height = 1.0
+			sliver.radial_segments = 24
+			sliver.rings = 12
+			sliver.material = _stuff(looks, SOAP, kind.color)
+			_add(root, sliver, Basis.from_scale(Vector3(kind.width, kind.height, kind.length)))
 		BoatPart.Shape.PLANK:
 			var wood: ShaderMaterial = _stuff(looks, WOOD, kind.color)
 			var strip: BoxMesh = BoxMesh.new()
@@ -98,11 +174,19 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 			inside.material = _stuff(looks, WOOD, kind.color.lightened(0.45))
 			_add(root, inside, upside_down, Vector3(0.0, kind.height * 0.5, 0.0))
 		BoatPart.Shape.CAP:
-			# Open side up, the way it floats.
-			var plastic: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+			# Open side up, the way it floats. Plastic for a bottle cap, pressed
+			# foil for a dish with flared sides, tin for a jar lid.
+			var stuff: int = PLASTIC
+			var flare: float = 0.96
+			if kind.look == &"foil":
+				stuff = FOIL
+				flare = 0.7
+			elif kind.look == &"lid":
+				stuff = METAL
+			var plastic: ShaderMaterial = _stuff(looks, stuff, kind.color)
 			var wall: CylinderMesh = CylinderMesh.new()
 			wall.top_radius = kind.width * 0.5
-			wall.bottom_radius = kind.width * 0.48
+			wall.bottom_radius = kind.width * 0.5 * flare
 			wall.height = kind.height
 			wall.radial_segments = 48
 			wall.cap_top = false
@@ -115,6 +199,48 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 			lip.ring_segments = 8
 			lip.material = plastic
 			_add(root, lip, Basis.IDENTITY, Vector3(0.0, kind.height * 0.5, 0.0))
+		BoatPart.Shape.CORK when kind.look == &"ball":
+			# A table tennis ball.
+			var ball: SphereMesh = SphereMesh.new()
+			ball.radius = kind.width * 0.5
+			ball.height = kind.width
+			ball.radial_segments = 32
+			ball.rings = 16
+			ball.material = _stuff(looks, WAX, kind.color)
+			_add(root, ball)
+		BoatPart.Shape.SAIL when kind.look == &"paper" or kind.look == &"umbrella":
+			_add(root, _rod(0.0011, kind.height, _stuff(looks, WOOD, Color(0.9, 0.8, 0.58), true)))
+			var paper: ShaderMaterial = _paper(looks, kind.color)
+			if kind.look == &"umbrella":
+				# A paper parasol off a drink: a shallow cone on a cocktail stick.
+				var top: CylinderMesh = CylinderMesh.new()
+				top.top_radius = 0.0006
+				top.bottom_radius = sqrt(kind.sail_area / PI) * 1.15
+				top.height = kind.height * 0.22
+				top.radial_segments = 16
+				top.cap_bottom = false
+				top.material = paper
+				_add(root, top, Basis.IDENTITY, Vector3(0.0, kind.height * 0.36, 0.0))
+			else:
+				# A square of paper on a stick, bellied a little by the wind.
+				var across: float = sqrt(kind.sail_area) * 0.9
+				var tall: float = kind.sail_area / across
+				var cloth: SurfaceTool = SurfaceTool.new()
+				cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var steps: int = 8
+				for row: int in steps:
+					for column: int in steps:
+						var corners: Array[Vector3] = []
+						for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+							var u: float = float(column + corner.x) / float(steps)
+							var v: float = float(row + corner.y) / float(steps)
+							corners.append(Vector3((u - 0.5) * across, (v - 0.5) * tall, -0.006 * sin(u * PI) * sin(v * PI) - 0.0015))
+						for index: int in [0, 1, 2, 0, 2, 3]:
+							cloth.set_smooth_group(0)
+							cloth.add_vertex(corners[index])
+				cloth.generate_normals()
+				cloth.set_material(paper)
+				_add(root, cloth.commit(), Basis.IDENTITY, Vector3(0.0, kind.height * 0.5 - tall * 0.5 - 0.002, 0.0))
 		BoatPart.Shape.CORK:
 			var cork: CylinderMesh = _rod(kind.width * 0.5, kind.length, _stuff(looks, CORK, kind.color))
 			cork.radial_segments = 28
@@ -252,6 +378,58 @@ static func _stuff(looks: Array[ShaderMaterial], stuff: int, color: Color, uprig
 	return look
 
 
+## Paper, remembered so it can be soaked and tinted like the rest.
+static func _paper(looks: Array[ShaderMaterial], color: Color) -> ShaderMaterial:
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = PAPER_SURFACE
+	look.set_shader_parameter(&"color", color)
+	looks.append(look)
+	return look
+
+
+## Paper on its own, for anything else made of it.
+static func paper_look(color: Color) -> ShaderMaterial:
+	return _paper([], color)
+
+
+## Tells a part's paper where the water is, and how far the wet has climbed above it.
+static func show_water(part: Node3D, water_y: float, climbed: float) -> void:
+	var looks: Array[ShaderMaterial] = part.get_meta(&"looks")
+	for look: ShaderMaterial in looks:
+		if look.shader == PAPER_SURFACE:
+			look.set_shader_parameter(&"water_y", water_y)
+			look.set_shader_parameter(&"wick_height", climbed)
+
+
+## Shrinks a part as it melts or dissolves. [param left] is how much of it there still is.
+static func show_melt(part: Node3D, left: float) -> void:
+	part.scale = Vector3.ONE * maxf(pow(clampf(left, 0.0, 1.0), 1.0 / 3.0), 0.05)
+
+
+## Turns a sheet of tissue into the sodden clump it falls into.
+static func show_clumped(part: Node3D, kind: BoatPart) -> void:
+	if part.has_node(^"Clump"):
+		return
+	for child: Node in part.get_children():
+		child.queue_free()
+	var looks: Array[ShaderMaterial] = part.get_meta(&"looks")
+	var sodden: ShaderMaterial = _paper(looks, kind.color)
+	sodden.set_shader_parameter(&"soak", 1.0)
+	sodden.set_shader_parameter(&"tissue", 1.0)
+	var lump: SphereMesh = SphereMesh.new()
+	lump.radius = 0.5
+	lump.height = 1.0
+	lump.radial_segments = 14
+	lump.rings = 7
+	lump.material = sodden
+	var clump: MeshInstance3D = MeshInstance3D.new()
+	clump.name = &"Clump"
+	clump.mesh = lump
+	var across: float = minf(kind.width, kind.length) * 0.32
+	clump.scale = Vector3(across, across * 0.45, across * 1.2)
+	part.add_child(clump)
+
+
 ## A lashing: a wrap of string, or a blob of glue.
 static func lashing(tie: Binder) -> Node3D:
 	var look: StandardMaterial3D = StandardMaterial3D.new()
@@ -339,14 +517,15 @@ static func tint(part: Node3D, with: Color, amount: float) -> void:
 
 
 ## The solid shape of a part, for bumping into things.
-static func shape(kind: BoatPart) -> Shape3D:
+## What a part bumps with. [param shrunk] is its size against new, for something that has melted.
+static func shape(kind: BoatPart, shrunk: float = 1.0) -> Shape3D:
 	if kind.shape == BoatPart.Shape.CAP:
 		var round_shape: CylinderShape3D = CylinderShape3D.new()
-		round_shape.radius = kind.width * 0.5
-		round_shape.height = kind.height
+		round_shape.radius = kind.width * 0.5 * shrunk
+		round_shape.height = kind.height * shrunk
 		return round_shape
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(kind.width, kind.height, kind.length)
+	box.size = Vector3(kind.width, kind.height, kind.length) * shrunk
 	return box
 
 

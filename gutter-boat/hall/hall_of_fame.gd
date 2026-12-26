@@ -142,7 +142,7 @@ func take(slot: int) -> BoatDesign:
 	if boat == null:
 		return null
 	for kind: BoatPart in boat.kinds:
-		if not kind.from_the_start:
+		if not kind.is_daily():
 			Pocket.give(kind)
 	Profile.current.hall.remove_at(slot)
 	changed.emit()
@@ -153,7 +153,7 @@ func take(slot: int) -> BoatDesign:
 static func scrap_parts(boat: BoatDesign) -> Dictionary[BoatPart, int]:
 	var back: Dictionary[BoatPart, int] = {}
 	for kind: BoatPart in boat.kinds:
-		if not kind.from_the_start:
+		if not kind.is_daily():
 			back[kind] = back.get(kind, 0) + 1
 	return back
 

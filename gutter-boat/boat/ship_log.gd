@@ -10,6 +10,10 @@ const LOST: StringName = &"lost"
 const LOOSE: StringName = &"loose"
 ## The bottle cap filled with water.
 const SWAMPED: StringName = &"swamped"
+## A part melted or dissolved away to nothing.
+const MELTED: StringName = &"melted"
+## A part fell into a sodden clump.
+const CLUMPED: StringName = &"clumped"
 
 var design: BoatDesign = null
 ## The lashings still holding.
@@ -28,6 +32,10 @@ var flooded: PackedByteArray = PackedByteArray()
 var loose: PackedByteArray = PackedByteArray()
 ## True for each part no longer on the main hull.
 var gone: PackedByteArray = PackedByteArray()
+## How much of each part has melted or dissolved away, from 0 to 1.
+var melted: PackedFloat32Array = PackedFloat32Array()
+## True for each part that has fallen into a clump.
+var clumped: PackedByteArray = PackedByteArray()
 ## What happened, in order. Each is {part, what, distance, time, knock, by_water}.
 var events: Array[Dictionary] = []
 ## Seconds since launch.
@@ -51,6 +59,8 @@ func _init(from: BoatDesign) -> void:
 	loose = from.loose.duplicate()
 	loose.resize(from.count())
 	gone.resize(from.count())
+	melted.resize(from.count())
+	clumped.resize(from.count())
 
 
 func note(part: int, what: StringName, at_distance: float, knock: float = 0.0, by_water: bool = true) -> void:
@@ -65,7 +75,7 @@ func note(part: int, what: StringName, at_distance: float, knock: float = 0.0, b
 func what_is_left(lost: Array[Array]) -> BoatDesign:
 	var left: BoatDesign = BoatDesign.new()
 	for part: int in design.count():
-		if gone[part] != 0:
+		if gone[part] != 0 or clumped[part] != 0:
 			lost.append([design.kinds[part], design.spots[part], design.turns[part]])
 			continue
 		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part])
