@@ -35,9 +35,8 @@ The people have no faces. Captions are short and in the game's own words.
 ## Play
 
 The game is static files, but browsers won't load modules from `file://`, so
-serve the folder:
+serve the game's folder (the one with `index.html` in it):
 
-    cd mall-world
     python3 -m http.server 8000
     # open http://localhost:8000
 
@@ -70,7 +69,7 @@ a reflection probe for each room, and exports:
 | `assets/world.json` | zones, colliders, signs, where the people are, the paths things move on |
 
     pip install bpy pillow numpy
-    cd mall-world/blender
+    cd blender
     python3 build_mall.py --res 4096 --samples 32 --prop-samples 96
     #   --only mall,lift,hall,esc,upper,bath,hosp,shore,school    build some clusters only
     #   --no-bake                                                  geometry only, in seconds
