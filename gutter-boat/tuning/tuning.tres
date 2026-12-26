@@ -180,12 +180,12 @@ pocket = 1
 from_the_start = false
 comes_daily = true
 find_chance = 0.0
-melt_rate = 0.22
+melt_rate = 0.9
 melt_dry = 1.0
 melt_word = "ran out of air"
-push = 0.04
+push = 0.05
 jet = true
-lesson = "The air rushes out of the back and the boat goes the other way. Every push has a push back."
+lesson = "The air rushes out of the neck and the boat goes the other way. Every push has a push back. It lasts about a second, so point the neck at the back."
 
 [sub_resource type="Resource" id="Part_marble"]
 script = ExtResource("3_part")

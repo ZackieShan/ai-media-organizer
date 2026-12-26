@@ -744,6 +744,17 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var flame_tip_over: float = 0.3
 ## How much of a passenger's fare is paid for each one that reaches the drain. 1 pays it in full.
 @export_range(0.0, 3.0, 0.05) var fare_share: float = 1.0
+## The most all the fares together can come to, as a share of what the
+## voyage itself earned (before the bonus for a first clear). 1 means the
+## passengers can at best double a voyage. 0 for no limit.
+@export_range(0.0, 5.0, 0.05) var fare_cap: float = 1.0
+## A balloon set out to one side turns the boat as well as pushing it.
+## This is how much of its distance from the middle counts: 0 never
+## turns the boat, 1 is the full twist of a push from out there.
+@export_range(0.0, 1.0, 0.01) var jet_lever: float = 0.1
+## A balloon pushes at full strength until this share of its air is left,
+## then fades away to nothing.
+@export_range(0.05, 1.0, 0.01) var jet_fade: float = 0.3
 
 
 @export_group("Stranding")

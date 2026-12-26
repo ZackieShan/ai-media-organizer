@@ -770,15 +770,34 @@ func _reward_voyage() -> PackedStringArray:
 		var fares: int = 0
 		var riders: int = 0
 		var flames: int = 0
+		# A passenger needs something to ride on. One that floated down
+		# alone, or with only other passengers, was not carried and pays
+		# nothing. A candle is a thing, not a passenger: a tea light may
+		# sail alone, and a passenger may ride on one.
+		var has_a_boat: bool = false
+		var walked: bool = false
+		for part: int in ship.design.count():
+			var kind: BoatPart = ship.design.kinds[part]
+			if ship.gone[part] == 0 and (kind.fare <= 0.0 or kind.burns):
+				has_a_boat = true
 		for part: int in ship.design.count():
 			var kind: BoatPart = ship.design.kinds[part]
 			if kind.fare <= 0.0 or ship.gone[part] != 0 or (kind.burns and ship.lit[part] == 0):
+				continue
+			if not kind.burns and not has_a_boat:
+				walked = true
 				continue
 			fares += int(round(kind.fare * tuning.fare_share))
 			if kind.burns:
 				flames += 1
 			else:
 				riders += 1
+		# Passengers pay for a voyage. They never pay more than a share of
+		# what the voyage itself was worth, so a cork with a crowd on it is
+		# not worth more than a good boat.
+		if tuning.fare_cap > 0.0:
+			var voyage: int = _cred_won - (tuning.cred_first_clear if first_time else 0)
+			fares = mini(fares, int(round(float(voyage) * tuning.fare_cap)))
 		if fares > 0:
 			_cred_won += fares
 			var who: String = "Your passenger got there" if riders == 1 else "Your passengers got there"
@@ -787,6 +806,8 @@ func _reward_voyage() -> PackedStringArray:
 			elif flames > 0:
 				who += " with a candle alight"
 			told.append("%s. %d more street cred." % [who, fares])
+		if walked:
+			told.append("A passenger with no boat pays no fare.")
 		var rank_before: int = Profile.rank_index(player.cred, tuning)
 		player.cred += _cred_won
 		ship.design.drains += 1

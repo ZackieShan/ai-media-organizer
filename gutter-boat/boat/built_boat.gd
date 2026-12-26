@@ -349,6 +349,9 @@ func _soak_parts(delta: float) -> void:
 			PartLook.show_water(_looks[member], water_level, ship.soak[member] * kind.height * 1.1)
 		if kind.melt_rate > 0.0:
 			var speed: float = (1.0 + tuning.melt_stir * minf(_part_slip.get(member, 0.0), 1.0)) if in_water else kind.melt_dry
+			if kind.jet:
+				# A balloon lets its air out as fast in the water as out of it.
+				speed = 1.0
 			ship.melted[member] = minf(ship.melted[member] + kind.melt_rate * speed * delta, 1.0)
 			if ship.melted[member] >= 1.0:
 				gone_now.append(member)
@@ -406,7 +409,20 @@ func _push_along() -> void:
 		if kind.push <= 0.0 or (not kind.jet and _part_wet.get(member, 0.0) <= 0.0):
 			continue
 		var at: Vector3 = global_transform * (_offsets[member] as Vector3)
-		var away: Vector3 = (global_transform * center_of_mass - at).slide(Vector3.UP)
+		var middle: Vector3 = global_transform * center_of_mass
+		if kind.jet:
+			# The air comes out of the neck, which is the back of the part as
+			# it was set down, and the boat is pushed the other way. Turned
+			# on the bench, it pushes that way. Stood on its end it blows at
+			# the sky or the water and pushes nowhere. It pushes at full
+			# strength until most of its air is gone, then fades.
+			var ahead: Vector3 = (global_basis * design.basis(member) * Vector3.FORWARD).slide(Vector3.UP)
+			var air: float = clampf((1.0 - ship.melted[member]) / maxf(tuning.jet_fade, 0.01), 0.0, 1.0)
+			# Out to one side it turns the boat as well, by a share of how far out it is.
+			var out: Vector3 = (at - middle).slide(Vector3.UP) * tuning.jet_lever
+			apply_force(ahead * kind.push * air, middle + out - global_position)
+			continue
+		var away: Vector3 = (middle - at).slide(Vector3.UP)
 		if away.length() < 0.004:
 			# Soap in the middle of the boat drives it bow first.
 			away = (-global_basis.z).slide(Vector3.UP)
@@ -422,9 +438,21 @@ func _tend_flames(delta: float) -> void:
 		var kind: BoatPart = design.kinds[member]
 		if not kind.burns or ship.lit[member] == 0:
 			continue
-		var out: bool = global_basis.y.y < tuning.flame_tip_over or _part_wet.get(member, 0.0) > tuning.flame_dunk
-		# The splash of being set down does not count: it was lit after that.
-		if not out and _age > tuning.flame_grace:
+		# Being set down does not count, not even the dunking a small boat
+		# gets as it drops in: it was lit after that.
+		if _age <= tuning.flame_grace:
+			continue
+		# How much of the whole candle is under, not its wettest edge: a
+		# ripple over one side of a tea light's rim is spray, not a dunking.
+		var under: float = 0.0
+		var points: int = 0
+		for point: int in _point_part.size():
+			if _point_part[point] == member:
+				under += minf(point_wet[point], 1.0)
+				points += 1
+		under /= float(maxi(points, 1))
+		var out: bool = global_basis.y.y < tuning.flame_tip_over or under > tuning.flame_dunk
+		if not out:
 			var rain: float = Storm.now
 			var cover: Vector3 = Wind.shelter
 			if cover.y > cover.x and course.x > cover.x and course.x < cover.y and course.y < cover.z:
