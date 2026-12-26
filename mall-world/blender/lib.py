@@ -24,6 +24,7 @@ PROBE_RES = arg("--probe-res", 512)
 PROBE_SAMPLES = arg("--probe-samples", 48)
 BAKE = "--no-bake" not in argv
 ONLY = set(arg("--only", "", str).split(",")) - {""}
+ATLASES = set(arg("--atlases", "", str).split(",")) - {""}     # bake these lightmaps only; the files of the others are kept
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets")
 CACHE = os.path.join(ROOT, "blender", "cache")
@@ -1261,6 +1262,96 @@ def model(name, x, y, z=0.0, a=0.0, s=1.0, solid=False, remap=None, geo=None, pa
 
 
 # --------------------------------------------------------------------------
+# scanned models (Poly Haven, CC0; tools/get_models.py fetches them into assets/models)
+# --------------------------------------------------------------------------
+_GLTF = {}
+
+
+def _gltf_tris(name):
+    """The triangles of a glTF model, in Blender axes: [(points (n, 3), triangles (m, 3))]."""
+    if name in _GLTF:
+        return _GLTF[name]
+    path = os.path.join(OUT, "models", name, name + ".gltf")
+    if not os.path.exists(path):
+        raise SystemExit("model %s is missing: run python3 tools/get_models.py" % name)
+    g = json.load(open(path))
+    d = os.path.dirname(path)
+    bufs = [open(os.path.join(d, b["uri"]), "rb").read() for b in g["buffers"]]
+    ct = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    nc = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+    def acc(i):
+        a = g["accessors"][i]; bv = g["bufferViews"][a["bufferView"]]
+        n = nc[a["type"]]; dt = np.dtype(ct[a["componentType"]])
+        o = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        st = bv.get("byteStride", 0)
+        if st and st != dt.itemsize * n:
+            raw = np.frombuffer(bufs[bv["buffer"]], np.uint8, st * (a["count"] - 1) + dt.itemsize * n, o)
+            idx = (np.arange(a["count"])[:, None] * st + np.arange(dt.itemsize * n)[None, :]).ravel()
+            return np.frombuffer(raw[idx].tobytes(), dt).reshape(-1, n)
+        return np.frombuffer(bufs[bv["buffer"]], dt, a["count"] * n, o).reshape(-1, n)
+
+    def mtx(nd):
+        if "matrix" in nd:
+            return np.array(nd["matrix"], float).reshape(4, 4).T
+        m = np.eye(4)
+        if "scale" in nd:
+            m = np.diag(list(nd["scale"]) + [1.0]) @ m
+        if "rotation" in nd:
+            x, y, z, w = nd["rotation"]
+            r = np.eye(4)
+            r[:3, :3] = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+            m = r @ m
+        if "translation" in nd:
+            t = np.eye(4); t[:3, 3] = nd["translation"]; m = t @ m
+        return m
+
+    out = []
+
+    def walk(i, m):
+        nd = g["nodes"][i]; m2 = m @ mtx(nd)
+        if "mesh" in nd:
+            for pr in g["meshes"][nd["mesh"]]["primitives"]:
+                P = acc(pr["attributes"]["POSITION"]).astype(float)
+                P = (np.c_[P, np.ones(len(P))] @ m2.T)[:, :3]
+                I = acc(pr["indices"]).reshape(-1, 3).astype(int) if "indices" in pr else np.arange(len(P)).reshape(-1, 3)
+                out.append((np.c_[P[:, 0], -P[:, 2], P[:, 1]], I))          # y up -> z up
+        for c in nd.get("children", []):
+            walk(c, m2)
+
+    for r in g["scenes"][g.get("scene", 0)]["nodes"]:
+        walk(r, np.eye(4))
+    _GLTF[name] = out
+    return out
+
+
+def scan_model(name, x, y, z=0.0, a=0.0, s=1.0, rx=0.0, solid=False, block=True, color=(0.30, 0.28, 0.25), pad=0.0):
+    """Stand a scanned model in the zone. The game loads the model itself, with its own textures, and lights it as it
+    stands; here it only goes into the bake, as a plain shape of one colour, so that it shades and tints the room.
+    At a = 0 its front faces south (-Y); a turns it anticlockwise; rx tips it about its own x axis first.
+    Returns its bounds (x0, y0, z0, x1, y1, z1)."""
+    zc = Zone.cur
+    zc.meta.setdefault("models", []).append({"n": name, "p": zc.P(x, y, z), "yaw": round(a, 4), "rx": round(rx, 4), "s": s})
+    ca, sa, cr, sr = math.cos(a), math.sin(a), math.cos(rx), math.sin(rx)
+    lo, hi = np.full(3, 1e9), np.full(3, -1e9)
+    mname = "blk_%02x%02x%02x" % tuple(int(c * 255) for c in color)
+    mat(mname, color, rough=0.6)
+    for P, I in _gltf_tris(name):
+        py, pz = P[:, 1] * cr - P[:, 2] * sr, P[:, 1] * sr + P[:, 2] * cr
+        Q = np.c_[x + (P[:, 0] * ca - py * sa) * s, y + (P[:, 0] * sa + py * ca) * s, z + pz * s]
+        lo, hi = np.minimum(lo, Q.min(0)), np.maximum(hi, Q.max(0))
+        if block:
+            g = zc.g["blockers"]
+            for t in I:
+                g.poly([tuple(Q[i]) for i in t], mname)
+    if solid:
+        collide(lo[0] - pad, lo[1] - pad, hi[0] + pad, hi[1] + pad)
+    return (*lo, *hi)
+
+
+# --------------------------------------------------------------------------
 # building objects, lightmap UVs, baking
 # --------------------------------------------------------------------------
 BAKE_ONLY = []      # objects that exist for the bake but are not exported
@@ -1411,6 +1502,9 @@ def bake_atlases():
     for atlas in sorted({z.atlas for z in Zone.all}):
         zs = [z for z in Zone.all if z.atlas == atlas and "baked" in z.objs]
         if not zs:
+            continue
+        if ATLASES and atlas not in ATLASES:
+            print("atlas %s: kept as it is" % atlas)
             continue
         objs = [z.objs["baked"] for z in zs]
         img = bpy.data.images.new("lightmap_" + atlas, RES, RES, float_buffer=True, alpha=False)

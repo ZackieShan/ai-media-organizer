@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 SCANS = ["marble_01", "interior_tiles", "terrazzo_tiles", "white_stucco", "painted_plaster_wall", "white_plaster_02", "ceiling_interior",
          "laminate_floor_02", "wood_table_001", "sand_01", "coast_sand_01", "damp_beach_sand", "asphalt_02", "clean_asphalt",
-         "concrete_floor_01", "linoleum_brown", "concrete_block_wall", "plastered_wall_04", "dirty_carpet", "granite_tile", "beige_wall_001"]
+         "concrete_floor_01", "linoleum_brown", "concrete_block_wall", "plastered_wall_04", "dirty_carpet", "granite_tile", "beige_wall_001",
+         "walnut_veneer", "painted_brick"]
 HDRIS = []
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "blender", "cache", "ph")
 RES = sys.argv[1] if len(sys.argv) > 1 else "2k"

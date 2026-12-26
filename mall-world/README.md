@@ -29,15 +29,25 @@ The game follows the "Mall World" shared dream in the order people tell it:
    with nobody at the controls, a hotel with a party on the top floor.
 10. **The trolley.** Everyone on board applauds. It takes you round the building
     to a door you have not tried.
-11. **Your elementary school, and the tests.** Somebody has been waiting at your
-    desk. You sit down and are given a paper cup of something pink that tastes
-    of bubblegum (the same cup is on the family's table in the food court),
-    then three tests: **hearing** (headphones: which ear was the tone in? They
-    get quieter, and the last two are never played), **cards** (say what is on
-    a card you cannot see; the last one is blank), and **lights** (watch a
-    board of nine lamps and repeat the order). Nobody tells you how you did.
-12. **The proctor.** You are told you can go. The door out opens onto the same
-    classroom, the cup is full again, and you hear "let's begin again."
+11. **Your elementary school.** Your classroom, your desk. The loudspeaker calls
+    you to the office. Between two banks of lockers there is a door you do not
+    remember.
+12. **The office, and the tests.** Here the look changes: the haze, the grain and
+    the softness of the dream stop at the door. A windowless back office from
+    the end of the 1980s: painted block, a wall of walnut-print panelling, loop
+    carpet, a drop ceiling with one tube working, a steel desk under a desk
+    lamp. The furniture is photographed, and the two adults in the room are
+    dressed in photographed cloth (they still have no faces). You see it from the
+    height of a third grader: the desk top is at your chest and the adults
+    look down at you. You sit down and
+    are given a paper cup of something pink that tastes of bubblegum (the same
+    cup is on the family's table in the food court), then three tests:
+    **hearing** (headphones: which ear was the tone in? They get quieter, and
+    the last two are never played), **cards** (say what is on a card you cannot
+    see; the last one is blank), and **lights** (watch a board of nine lamps
+    and repeat the order). Nobody tells you how you did.
+13. **The proctor.** You are told you can go. The door out opens onto the same
+    office, the cup is full again, and you hear "let's begin again."
     The end screen is the only place your marks are shown.
 
 The people have no faces. Captions are short and in the game's own words.
@@ -75,14 +85,14 @@ Low. The choice is remembered. Ultra is full-resolution screen-space
 reflections, the heaviest ambient occlusion and indirect light settings, an
 8192 sun shadow map, fine volumetric fog and a full-size water mirror.
 
-Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school>`
+Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school|office>`
 (start somewhere else), `--quality=<ultra|high|medium|low>`, `--scale=0.75`
 (render the 3-D view at a fraction of the window), `--auto` (skip the title).
 
 Skips for development, each with its `--stage`: `--o.escalator=1` (hall: start
 at the escalator), `--o.at=dept|cinema|hall` (upper), `--o.exit=1` (bath: the
 first stall door opens), `--o.at=airport` (hosp), `--o.trolley=1` (beach: the
-trolley comes at once), `--o.test=drink|tones|cards|lights|done|loop` (school:
+trolley comes at once), `--o.test=drink|tones|cards|lights|done|loop` (office:
 start seated at that test).
 
 The tests are answered with the mouse on a small form, or from the keyboard:
@@ -125,16 +135,20 @@ a reflection probe for each room, and exports:
 | file | what |
 |---|---|
 | `assets/mall.glb` | all geometry and materials, one node per zone and part |
-| `assets/lightmap_A…E.webp` | baked light for the five lightmap atlases (plus half-size copies) |
+| `assets/lightmap_A…F.webp` | baked light for the six lightmap atlases (plus half-size copies) |
+| `assets/models/` | photographed furniture for the office (Poly Haven, CC0) |
 | `assets/probes.webp` | one panorama per room, for reflections |
 | `assets/world.json` | zones, colliders, signs, where the people are, the paths things move on |
 
     pip install bpy pillow numpy
     python3 tools/get_scans.py          # the scanned floors and walls, from Poly Haven
+    python3 tools/get_models.py         # the office's photographed furniture (already in assets/models)
+    python3 tools/get_fabrics.py        # the cloth the two adults wear (already in assets/people/fabric)
     python3 tools/make_water.py         # sea-surface maps for the wave and the sea
     cd blender
     python3 build_mall.py --res 4096 --samples 48 --prop-samples 96
-    #   --only mall,lift,hall,esc,upper,bath,hosp,shore,school    build some clusters only
+    #   --only mall,lift,hall,esc,upper,bath,hosp,shore,school,office    build some clusters only
+    #   --atlases F                                                bake these lightmaps only, keep the others
     #   --no-bake                                                  geometry only, in seconds
     #   --fio /path/to/Fio                                         where the prop library is
 
@@ -174,7 +188,8 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/main.gd` | the game: player, camera, grade, stages, picture quality |
 | `native/world.gd` | loads `mall.glb`, the lightmaps, lamps and probes; makes the materials |
 | `native/stages.gd` | the dream itself: one stage per place, in order |
-| `native/tests.gd` | the tests at the end: the drink, hearing, cards, lights, the proctor |
+| `native/tests.gd` | the office at the end: the drink, hearing, cards, lights, the proctor |
+| `native/shaders/person_real.gdshader` | the two adults in the office: photographed cloth, skin, hair |
 | `native/people.gd` | the people |
 | `native/ui.gd` | the title screen, menus and captions, in system fonts |
 | `native/audio.gd` | room tone, footsteps, voices |
@@ -205,7 +220,10 @@ mixes the sound.
 - **Poly Haven** (polyhaven.com), CC0: the mall's marble and granite floor tiles, terrazzo,
   painted plaster, stucco, wood, sand, asphalt and concrete are photographic scans from its
   texture library, recoloured for this mall; `assets/sky.hdr` is its sky panorama
-  "Kloofendal 48d Partly Cloudy (Pure Sky)".
+  "Kloofendal 48d Partly Cloudy (Pure Sky)". The office's carpet, block wall and
+  panelling are its scans too; its furniture (`assets/models/`: the steel desk, chairs,
+  shelves, desk lamp, television, cassette player and the rest) is its 3-D models, used
+  as they are; and the two adults' clothes are its cloth scans (`assets/people/fabric/`).
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed
   roof with peaked skylights, a chandelier in the centre court) is modelled on the
   Crystal Mall in Waterford, Connecticut. No shop in the game is a real one.

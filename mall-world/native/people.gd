@@ -78,9 +78,18 @@ func load_all() -> void:
 				rest[v * 3 + 1] = verts[v].y
 				rest[v * 3 + 2] = verts[v].z
 			arrays[Mesh.ARRAY_CUSTOM0] = rest
+			# ... and which way it faces at rest (photographed cloth is laid on by that: see person_real.gdshader)
+			var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var rest_n := PackedFloat32Array()
+			rest_n.resize(verts.size() * 3)
+			for v in verts.size():
+				rest_n[v * 3] = norms[v].x
+				rest_n[v * 3 + 1] = norms[v].y
+				rest_n[v * 3 + 2] = norms[v].z
+			arrays[Mesh.ARRAY_CUSTOM1] = rest_n
 			arrays[Mesh.ARRAY_COLOR] = null
 			arrays[Mesh.ARRAY_TANGENT] = null
-			var flags: int = (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (src.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			var flags: int = (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (src.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 			var sm := src.surface_get_material(i) as BaseMaterial3D
 			var part: Dictionary = PART.get(sm.resource_name, PART.top)
@@ -175,6 +184,52 @@ func spawn(def: Dictionary, zone: World.Zone, parent: Node3D = null) -> Person:
 	(parent if parent != null else zone.group).add_child(p.root)
 	list.append(p)
 	return p
+
+
+# Cloth and leather photographed by Poly Haven (CC0): [average colour of the photograph, repeats to the metre]
+const FABRIC := {
+	"wool_boucle": [Color(0.244, 0.206, 0.165), 2.9],
+	"poly_wool_herringbone": [Color(0.194, 0.182, 0.167), 3.7],
+	"cotton_jersey": [Color(0.54, 0.405, 0.337), 3.8],
+	"brown_leather": [Color(0.083, 0.027, 0.006), 2.5],
+}
+var _real: Shader
+
+
+## Dress one person as a real one (the two adults in the office). `look` gives, for each part of them
+## (skin, hair, top, bottom, shoes): { "fabric": name, "tint": Color or null for the cloth's own colours, ... }.
+func make_real(p: Person, look: Dictionary) -> void:
+	if p == null:
+		return
+	if _real == null:
+		_real = load("res://native/shaders/person_real.gdshader")
+	for i in p.mesh.mesh.get_surface_count():
+		var old := p.mesh.mesh.surface_get_material(i) as ShaderMaterial
+		var part: String = old.resource_name
+		var want: Dictionary = look.get(part, look.get("top", {}))
+		var m := ShaderMaterial.new()
+		m.resource_name = part
+		m.shader = _real
+		var was: Color = old.get_shader_parameter("albedo")
+		m.set_shader_parameter("kind", 1 if part == "skin" else (2 if part == "hair" else 0))
+		m.set_shader_parameter("tint", want.get("tint", was))
+		m.set_shader_parameter("rough", want.get("rough", 0.5 if part == "skin" else (0.45 if part == "hair" else 0.8)))
+		m.set_shader_parameter("bump", want.get("bump", 1.0))
+		m.set_shader_parameter("fuzz", want.get("fuzz", 0.0))
+		m.set_shader_parameter("curl", want.get("curl", 0.0))
+		if want.has("fabric"):
+			var f: Array = FABRIC[want.fabric]
+			var dir := "res://assets/people/fabric/%s_" % want.fabric
+			m.set_shader_parameter("fab_albedo", load(dir + "diff.jpg"))
+			m.set_shader_parameter("fab_normal", load(dir + "nor.jpg"))
+			m.set_shader_parameter("fab_rough", load(dir + "rough.jpg"))
+			m.set_shader_parameter("fab_mean", Vector3(f[0].r, f[0].g, f[0].b))
+			m.set_shader_parameter("fab_scale", f[1] * want.get("scale", 1.0))
+			if not want.has("tint") or want.tint == null:
+				m.set_shader_parameter("tint", (f[0] as Color).linear_to_srgb())
+		p.mesh.set_surface_override_material(i, m)
+	# they throw real shadows
+	p.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func populate() -> void:

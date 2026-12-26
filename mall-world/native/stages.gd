@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ##   mall -> ride (the glass lift) -> hall (the hall that does not end, the escalator)
 ##   -> upper (windows on the sea, cinema, department store, break room, staff hallway)
-##   -> bath (the toilets) -> hosp (hospital corridor, airport) -> beach (trolley) -> school (the tests: tests.gd)
+##   -> bath (the toilets) -> hosp (hospital corridor, airport) -> beach (trolley) -> school -> office (the tests: tests.gd)
 
 const SHORE_Y := -600.0                         # see blender/zones_b.py
 const MALL := ["cw", "ce", "shops_w", "shops_e", "arcade", "court", "food"]
@@ -1390,7 +1390,8 @@ func school_enter(o: Dictionary) -> void:
 	p.y = data.school.floor
 	SC = { "t": 0.0 }
 	g.say("inside, it is your elementary school.", 5.5)
-	tests.enter(o)
+	if o.has("test"):
+		g.after(0.05, func(): g.go_stage("office", o))
 
 
 func school_update(dt: float, t: float, _moved: float) -> void:
@@ -1402,7 +1403,55 @@ func school_update(dt: float, t: float, _moved: float) -> void:
 	if SC.t > 7.0: g.say_once("sch2", "you know which coat hook was yours.", 5.0)
 	var in_class: bool = g.in_rect(s["class"], p.x, p.z)
 	if in_class: g.say_once("sch3", "your classroom. your desk is where you left it.", 5.5)
-	var m := { "indoor": 0.15, "muzak": 0.0, "ocean": 0.08 if in_class else 0.2, "tones": 0.2, "hum": 0.3, "air": 0.0, "radio": 0.0, "clock": 0.7, "arcade": 0.0, "party": 0.0 }
+	# the loudspeaker, and the door between the lockers that was never there
+	if SC.t > 11.0 and g.say_once("sch_pa", "the loudspeaker in the ceiling clicks on.", 3.5):
+		g.audio.play("synth_ding", 0.3, 0.6)
+		g.after(1.6, func(): g.voice("\u201c\u2026to the office, please.\u201d", 4.0))
+		g.after(5.5, func(): g.say("it said your name first. you did not hear it, but it was yours.", 5.5))
+	var od: Array = s.office_door
+	var near_door: bool = dist(p.x, p.z, od[0], od[2]) < 1.5
+	if near_door and not SC.has("going"):
+		g.say_once("sch_door", "a door between the lockers. you do not remember a door here.", 5.0)
+		g.prompt("go in", to_office)
+	elif not SC.has("going"):
+		g.prompt("")
+	g.audio.mix({ "indoor": 0.15, "muzak": 0.0, "ocean": 0.08 if in_class else 0.2, "tones": 0.2, "hum": 0.3, "air": 0.0, "radio": 0.0, "clock": 0.7, "arcade": 0.0, "party": 0.0 })
+
+
+func to_office() -> void:
+	if SC.has("going"):
+		return
+	SC["going"] = true
+	g.lock_move = true
+	g.clear_messages()
+	g.audio.play("synth_thud", 0.3)
+	g.fade(1.0, Color.BLACK, 700)
+	g.after(1.5, func(): g.go_stage("office", {}))
+
+
+# ================================================================================ 9. the office
+func office_enter(o: Dictionary) -> void:
+	var of: Dictionary = data.office
+	var p = g.player
+	p.x = of.door[0]
+	p.z = of.door[2]
+	p.y = of.floor
+	p.yaw = -0.5
+	p.pitch = -0.03
+	p.vx = 0.0
+	p.vz = 0.0
+	# you are the height you were in third grade (see tests.gd), and you walk like it
+	g.fx.lift = Tests.STAND_LIFT
+	p.speed_k = 0.84
+	g.sync()
+	g.fade(0.0, Color.BLACK, 1800)
+	g.say("the door shuts behind you. the school cannot be heard from in here.", 5.5)
+	g.say("the door handle is level with your eyes. you are eight.", 5.5)
+	tests.enter(o)
+
+
+func office_update(dt: float, _t: float, _moved: float) -> void:
+	var m := { "indoor": 0.0, "muzak": 0.0, "ocean": 0.0, "tones": 0.0, "hum": 0.55, "air": 0.12, "radio": 0.0, "clock": 0.85, "arcade": 0.0, "party": 0.0 }
 	m.merge(tests.update(dt), true)
 	g.audio.mix(m)
 
@@ -1449,6 +1498,12 @@ func init() -> void:
 			"zones": SHORE, "sky": true, "shadows": true, "sky_gain": 1.9, "haze": 0.8,
 			"grade": { "exposure": 1.05, "fog": [0.62, 0.66, 0.62], "density": 0.004, "tint": [1.03, 1.0, 0.93], "bloom": 0.75, "grain": 0.07, "sat": 0.82, "warp": 0.0 },
 			"enter": school_enter, "update": school_update,
+		},
+		# here the dream stops looking like one: no haze, almost no grain, nothing soft. only what the lamps reach.
+		"office": {
+			"zones": ["office"], "haze": 0.0, "floor_y": 0.0,
+			"grade": { "exposure": 3.0, "fog": [0.02, 0.02, 0.018], "density": 0.0006, "tint": [1.0, 1.0, 0.98], "bloom": 0.35, "grain": 0.018, "sat": 1.0, "warp": 0.0 },
+			"enter": office_enter, "update": office_update,
 		},
 	}
 	init_lift()
@@ -1529,6 +1584,7 @@ func debug(what: String) -> void:
 		"remember": remember()
 		"trolley": BE["now"] = true
 		"sit": tests.sit()
+		"office": to_office()
 		"t_drink", "t_tones", "t_cards", "t_lights", "t_done", "t_loop", "t_auto": tests.jump(what.substr(2))
 		"stall":
 			# open the nearest stall door that has one, and stand in front of it

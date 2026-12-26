@@ -30,6 +30,7 @@ class Zone:
 	var people := []
 	var probe: ReflectionProbe
 	var lamps: Node3D
+	var models := {}                # photographed furniture standing in the zone: "name" or "name#2" -> Node3D
 	var outdoors := false
 	var dynamic := false
 
@@ -195,8 +196,34 @@ func _build_zone(zname: String, def: Dictionary, root: Node, atlases: Array) -> 
 		z.parts[part] = node
 		z.meshes.append(node)
 		_dress(node, part, z, slice)
+	_place_models(z, def.get("models", []))
 	z.group.visible = false
 	zones[zname] = z
+
+
+## Photographed furniture (Poly Haven; see blender/lib.py scan_model). The bake has it as plain shapes, so the room is
+## shaded by it; here it stands with its own textures, lit as the people are, by the room's lamps and its probe.
+func _place_models(z: Zone, list: Array) -> void:
+	for md in list:
+		var path := "res://assets/models/%s/%s.gltf" % [md.n, md.n]
+		if not ResourceLoader.exists(path):
+			push_warning("missing model %s" % md.n)
+			continue
+		var inst: Node3D = (load(path) as PackedScene).instantiate()
+		inst.position = Vector3(md.p[0], md.p[1], md.p[2])
+		inst.basis = Basis(Vector3.UP, md.yaw) * Basis(Vector3.RIGHT, md.get("rx", 0.0)) * Basis.from_scale(Vector3.ONE * float(md.get("s", 1.0)))
+		for c in inst.find_children("*", "MeshInstance3D", true, false):
+			var mi := c as MeshInstance3D
+			mi.layers = L_DYN | L_PROPS
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		z.group.add_child(inst)
+		var key: String = md.n
+		var k := 2
+		while z.models.has(key):
+			key = "%s#%d" % [md.n, k]
+			k += 1
+		z.models[key] = inst
 
 
 ## Give a mesh from the build its materials, layers and light.

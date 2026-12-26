@@ -7,6 +7,7 @@ from zones_a import person, yaw3
 from zones_b import SHORE, UP_Z, gate_seats, shell
 
 BX, BY = 9.0, 5.6
+ODOOR = (30.6, 31.55)      # the office door in the school hall (x from, to)
 
 
 def toilet(xc, s, back, v):
@@ -520,12 +521,24 @@ def build_school():
     x = 27.2
     k = 0
     while x < 47.2:
-        if not (40.0 < x < 41.3):
+        if not (40.0 < x < 41.3 or ODOOR[0] - 0.42 < x < ODOOR[1] + 0.06):
             props.box(x, 46.0, 0.08, x + 0.36, 46.35, 1.86, lock[(k // 4) % 3], skip="y+")
             props.box(x + 0.27, 45.985, 1.0, x + 0.31, 46.0, 1.12, "metal")
             props.box(x + 0.06, 45.993, 1.55, x + 0.3, 46.0, 1.66, "dark")
         x += 0.38; k += 1
     collide(27.2, 46.0, 47.3, 46.5)
+    # between two banks of lockers, a door that was not on any tour of the school
+    d0, d1 = ODOOR
+    yf = 46.5 - T / 2
+    props.box(d0 - 0.5, yf - 0.03, 0.0, d1 + 0.5, yf, 2.3, "office_enamel", skip="y+z-")      # a steel surround, where lockers were
+    yf -= 0.03
+    props.box(d0, yf - 0.05, 0.0, d1, yf, 2.06, "office_panel", skip="y+z-")
+    for (a, b) in ((d0 - 0.07, d0), (d1, d1 + 0.07)):
+        props.box(a, yf - 0.09, 0.0, b, yf, 2.13, "office_trim", skip="y+z-")
+    props.box(d0 - 0.07, yf - 0.09, 2.06, d1 + 0.07, yf, 2.13, "office_trim", skip="y+")
+    props.box(d0 + 0.06, yf - 0.058, 0.02, d1 - 0.06, yf - 0.05, 0.26, "metal", skip="y+")
+    props.cyl(d1 - 0.11, yf - 0.075, 0.98, 1.06, 0.03, "brass", segs=12, axis="y")
+    props.box(d0 + 0.3, yf - 0.056, 1.52, d1 - 0.3, yf - 0.05, 1.6, "brass", skip="y+")
     props.box(40.3, 46.05, 0.5, 40.95, 46.35, 0.78, "porcelain"); props.box(40.5, 46.1, 0.78, 40.62, 46.2, 0.86, "chrome")
     rr = random.Random(3)
     for bx in (28.0, 31.4, 38.2, 44.0):
@@ -583,4 +596,147 @@ def build_school():
     info["class"] = c.R([30.2, Y0 + 0.2, 41.8, Y1 - 0.1])
     info["desk"] = c.P(dx + 0.5, dy)
     info["hall"] = z.R([26, 43.5, 50, 46.5])
+    info["office_door"] = z.P((ODOOR[0] + ODOOR[1]) / 2, 45.6)
     return info
+
+
+# ------------------------------------------------------------------ the office
+OFFICE = (300.0, -305.0)
+
+
+def file_cabinet(x0, y0, x1, y1, face, drawers=4, h=1.32, m="office_enamel"):
+    """A steel filing cabinet; face = the side its drawers open to ('w' or 's')."""
+    baked.box(x0, y0, 0.0, x1, y1, h, m, skip="z-", solid=True)
+    dh = (h - 0.08) / drawers
+    for i in range(drawers):
+        z0 = 0.05 + i * dh
+        if face == "w":
+            props.box(x0 - 0.012, y0 + 0.015, z0 + 0.012, x0, y1 - 0.015, z0 + dh - 0.012, m, skip="x+")
+            props.box(x0 - 0.04, (y0 + y1) / 2 - 0.07, z0 + dh * 0.62, x0 - 0.012, (y0 + y1) / 2 + 0.07, z0 + dh * 0.62 + 0.018, "chrome", skip="x+")
+            props.box(x0 - 0.016, (y0 + y1) / 2 - 0.05, z0 + dh * 0.78, x0 - 0.012, (y0 + y1) / 2 + 0.05, z0 + dh * 0.78 + 0.035, "paper", skip="x+")
+        else:
+            props.box(x0 + 0.015, y0 - 0.012, z0 + 0.012, x1 - 0.015, y0, z0 + dh - 0.012, m, skip="y+")
+            props.box((x0 + x1) / 2 - 0.07, y0 - 0.04, z0 + dh * 0.62, (x0 + x1) / 2 + 0.07, y0 - 0.012, z0 + dh * 0.62 + 0.018, "chrome", skip="y+")
+            props.box((x0 + x1) / 2 - 0.05, y0 - 0.016, z0 + dh * 0.78, (x0 + x1) / 2 + 0.05, y0 - 0.012, z0 + dh * 0.78 + 0.035, "paper", skip="y+")
+
+
+def build_office():
+    """The back office: a windowless room behind the lockers, where the tests are given. Late 1980s: painted block,
+    one wall of walnut-print panelling, loop carpet, a drop ceiling with one tube working, a steel desk.
+    The furniture is photographed (Poly Haven); the game loads it and lights it (see native/world.gd)."""
+    ox, oy = OFFICE
+    z = Zone("office", atlas="F", off=(ox, oy, 0.0), cluster="office")
+    W, D, H = 6.3, 4.9, 2.5
+    X0, Y0, X1, Y1 = T / 2, T / 2, W - T / 2, D - T / 2          # the faces of the walls, inside
+    room(0, 0, W, D, H, "office_carpet", ceil="office_ceil")
+    wall_x(0, 0, W, mats=("wall_ext", "office_block"), top=H + 0.3)
+    wall_x(D, 0, W, mats=("office_panel", "wall_ext"), top=H + 0.3)
+    wall_y(0, 0, D, mats=("wall_ext", "office_block"), top=H + 0.3, ext=(False, False))
+    wall_y(W, 0, D, mats=("office_block", "wall_ext"), top=H + 0.3, ext=(False, False))
+    collide(0, 0, W, Y0); collide(0, Y1, W, D); collide(0, 0, X0, D); collide(X1, 0, W, D)
+    # skirting, and the panelling's grooves and rail
+    b = 0.012
+    baked.box(X0, Y0, 0, X1, Y0 + b, 0.1, "office_base", skip="y-z-")
+    baked.box(X0, Y1 - b, 0, X1, Y1, 0.1, "office_base", skip="y+z-")
+    baked.box(X0, Y0, 0, X0 + b, Y1, 0.1, "office_base", skip="x-z-")
+    baked.box(X1 - b, Y0, 0, X1, Y1, 0.1, "office_base", skip="x+z-")
+    x = X0 + 0.4
+    while x < X1 - 0.1:
+        props.box(x - 0.004, Y1 - 0.003, 0.1, x + 0.004, Y1, H, "office_groove", skip="y+z-z+")
+        x += 0.406
+    # the door you came in by (it is shut)
+    d0, d1 = 0.75, 1.68
+    baked.box(d0, Y0, 0.0, d1, Y0 + 0.045, 2.05, "office_panel", skip="y-z-")
+    for (a, c) in ((d0 - 0.07, d0), (d1, d1 + 0.07)):
+        baked.box(a, Y0, 0.0, c, Y0 + 0.07, 2.12, "office_trim", skip="y-z-")
+    baked.box(d0 - 0.07, Y0, 2.05, d1 + 0.07, Y0 + 0.07, 2.12, "office_trim", skip="y-")
+    props.cyl(d0 + 0.1, Y0 + 0.07, 0.98, 1.06, 0.03, "brass", segs=12, axis="y")
+    props.box(d0 + 0.05, Y0 + 0.045, 0.02, d1 - 0.05, Y0 + 0.052, 0.25, "metal", skip="y-")
+    props.box(d1 + 0.2, Y0, 1.14, d1 + 0.28, Y0 + 0.012, 1.26, "white", skip="y-")                 # light switch
+    props.box(d1 + 0.232, Y0 + 0.012, 1.185, d1 + 0.248, Y0 + 0.02, 1.215, "white", skip="y-")
+    props.box(4.9, Y0, 0.28, 4.98, Y0 + 0.01, 0.4, "white", skip="y-")                             # socket
+    props.limb((d0 + 0.5, Y0 + 0.02, 1.78), (d0 + 0.5, Y0 + 0.09, 1.76), 0.008, 0.008, "brass", segs=6)   # coat hook
+    # ceiling: one fixture works
+    troffer(3.55, 2.25, H, 1.2, 0.6, "light_office")
+    cx, cy = 1.5, 1.35
+    props.rect_down(cx - 0.6, cy - 0.3, cx + 0.6, cy + 0.3, H - 0.012, "lens_off")
+    for (a0, b0, a1, b1) in ((cx - 0.635, cy - 0.335, cx + 0.635, cy - 0.3), (cx - 0.635, cy + 0.3, cx + 0.635, cy + 0.335),
+                             (cx - 0.635, cy - 0.3, cx - 0.6, cy + 0.3), (cx + 0.6, cy - 0.3, cx + 0.635, cy + 0.3)):
+        props.box(a0, b0, H - 0.03, a1, b1, H, "white", skip="z+")
+    props.box(4.9, 3.7, H - 0.02, 5.5, 4.3, H, "white", skip="z+")                                 # air grille
+    for i in range(7):
+        props.box(4.94, 3.74 + i * 0.08, H - 0.026, 5.46, 3.78 + i * 0.08, H - 0.02, "dark", skip="z+")
+    # public address speaker, high on the panelled wall
+    props.box(0.85, Y1 - 0.09, 1.95, 1.2, Y1, 2.3, "office_trim", skip="y+")
+    props.box(0.9, Y1 - 0.095, 2.0, 1.15, Y1 - 0.09, 2.25, "dark", skip="y+")
+    # cork board, east wall
+    baked.box(X1 - 0.02, 0.8, 1.0, X1, 2.1, 1.9, "cork", skip="x+")
+    for (a, c) in ((0.78, 0.8), (2.1, 2.12)):
+        props.box(X1 - 0.03, a, 0.98, X1, c, 1.92, "office_trim", skip="x+")
+    props.box(X1 - 0.03, 0.78, 0.98, X1, 2.12, 1.0, "office_trim", skip="x+"); props.box(X1 - 0.03, 0.78, 1.9, X1, 2.12, 1.92, "office_trim", skip="x+")
+    rr = random.Random(11)
+    for j in range(8):
+        py, pz = 0.86 + (j % 4) * 0.3 + rr.uniform(-0.03, 0.03), 1.06 + (j // 4) * 0.4 + rr.uniform(-0.03, 0.03)
+        props.box(X1 - 0.026, py, pz, X1 - 0.02, py + 0.22, pz + 0.29, "paper" if rr.random() < 0.6 else "paper_%d" % rr.randrange(5), skip="x+")
+    # filing cabinets, east wall
+    for i in range(3):
+        file_cabinet(X1 - 0.64, 2.55 + i * 0.48, X1 - 0.01, 2.55 + i * 0.48 + 0.46, "w")
+    scan_model("cardboard_box_01", X1 - 0.33, 3.05, 1.32, a=0.3, color=(0.45, 0.36, 0.22))
+    # the desk, and who sits at it
+    dx, dy = 3.55, 2.75
+    scan_model("metal_office_desk", dx, dy, 0, a=math.pi, solid=True, color=(0.33, 0.34, 0.33))
+    top = 0.788
+    scan_model("modern_arm_chair_01", dx, dy + 1.02, 0, a=0.0, color=(0.06, 0.06, 0.06))
+    collide(dx - 0.4, dy + 0.62, dx + 0.4, dy + 1.5)
+    scan_model("SchoolChair_01", dx, dy - 0.86, 0, a=math.pi, color=(0.08, 0.10, 0.22))
+    la = -2.25                                                            # the lamp's arm reaches in over the desk
+    lx, ly = dx - 0.78, dy + 0.3
+    scan_model("desk_lamp_arm_01", lx, ly, top, a=la, block=False)
+    hx, hy, hz = lx - math.sin(la) * 0.2, ly + math.cos(la) * 0.2, top + 0.70
+    tx, ty, tz = dx - 0.12, dy - 0.12, top
+    aim = Vector((tx - hx, ty - hy, tz - hz)).normalized()
+    side = aim.cross(Vector((0, 0, 1))).normalized(); up = side.cross(aim)
+    c0 = Vector((hx, hy, hz))
+    ring0 = [c0 + (side * math.cos(k * math.pi / 4) + up * math.sin(k * math.pi / 4)) * 0.045 for k in range(8)]
+    ring1 = [c0 + aim * 0.13 + (side * math.cos(k * math.pi / 4) + up * math.sin(k * math.pi / 4)) * 0.12 for k in range(8)]
+    ghost.poly([tuple(p) for p in ring0[::-1]], "lamp_warm")
+    for k in range(8):
+        blockers.poly([tuple(ring0[k]), tuple(ring0[(k + 1) % 8]), tuple(ring1[(k + 1) % 8]), tuple(ring1[k])], "dark", two_sided=True)
+    blockers.poly([tuple(c0 - aim * 0.01 + (side * math.cos(k * math.pi / 4) + up * math.sin(k * math.pi / 4)) * 0.05) for k in range(8)], "dark", two_sided=True)
+    # on the desk (the half nearest you is kept clear for the tests)
+    scan_model("clipboard", dx + 0.35, dy + 0.22, top + 0.003, a=math.pi + 0.25, block=False)
+    scan_model("office_notepads", dx + 0.66, dy - 0.02, top, a=math.pi - 0.2, s=0.5, block=False)
+    scan_model("stationery_supplies", dx + 0.82, dy + 0.3, top + 0.074, a=2.6, block=False)
+    scan_model("vintage_stapler", dx - 0.86, dy - 0.2, top + 0.013, a=0.9, block=False)
+    scan_model("cassette_player", dx - 0.5, dy - 0.02, top, a=math.pi + 0.3, rx=-math.pi / 2, block=False)
+    # the west wall: shelves of things nobody has asked for in years
+    ss = 0.085
+    sx, sy = X0 + 0.25, 3.0
+    scan_model("steel_frame_shelves_01", sx, sy, 0, a=math.pi / 2, s=ss, color=(0.3, 0.22, 0.14))
+    collide(X0, sy - 0.5, X0 + 0.5, sy + 0.5)
+    lev = [1.06 * ss, 6.05 * ss, 11.05 * ss, 16.04 * ss, 21.04 * ss]
+    scan_model("cardboard_box_01", sx, sy - 0.18, lev[0], a=math.pi / 2 + 0.1, color=(0.45, 0.36, 0.22))
+    scan_model("book_encyclopedia_set_01", sx - 0.05, sy - 0.27, lev[2], a=math.pi / 2, block=False)
+    scan_model("cardboard_box_01", sx, sy + 0.12, lev[1], a=math.pi / 2 - 0.15, s=0.9, color=(0.45, 0.36, 0.22))
+    scan_model("vintage_video_camera", sx + 0.05, sy + 0.2, lev[3], a=math.pi / 2 + 0.45, s=1.6, block=False)   # it points at your chair
+    scan_model("cardboard_box_01", sx, sy - 0.1, lev[4], a=math.pi / 2 + 0.05, s=0.85, color=(0.45, 0.36, 0.22))
+    # corners
+    scan_model("projector_screen", X0 + 0.75, Y1 - 0.75, 0, a=-0.75, s=1.0, color=(0.6, 0.6, 0.58))
+    collide(X0 + 0.3, Y1 - 1.1, X0 + 1.2, Y1 - 0.3)
+    cs = 0.62
+    cxx, cyy, ca_ = X1 - 0.75, Y1 - 0.62, 0.0
+    scan_model("industrial_storage_cart", cxx, cyy, 0, a=ca_, s=cs, solid=True, color=(0.16, 0.20, 0.12))
+    scan_model("television_02", cxx, cyy, 1.35 * cs, a=0.5, s=1.25, color=(0.2, 0.2, 0.2))
+    scan_model("SchoolDesk_01", X1 - 0.55, Y0 + 0.5, 0, a=-math.pi / 2, s=0.85, solid=True, color=(0.4, 0.3, 0.2))
+    scan_model("cardboard_box_01", X1 - 0.55, Y0 + 0.5, 0.882 * 0.85, a=1.2, s=0.8, color=(0.45, 0.36, 0.22))
+    # someone else is in the room, on a school chair by the shelves
+    obx, oby = 1.25, 1.95
+    oa = math.pi / 2 + 0.35
+    scan_model("SchoolChair_01", obx, oby, 0, a=oa, color=(0.08, 0.10, 0.22))
+    # on the walls
+    scan_model("wall_clock", dx + 0.3, Y1, 2.05, a=0.0, block=False)
+    scan_model("fire_alarm", d1 + 0.5, Y0, 1.42, a=math.pi, block=False)
+    z.set_probe(3.0, 2.0, 1.3, box=(X0, Y0, 0, X1, Y1, H))
+    return {"floor": 0.0, "room": z.R([X0, Y0, X1, Y1]), "door": z.P((d0 + d1) / 2, Y0 + 0.75), "seat": z.P(dx, dy - 0.72),
+            "top": z.P(dx, dy - 0.2, top), "proctor": z.P(dx, dy + 0.98), "observer": z.P(obx, oby), "observer_yaw": round(oa, 4),
+            "lamp": {"p": z.P(hx, hy, hz), "to": z.P(tx, ty, tz)}, "tv": z.P(cxx, cyy, 1.35 * cs + 0.26)}

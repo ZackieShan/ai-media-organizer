@@ -1,13 +1,18 @@
 extends RefCounted
-## The tests, at the end of the dream. Somebody has been waiting at your desk. You sit down; they give you a paper
-## cup of something pink that tastes of bubblegum, then headphones, then cards, then a board of lights. Nobody tells
-## you how you did. When you are told you can go, the door opens onto the same room, and they begin again.
+## The tests, at the end of the dream, in the office behind the lockers. Here the dream stops looking like a dream:
+## a windowless room, late 1980s, photographed furniture, one tube and a desk lamp, two adults. Somebody has been
+## waiting behind the desk. You sit down; they give you a paper cup of something pink that tastes of bubblegum, then
+## headphones, then cards, then a board of lights. Nobody tells you how you did. When you are told you can go, the
+## door opens onto the same room, and they begin again.
 ##
 ##   wait -> sit -> drink -> tones -> cards -> lights -> done -> leave -> loop -> (the end)
 
-const SEAT_LIFT := -0.64                       # how far your eyes drop when you sit in a child's chair
-const LOOK_DESK := Vector2(PI / 2.0 - 0.17, -0.5)
-const LOOK_FACE := Vector2(PI / 2.0, 0.36)
+# In this room you are in third grade again: your eyes are 1.20 m from the floor standing, and 1.04 m sitting on a
+# chair that is too big for you, at a desk whose top is level with your chest. The adults look down at you.
+const STAND_LIFT := -0.42
+const SEAT_LIFT := -0.58
+const LOOK_DESK := Vector2(-0.17, -0.40)       # (you face -z across the desk)
+const LOOK_FACE := Vector2(0.0, 0.15)
 # the hearing test: [pitch in Hz, loudness]. The last two are not played at all.
 const TONES := [[1000.0, 0.30], [500.0, 0.20], [2000.0, 0.13], [4000.0, 0.08], [1000.0, 0.045], [250.0, 0.035], [3000.0, 0.016], [0.0, 0.0], [0.0, 0.0]]
 const CARDS := 8                               # the eighth is blank
@@ -18,6 +23,8 @@ var g                                          # the game (main.gd)
 var st                                         # the stages (stages.gd)
 var kit: Node3D
 var proctor
+var observer
+var lamp: SpotLight3D
 var drink: MeshInstance3D
 var phones: Node3D
 var card: Node3D
@@ -26,7 +33,8 @@ var lamps: Array[StandardMaterial3D] = []
 var icons: Array = []
 var seat := Vector3.ZERO                       # where you sit
 var top := Vector3.ZERO                        # the middle of your desk top
-var door := Vector3.ZERO                       # just inside the classroom door
+var door := Vector3.ZERO                       # just inside the office door
+var room: World.Zone
 
 var phase := ""
 var t := 0.0
@@ -49,10 +57,11 @@ var auto_t := 0.0
 func _init(game, stages) -> void:
 	g = game
 	st = stages
-	var s: Dictionary = st.data.school
-	seat = Vector3(s.desk[0], s.floor, s.desk[2])
-	top = Vector3(s.desk[0] - 0.5, s.floor + 0.596, s.desk[2])
-	door = Vector3(36.05, s.floor, s["class"][1] + 0.4)
+	var s: Dictionary = st.data.office
+	room = st.zone("office")
+	seat = Vector3(s.seat[0], s.floor, s.seat[2])
+	top = Vector3(s.top[0], s.top[1], s.top[2])
+	door = Vector3(s.door[0], s.floor, s.door[2])
 	for i in 5:
 		icons.append(ImageTexture.create_from_image(symbol(i)))
 	_build()
@@ -78,7 +87,6 @@ static func _part(parent: Node3D, mesh: Mesh, at: Vector3, m: Material) -> MeshI
 	mi.position = at
 	mi.layers = World.L_DYN
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -99,39 +107,41 @@ static func _cyl(r0: float, r1: float, h: float) -> CylinderMesh:
 	return c
 
 
-func _cup(parent: Node3D, at: Vector3) -> MeshInstance3D:
-	_part(parent, _cyl(0.036, 0.027, 0.085), at + Vector3(0, 0.0425, 0), _mat(Color(0.93, 0.92, 0.88), 0.85, 0.12))
-	return _part(parent, _cyl(0.0335, 0.0335, 0.004), at + Vector3(0, 0.084, 0), _mat(PINK, 0.25, 0.9))
+func _cup(parent: Node3D, at: Vector3, glow := 1.0) -> MeshInstance3D:
+	_part(parent, _cyl(0.036, 0.027, 0.085), at + Vector3(0, 0.0425, 0), _mat(Color(0.93, 0.92, 0.88), 0.85, 0.12 * glow))
+	return _part(parent, _cyl(0.0335, 0.0335, 0.004), at + Vector3(0, 0.084, 0), _mat(PINK, 0.25, 0.9 * glow))
 
 
 func _build() -> void:
 	kit = Node3D.new()
 	kit.name = "tests"
-	st.zone("classroom").group.add_child(kit)
-	# you look along -x from your chair: far is -x, right is -z
-	drink = _cup(kit, top + Vector3(-0.19, 0, -0.17))
+	room.group.add_child(kit)
+	# everything is laid out from the middle of the desk top, in the kit's own axes: far from you is -x, your right is -z
+	kit.position = top
+	kit.rotation.y = -PI / 2.0
+	drink = _cup(kit, Vector3(-0.19, 0, -0.17), 0.25)         # (this room has real lamps: nothing needs to glow)
 	# headphones, lying flat: a band and two ear cups
 	phones = Node3D.new()
-	phones.position = top + Vector3(-0.17, 0, 0.13)
+	phones.position = Vector3(-0.17, 0, 0.13)
 	kit.add_child(phones)
-	var dark := _mat(Color(0.07, 0.07, 0.08), 0.5, 0.05)
+	var dark := _mat(Color(0.07, 0.07, 0.08), 0.5)
 	for i in 11:
 		var a := PI * i / 10.0
 		var seg := _part(phones, _box(0.03, 0.007, 0.016), Vector3(-sin(a) * 0.075, 0.012, cos(a) * 0.075), dark)
 		seg.rotation.y = -a
 	for zz in [-0.075, 0.075]:
-		_part(phones, _cyl(0.04, 0.043, 0.032), Vector3(0.012, 0.016, zz), _mat(Color(0.16, 0.15, 0.14), 0.8, 0.05))
+		_part(phones, _cyl(0.04, 0.043, 0.032), Vector3(0.012, 0.016, zz), _mat(Color(0.16, 0.15, 0.14), 0.8))
 		_part(phones, _cyl(0.03, 0.03, 0.004), Vector3(0.012, 0.034, zz), dark)
 	# the pack the cards come from, and the one in play
-	_part(kit, _box(0.066, 0.014, 0.09), top + Vector3(-0.25, 0.007, 0.0), _mat(Color(0.05, 0.08, 0.3), 0.4, 0.1))
+	_part(kit, _box(0.066, 0.014, 0.09), Vector3(-0.25, 0.007, 0.0), _mat(Color(0.05, 0.08, 0.3), 0.4))
 	card = Node3D.new()
 	kit.add_child(card)
-	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, 0.0007, 0), _mat(Color(0.05, 0.08, 0.3), 0.4, 0.12))
-	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, -0.0007, 0), _mat(Color(0.95, 0.94, 0.9), 0.6, 0.2))
+	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, 0.0007, 0), _mat(Color(0.05, 0.08, 0.3), 0.4))
+	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, -0.0007, 0), _mat(Color(0.95, 0.94, 0.9), 0.6))
 	# the board of lights
 	board = Node3D.new()
 	kit.add_child(board)
-	_part(board, _box(0.21, 0.014, 0.21), Vector3(0, 0.007, 0), _mat(Color(0.2, 0.2, 0.19), 0.6, 0.05))
+	_part(board, _box(0.21, 0.014, 0.21), Vector3(0, 0.007, 0), _mat(Color(0.2, 0.2, 0.19), 0.6))
 	for i in 9:
 		var m := _mat(Color(0.32, 0.22, 0.08), 0.4)
 		m.emission_enabled = true
@@ -145,7 +155,64 @@ func _build() -> void:
 	if food != null and food.def.has("familyTable"):
 		var ft: Array = food.def.familyTable
 		_cup(food.group, Vector3(ft[0] + 0.16, 0.74, ft[2] - 0.12))
+	_light_room()
 	_lay()
+
+
+## The desk lamp: the only light in the room that throws a shadow. (The carpet and walls have it in their bake.)
+func _light_room() -> void:
+	var l: Dictionary = st.data.office.lamp
+	var at := Vector3(l.p[0], l.p[1], l.p[2])
+	var to := Vector3(l.to[0], l.to[1], l.to[2])
+	lamp = SpotLight3D.new()
+	lamp.position = at
+	lamp.basis = Basis.looking_at(to - at, Vector3.UP)
+	lamp.light_color = Color(1.0, 0.80, 0.58)
+	lamp.light_energy = 0.8
+	lamp.light_specular = 0.18
+	lamp.spot_range = 5.0
+	lamp.spot_angle = 58.0
+	lamp.spot_angle_attenuation = 0.7
+	lamp.spot_attenuation = 1.3
+	lamp.shadow_enabled = true
+	lamp.shadow_bias = 0.02
+	lamp.shadow_normal_bias = 0.6
+	lamp.shadow_blur = 1.6
+	lamp.light_size = 0.05
+	lamp.light_cull_mask = World.L_DYN
+	lamp.light_bake_mode = Light3D.BAKE_DISABLED
+	room.group.add_child(lamp)
+	# the bulb itself
+	var lm = room.models.get("desk_lamp_arm_01")
+	if lm != null:
+		for c in lm.find_children("*", "MeshInstance3D", true, false):
+			var mi := c as MeshInstance3D
+			for i in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+				if m != null and String(m.resource_name).ends_with("_light"):
+					var b := m.duplicate() as BaseMaterial3D
+					b.emission_enabled = true
+					b.emission = Color(1.0, 0.78, 0.5)
+					b.emission_energy_multiplier = 9.0
+					mi.set_surface_override_material(i, b)
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# How the two adults are dressed (see people.gd make_real): photographed cloth, 1989.
+const PROCTOR := {
+	"skin": { "tint": Color(0.78, 0.58, 0.49), "rough": 0.52 },
+	"hair": { "tint": Color(0.20, 0.15, 0.12), "curl": 0.85, "rough": 0.55, "bump": 1.4 },
+	"top": { "fabric": "wool_boucle", "scale": 1.5, "rough": 0.9, "fuzz": 0.35, "bump": 1.2 },
+	"bottom": { "fabric": "poly_wool_herringbone", "tint": Color(0.16, 0.15, 0.17), "rough": 0.85, "fuzz": 0.2 },
+	"shoes": { "fabric": "brown_leather", "tint": Color(0.10, 0.06, 0.045), "rough": 0.45 },
+}
+const OBSERVER := {
+	"skin": { "tint": Color(0.74, 0.55, 0.45), "rough": 0.55 },
+	"hair": { "tint": Color(0.28, 0.26, 0.25), "curl": 0.0, "rough": 0.4 },
+	"top": { "fabric": "cotton_jersey", "tint": Color(0.60, 0.65, 0.72), "rough": 0.8, "fuzz": 0.12, "bump": 1.6 },
+	"bottom": { "fabric": "poly_wool_herringbone", "tint": Color(0.20, 0.17, 0.14), "rough": 0.88, "fuzz": 0.25, "bump": 1.3 },
+	"shoes": { "fabric": "brown_leather", "tint": Color(0.035, 0.03, 0.03), "rough": 0.35 },
+}
 
 
 ## Put everything back as it was before you sat down.
@@ -198,12 +265,19 @@ func reset() -> void:
 	_lay()
 
 
-## Walking into the school: they are already there.
+## Coming into the office: they are already there.
 func enter(o: Dictionary) -> void:
 	reset()
 	phase = "wait"
+	var s: Dictionary = st.data.office
 	if proctor == null:
-		proctor = g.folk.spawn({ "who": "woman_b", "p": [seat.x - 1.25, seat.z], "k": "staff", "yaw": PI / 2.0, "y": seat.y }, st.zone("classroom"))
+		proctor = g.folk.spawn({ "who": "woman_b", "p": [s.proctor[0], s.proctor[2]], "k": "sit", "yaw": 0.0, "y": seat.y }, room)
+		g.folk.make_real(proctor, PROCTOR)
+		observer = g.folk.spawn({ "who": "man_a", "p": [s.observer[0], s.observer[2]], "k": "sit", "yaw": s.observer_yaw, "y": seat.y }, room)
+		g.folk.make_real(observer, OBSERVER)
+		for q in [proctor, observer]:
+			if q != null:
+				q.bump = false                     # their chairs are in the way already
 	_stand_proctor()
 	if o.has("test"):
 		g.player.x = seat.x
@@ -215,10 +289,10 @@ func enter(o: Dictionary) -> void:
 func _stand_proctor() -> void:
 	if proctor == null:
 		return
-	proctor.x = seat.x - 1.25
-	proctor.z = seat.z
-	proctor.yaw = PI / 2.0
 	proctor.look = 1
+	if observer != null:
+		observer.look = 1
+		observer.y = seat.y
 
 
 func go(name: String) -> void:
@@ -368,8 +442,6 @@ func update(dt: float) -> Dictionary:
 	t += dt
 	sub_t += dt
 	var quiet := 0.0                               # 1 with the headphones on
-	if proctor != null:
-		g.folk.face(proctor, p.x, p.z, dt, 3.0)
 	if lit_t > 0.0:
 		lit_t -= dt
 		if lit_t <= 0.0: _light(-1)
@@ -377,10 +449,9 @@ func update(dt: float) -> Dictionary:
 		_auto(dt)
 
 	if phase == "wait":
-		var in_class: bool = g.in_rect(st.data.school["class"], p.x, p.z)
-		if in_class:
-			g.say_once("proc0", "someone is standing at your desk. they have been waiting.", 5.5)
-		if in_class and st.dist(p.x, p.z, seat.x, seat.z) < 1.7:
+		if t > 1.2:
+			g.say_once("proc0", "there is a chair for you. they have been waiting.", 5.5)
+		if st.dist(p.x, p.z, seat.x, seat.z) < 1.5:
 			g.prompt("sit down", sit)
 		else:
 			g.prompt("")
@@ -412,7 +483,7 @@ func update(dt: float) -> Dictionary:
 				g.ui.form("Step 1 of 4", "Drink it.", [["Drink", null]], 1, true)
 			elif sub == "drunk":
 				var f := minf(1.0, sub_t / 5.0)
-				g.set_grade({ "tint": [1.03 + 0.02 * f, 1.0 - 0.03 * f, 0.93 + 0.07 * f], "warp": 0.04 * f, "sat": 0.82 + 0.16 * f, "bloom": 0.75 + 0.2 * f })
+				g.set_grade({ "tint": [1.03 + 0.02 * f, 1.0 - 0.03 * f, 0.93 + 0.07 * f], "warp": 0.04 * f, "sat": 1.0 + 0.1 * f, "bloom": 0.35 + 0.15 * f })
 				if sub_t > 7.0:
 					go("tones")
 		"tones":
@@ -463,7 +534,7 @@ func update(dt: float) -> Dictionary:
 			elif sub == "deal":
 				card.visible = true
 				card.rotation = Vector3.ZERO
-				card.position = top + Vector3(lerpf(-0.25, 0.06, st.smooth(0.0, 0.6, sub_t)), 0.006, 0.0)
+				card.position = Vector3(lerpf(-0.25, 0.06, st.smooth(0.0, 0.6, sub_t)), 0.006, 0.0)
 				if sub_t > 0.75:
 					sub = "pick"
 					target = randi() % 5
@@ -471,12 +542,12 @@ func update(dt: float) -> Dictionary:
 					g.ui.form_enable(true)
 			elif sub == "turn":
 				card.rotation.z = PI * st.smooth(0.3, 1.2, sub_t)
-				card.position.y = top.y + 0.006 + 0.04 * sin(PI * st.smooth(0.3, 1.2, sub_t))
+				card.position.y = 0.006 + 0.04 * sin(PI * st.smooth(0.3, 1.2, sub_t))
 				if sub_t > 4.5:
 					sub = "take"
 					sub_t = 0.0
 			elif sub == "take":
-				card.position.x = top.x + lerpf(0.06, -0.25, st.smooth(0.15, 0.7, sub_t))
+				card.position.x = lerpf(0.06, -0.25, st.smooth(0.15, 0.7, sub_t))
 				if sub_t > 0.85:
 					card.visible = false
 					step += 1
@@ -495,7 +566,7 @@ func update(dt: float) -> Dictionary:
 				g.voice("\u201cwatch the lights. then show me.\u201d", 3.8)
 			elif sub == "intro":
 				board.visible = sub_t > 1.2
-				board.position = top + Vector3(lerpf(-0.42, -0.04, st.smooth(1.2, 2.2, sub_t)), 0.004, 0.0)
+				board.position = Vector3(lerpf(-0.42, -0.04, st.smooth(1.2, 2.2, sub_t)), 0.004, 0.0)
 				if sub_t > 2.4:
 					look = LOOK_DESK
 					var b: Array = []
@@ -524,7 +595,7 @@ func update(dt: float) -> Dictionary:
 					_round()
 		"done":
 			look = LOOK_FACE
-			board.position.x = top.x + lerpf(-0.04, -0.42, st.smooth(0.0, 0.9, t))
+			board.position.x = lerpf(-0.04, -0.42, st.smooth(0.0, 0.9, t))
 			board.visible = t < 0.9
 			if sub == "start" and t > 1.0:
 				sub = "a"
@@ -537,14 +608,16 @@ func update(dt: float) -> Dictionary:
 				g.lock_move = false
 				g.lock_look = false
 				g.set_free_mouse(false)
-				p.x = seat.x + 0.5
+				p.z = seat.z + 0.35
 				go("leave")
 		"leave":
-			g.fx.lift += (0.0 - g.fx.lift) * minf(1.0, dt * 2.5)
-			if p.z < door.z - 0.1 and absf(p.x - door.x) < 0.9:
-				loop_now()
+			g.fx.lift += (STAND_LIFT - g.fx.lift) * minf(1.0, dt * 2.5)
+			if st.dist(p.x, p.z, door.x, door.z) < 1.1:
+				g.prompt("leave", loop_now)
+			else:
+				g.prompt("")
 		"loop":
-			g.set_grade({ "exposure": 1.05 - 0.05 * t, "sat": maxf(0.25, 0.9 - 0.07 * t), "warp": 0.04 + 0.01 * t })
+			g.set_grade({ "exposure": maxf(1.7, 3.0 - 0.1 * t), "sat": maxf(0.25, 1.0 - 0.07 * t), "warp": 0.04 + 0.01 * t })
 			if sub == "start" and t > 2.4:
 				sub = "a"
 				g.voice("\u201clet\u2019s begin again.\u201d", 4.5)
@@ -557,9 +630,9 @@ func update(dt: float) -> Dictionary:
 				g.fade(1.0, Color.BLACK, 2600)
 				g.after(2.9, g.end_dream)
 	if quiet > 0.0:
-		return { "indoor": 0.15 * (1.0 - quiet), "ocean": 0.08 * (1.0 - quiet), "hum": 0.3 - 0.27 * quiet, "clock": 0.7 - 0.62 * quiet, "tones": 0.2 - 0.2 * quiet }
+		return { "hum": 0.55 - 0.5 * quiet, "clock": 0.85 - 0.75 * quiet, "air": 0.12 * (1.0 - quiet) }
 	if phase == "loop":
-		return { "tones": 0.55, "clock": 0.9 }
+		return { "tones": 0.5, "clock": 1.0 }
 	return {}
 
 
@@ -604,13 +677,16 @@ func loop_now() -> void:
 	g.fade(0.0, Color.BLACK, 500)
 	p.x = door.x
 	p.z = door.z
-	p.yaw = PI
+	p.yaw = -0.5
 	p.pitch = -0.04
 	p.vx = 0.0
 	p.vz = 0.0
-	g.fx.lift = 0.0
+	g.fx.lift = STAND_LIFT
 	g.sync()
 	_lay()
 	_stand_proctor()
-	g.say("the door opens onto your classroom.", 4.5)
+	g.prompt("")
+	if observer != null:
+		observer.y = seat.y - 40.0                 # one thing is different every time: his chair is empty
+	g.say("the door opens onto the same office.", 4.5)
 	go("loop")

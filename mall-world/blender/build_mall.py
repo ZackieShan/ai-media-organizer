@@ -10,7 +10,7 @@ into lightmaps, renders reflection probes, and exports what the web game needs:
     assets/world.json           colliders, triggers, signs, people, paths
     blender/mall.blend          the scene, to open and edit in Blender
 
-Run:   python3 blender/build_mall.py [--res 4096] [--samples 64] [--no-bake] [--only mall,hall]
+Run:   python3 blender/build_mall.py [--res 4096] [--samples 64] [--no-bake] [--only mall,hall] [--atlases F]
   or:  blender -b -P blender/build_mall.py -- --res 4096
 
 The dream runs in this order, and so does this file:
@@ -25,13 +25,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *      # noqa: E402,F401
 from zones_a import build_mall                      # noqa: E402
 from zones_b import build_lift, build_hall, build_escalator, build_upper      # noqa: E402
-from zones_c import build_bath, build_hospital, build_shore, build_school     # noqa: E402
+from zones_c import build_bath, build_hospital, build_shore, build_school, build_office     # noqa: E402
 
 WORLD = {"lmRange": LM_RANGE}
 t_start = time.time()
 
 for cluster, fn in (("mall", build_mall), ("lift", build_lift), ("hall", build_hall), ("esc", build_escalator), ("upper", build_upper),
-                    ("bath", build_bath), ("hosp", build_hospital), ("shore", build_shore), ("school", build_school)):
+                    ("bath", build_bath), ("hosp", build_hospital), ("shore", build_shore), ("school", build_school), ("office", build_office)):
     if want(cluster):
         WORLD[cluster] = fn() or {}
 
