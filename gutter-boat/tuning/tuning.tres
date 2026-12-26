@@ -854,7 +854,7 @@ changes = Dictionary[StringName, Variant]({
 &"sun": 1.2
 })
 })
-without = Array[StringName]([&"Tire", &"Hydrant", &"BurstMain"])
+without = Array[StringName]([&"Branch", &"Bricks", &"Can", &"Hydrant", &"BurstMain"])
 
 [sub_resource type="Resource" id="Gutter_culvert"]
 script = ExtResource("4_gutter")
@@ -877,7 +877,7 @@ changes = Dictionary[StringName, Variant]({
 &"storm_length": 150.0,
 &"car_first_wait": 25.0
 })
-without = Array[StringName]([&"LeafDam", &"Tire", &"Hose", &"Hydrant", &"BurstMain"])
+without = Array[StringName]([&"LeafDam", &"Branch", &"Bricks", &"Can", &"Hose", &"Hydrant", &"BurstMain"])
 
 [sub_resource type="Resource" id="Gutter_steps"]
 script = ExtResource("4_gutter")
@@ -905,7 +905,7 @@ changes = Dictionary[StringName, Variant]({
 &"car_gap_max": 60.0,
 &"wind_speed_downpour": 8.0
 })
-without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"Tire", &"BurstMain"])
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"Branch", &"Bricks", &"Can", &"BurstMain"])
 
 [sub_resource type="Resource" id="Gutter_flood"]
 script = ExtResource("4_gutter")
@@ -941,7 +941,7 @@ changes = Dictionary[StringName, Variant]({
 &"debris_limit": 18,
 &"debris_start_count": 9
 })
-without = Array[StringName]([&"Tire"])
+without = Array[StringName]([&"Branch", &"Bricks", &"Can"])
 
 [sub_resource type="Resource" id="Gutter_storm"]
 script = ExtResource("4_gutter")
@@ -966,7 +966,7 @@ changes = Dictionary[StringName, Variant]({
 &"hydrant_distance": 41.0,
 &"main_distance": 58.0,
 &"main_flow": 8.0,
-&"tire_distance": 47.0,
+&"branch_distance": 47.0,
 &"frog_distances": PackedFloat32Array(5.0, 26.0, 53.0),
 &"storm_length": 300.0,
 &"wind_speed_drizzle": 3.0,
@@ -1012,7 +1012,7 @@ changes = Dictionary[StringName, Variant]({
 &"cloud_belly_sun": Color(0.14, 0.16, 0.26, 1),
 &"cloud_belly_gloom": Color(0.08, 0.09, 0.13, 1)
 })
-without = Array[StringName]([])
+without = Array[StringName]([&"Bricks", &"Can"])
 
 [sub_resource type="Curve3D" id="Curve_hill"]
 bake_interval = 0.1
@@ -1050,14 +1050,14 @@ point_count = 5
 script = ExtResource("4_gutter")
 prize = &"cork"
 display_name = "Our street"
-blurb = "Where you learn. A heap of leaves, a hose, an old tire, a driveway drop and a leaky hydrant."
-without = Array[StringName]([&"BurstMain"])
+blurb = "Where you learn. A heap of leaves, a hose, a fallen branch, a driveway drop and a leaky hydrant."
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Can"])
 
 [sub_resource type="Resource" id="Gutter_alley"]
 script = ExtResource("4_gutter")
 prize = &"straw"
 display_name = "The back alley"
-blurb = "Short and quick, between walls that keep the wind out. Bins, a downpipe and an old tire."
+blurb = "Short and quick, between walls that keep the wind out. Bins, a downpipe, fallen bricks and a garbage can blown over."
 path = SubResource("Curve_alley")
 changes = Dictionary[StringName, Variant]({
 &"setting": "alley",
@@ -1075,7 +1075,8 @@ changes = Dictionary[StringName, Variant]({
 &"pipe_flow": 2.0,
 &"crack_distances": PackedFloat32Array(6.5, 14.5),
 &"pothole_distance": 12.0,
-&"tire_distance": 8.5,
+&"can_distance": 8.5,
+&"bricks_distance": 17.0,
 &"dip_distance": 17.5,
 &"dip_drop": 0.06,
 &"grate_distance": 19.5,
@@ -1085,7 +1086,7 @@ changes = Dictionary[StringName, Variant]({
 &"wind_speed_downpour": 4.5,
 &"debris_limit": 8
 })
-without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Car"])
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Car", &"Branch"])
 
 [sub_resource type="Resource" id="Gutter_park"]
 script = ExtResource("4_gutter")
@@ -1119,7 +1120,7 @@ changes = Dictionary[StringName, Variant]({
 &"wind_speed_downpour": 8.0,
 &"debris_limit": 14
 })
-without = Array[StringName]([&"Tire", &"Hydrant", &"BurstMain"])
+without = Array[StringName]([&"Branch", &"Bricks", &"Can", &"Hydrant", &"BurstMain"])
 
 [sub_resource type="Resource" id="Gutter_hill"]
 script = ExtResource("4_gutter")
@@ -1135,7 +1136,7 @@ changes = Dictionary[StringName, Variant]({
 &"pothole_distance": 23.0,
 &"dip_distance": 19.0,
 &"dip_drop": 0.09,
-&"tire_distance": 28.5,
+&"bricks_distance": 28.5,
 &"pipe_distance": 12.5,
 &"pipe_flow": 3.0,
 &"grate_distance": 45.5,
@@ -1146,7 +1147,7 @@ changes = Dictionary[StringName, Variant]({
 &"wind_speed_downpour": 9.5,
 &"wind_gap_downpour": 7.0
 })
-without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant"])
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"Branch", &"Can"])
 
 [sub_resource type="Resource" id="Gutter_low"]
 script = ExtResource("4_gutter")
@@ -1197,7 +1198,7 @@ changes = Dictionary[StringName, Variant]({
 &"cloud_belly_sun": Color(0.17, 0.19, 0.3, 1),
 &"cloud_belly_gloom": Color(0.1, 0.11, 0.16, 1)
 })
-without = Array[StringName]([&"Tire"])
+without = Array[StringName]([&"Branch", &"Bricks", &"Can"])
 
 [sub_resource type="Resource" id="Binder_fishing_line"]
 script = ExtResource("5_binder")

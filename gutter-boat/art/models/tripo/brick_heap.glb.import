@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ccy5dgt3liv5k"
-path="res://.godot/imported/old_tire.glb-c37c63d80275dc6143fe50e18400a262.scn"
+uid="uid://0ufib7mibrpw"
+path="res://.godot/imported/brick_heap.glb-2c898fa9a5c7c8b402f1d18977906410.scn"
 
 [deps]
 
-source_file="res://art/models/props/old_tire.glb"
-dest_files=["res://.godot/imported/old_tire.glb-c37c63d80275dc6143fe50e18400a262.scn"]
+source_file="res://art/models/tripo/brick_heap.glb"
+dest_files=["res://.godot/imported/brick_heap.glb-2c898fa9a5c7c8b402f1d18977906410.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=false
+meshes/generate_lods=true
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2

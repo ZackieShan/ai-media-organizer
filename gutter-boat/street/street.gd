@@ -567,7 +567,13 @@ func _pit_lean(distance: float, offset: float, along: Vector3, across: Vector3) 
 ## How much higher the lawn is, give or take its bumps, this far back from
 ## the sidewalk.
 func lawn_rise(out: float) -> float:
-	return out * LAWN_SLOPE
+	return minf(out, _lawn_level_from()) * LAWN_SLOPE
+
+
+## How far back from the sidewalk the lawn stops climbing and lies level
+## for the houses to stand on.
+func _lawn_level_from() -> float:
+	return maxf(tuning.house_setback - 0.5, 0.0) if tuning.setting == "houses" else INF
 
 
 ## [param side] is -1 behind the near sidewalk and 1 behind the far one.
@@ -579,18 +585,31 @@ func _add_lawn(
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 7 if side < 0.0 else 11
 	var rows: int = maxi(int(length / 2.0), 1)
-	var columns: int = 4
+	var lumpy: int = 4
+	# Behind houses the ground carries on level, under them and between them.
+	var has_yard: bool = tuning.setting == "houses" and tuning.yard_depth > 0.0
+	var columns: int = lumpy + (1 if has_yard else 0)
+	var paving: Array[Vector2] = HouseRow.paving(tuning, length, side)
 	var grid: Array[PackedVector3Array] = []
 	for row: int in rows + 1:
 		var line: PackedVector3Array = PackedVector3Array()
 		for column: int in columns + 1:
 			var along: float = length * float(row) / float(rows)
-			var out: float = tuning.lawn_width * pow(float(column) / float(columns), 1.5)
+			var out: float = tuning.lawn_width * pow(float(column) / float(lumpy), 1.5)
 			var height: float = edge_height
-			if column > 0:
+			if column > lumpy:
+				out = tuning.lawn_width + tuning.yard_depth
+				height += lawn_rise(out)
+			elif column > 0:
 				along += random.randf_range(-0.6, 0.6)
-				out += random.randf_range(-0.2, 0.2) * tuning.lawn_width / float(columns)
-				height += lawn_rise(out) + random.randf_range(-1.0, 1.0) * lawn_bumpiness
+				out += random.randf_range(-0.2, 0.2) * tuning.lawn_width / float(lumpy)
+				var bump: float = random.randf_range(-1.0, 1.0) * lawn_bumpiness
+				# Smooth where a walk or a driveway crosses, and where the houses stand.
+				for strip: Vector2 in paving:
+					bump *= smoothstep(1.4, 3.2, absf(along - strip.x) - strip.y * 0.5)
+				if has_yard:
+					bump *= 1.0 - smoothstep(_lawn_level_from() - 2.5, _lawn_level_from() - 0.5, out)
+				height += lawn_rise(out) + bump
 			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
 		grid.append(line)
 	# Each grid point faces the way its neighbours say the ground slopes.

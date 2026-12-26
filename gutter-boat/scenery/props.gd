@@ -111,6 +111,16 @@ static func painted(prop: StringName, surface_name: String, color: Color) -> Mat
 	return copy
 
 
+## A copy of a generated model's one material with its picture tinted
+## [param color]. A generated model has its paint baked into its picture,
+## so there is no "paint" surface to recolour: white or pale grey paint
+## in the picture takes the tint, and black tyres and dark glass stay dark.
+static func tinted(prop: StringName, color: Color) -> StandardMaterial3D:
+	var copy: StandardMaterial3D = mesh(prop).surface_get_material(0).duplicate() as StandardMaterial3D
+	copy.albedo_color = color
+	return copy
+
+
 static func _first_mesh(node: Node) -> MeshInstance3D:
 	var here: MeshInstance3D = node as MeshInstance3D
 	if here != null:

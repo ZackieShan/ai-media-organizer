@@ -150,12 +150,20 @@ extends Resource
 @export_range(4.0, 80.0, 1.0, "suffix:m") var bench_spacing: float = 18.0
 ## In an alley, how many bins are out.
 @export_range(0, 40, 1) var bin_count: int = 7
+## The share of the alley's bins that the wind has put on their sides.
+@export_range(0.0, 1.0, 0.05) var bins_tipped: float = 0.3
 ## Colours the houses are painted.
 @export var house_colors: PackedColorArray = PackedColorArray([
 	Color(0.65, 0.49, 0.45), Color(0.75, 0.68, 0.55), Color(0.51, 0.61, 0.63), Color(0.78, 0.76, 0.73), Color(0.57, 0.62, 0.52), Color(0.68, 0.6, 0.67),
 ])
 ## How far back from the sidewalk the houses stand.
 @export_range(0.0, 20.0, 0.5, "suffix:m") var house_setback: float = 6.0
+## How far the level ground carries on behind the lawn, under the houses and between them.
+@export_range(0.0, 40.0, 0.5, "suffix:m") var yard_depth: float = 16.0
+## How wide the concrete walk from the sidewalk to each front door is.
+@export_range(0.5, 2.5, 0.05, "suffix:m") var walk_width: float = 1.1
+## Colour of the front walks and driveways, laid over the photographed concrete.
+@export var walk_color: Color = Color(1.0, 0.99, 0.96)
 ## Colour of window glass.
 @export var window_color: Color = Color(0.3, 0.38, 0.44)
 ## Colour of a window with a lamp on inside.
@@ -332,15 +340,32 @@ extends Resource
 ## How long the dam takes to wash away once poked.
 @export_range(0.1, 5.0, 0.1, "suffix:s") var leaf_dam_clear_time: float = 1.2
 
-@export_group("Tire")
-## Distance along the gutter where the tire stands.
-@export_range(0.0, 200.0, 0.1, "suffix:m") var tire_distance: float = 21.0
-## Gap between the curb and the tire, where the chute runs.
-@export_range(0.15, 1.0, 0.01, "suffix:m") var tire_gap: float = 0.36
-## Width of the tire.
-@export_range(0.05, 0.5, 0.01, "suffix:m") var tire_width: float = 0.2
-## Radius of the tire.
-@export_range(0.1, 0.6, 0.01, "suffix:m") var tire_radius: float = 0.3
+@export_group("Branch, bricks and a garbage can")
+## Gap between the curb and whatever is lying in the gutter (the branch, the
+## bricks or the can), where the chute runs.
+@export_range(0.15, 1.0, 0.01, "suffix:m") var snag_gap: float = 0.36
+## Distance along the gutter where the fallen branch lies.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var branch_distance: float = 21.0
+## How long the branch is, from its broken end to the tips of its twigs.
+@export_range(0.4, 3.0, 0.05, "suffix:m") var branch_length: float = 1.2
+## How thick its log end is. This is how high it stands in the water.
+@export_range(0.03, 0.4, 0.01, "suffix:m") var branch_thick: float = 0.18
+## How far the branch is swung round from straight across the gutter. At 90 it lies along the curb.
+@export_range(0.0, 90.0, 1.0, "suffix:°") var branch_turn: float = 55.0
+## Distance along the gutter where the fallen bricks lie.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var bricks_distance: float = 28.5
+## How wide the lump of fallen brickwork is. It stands nearly as high.
+@export_range(0.15, 1.0, 0.01, "suffix:m") var brick_heap_size: float = 0.42
+## How many loose bricks lie round it.
+@export_range(0, 12, 1) var brick_count: int = 4
+## Distance along the gutter where the garbage can lies on its side.
+@export_range(0.0, 200.0, 0.1, "suffix:m") var can_distance: float = 8.5
+## How long the can is.
+@export_range(0.3, 1.2, 0.01, "suffix:m") var can_length: float = 0.7
+## Radius of the can.
+@export_range(0.1, 0.5, 0.01, "suffix:m") var can_radius: float = 0.25
+## How far the can is swung round from straight across the gutter.
+@export_range(0.0, 90.0, 1.0, "suffix:°") var can_turn: float = 25.0
 
 @export_group("Driveway dip")
 ## Distance along the gutter where the bed drops away.

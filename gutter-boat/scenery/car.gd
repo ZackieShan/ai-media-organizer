@@ -167,10 +167,16 @@ func _build() -> void:
 	# The body and the wheels are modelled in Blender. Forward is -Z, the
 	# way the water runs. X is out toward the far side.
 	var body: MeshInstance3D = Props.instance(&"car_body")
-	_paint = Props.material(&"car_body", "paint")
-	Props.paint(body, "paint", _paint)
+	var whole: bool = Props.has_generated(&"car_body")
+	if whole:
+		# A generated car is one piece, wheels and all, and white: its colour is a tint over its picture.
+		_paint = Props.tinted(&"car_body", Color.WHITE)
+		body.set_surface_override_material(0, _paint)
+	else:
+		_paint = Props.material(&"car_body", "paint")
+		Props.paint(body, "paint", _paint)
 	add_child(body)
-	for side: float in [-1.0, 1.0]:
+	for side: float in ([] if whole else [-1.0, 1.0]):
 		for end: float in [-1.0, 1.0]:
 			var wheel: MeshInstance3D = Props.instance(&"car_wheel")
 			# The wheel model is one unit across each way, its axle along X.

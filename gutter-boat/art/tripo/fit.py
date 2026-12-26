@@ -6,6 +6,11 @@ blender -b --python fit.py -- <in.glb> <out.glb> key=value ...
   tex=1024        longest side of every texture
   tris=8000       cut down to about this many triangles if it has more
   name=stone      name for the material
+  foot=1          put the origin under the middle of the lowest part (a post's base) and not the middle of the whole
+  reach=2.2       after that, stretch along x so the far end is this far from the origin (a lamp's arm)
+  wide=0.65       then squeeze it across (the game's z) by this much
+  bleach=1        turn signal red in the colour map to plain off-white (a flag that came out with lettering on it)
+  glow=1          make a glow map from the warm bright parts of the colour map (lit windows) and wire it in
 Blender axes: z is up, and -y is the game's +z.
 """
 import bpy, sys, math
@@ -48,7 +53,18 @@ obj.data.transform(Matrix.Scale(float(want) / have, 4))
 lo, hi = box()
 low = opt.get("low", "0")
 down = (lo.z + hi.z) * 0.5 if low == "centre" else lo.z - float(low)
-obj.data.transform(Matrix.Translation(Vector((-(lo.x + hi.x) * 0.5, -(lo.y + hi.y) * 0.5, -down))))
+mid_x = (lo.x + hi.x) * 0.5
+mid_y = (lo.y + hi.y) * 0.5
+if opt.get("foot", "0") == "1":
+    base = [v.co for v in obj.data.vertices if v.co.z < lo.z + (hi.z - lo.z) * 0.02]
+    mid_x = (min(c.x for c in base) + max(c.x for c in base)) * 0.5
+    mid_y = (min(c.y for c in base) + max(c.y for c in base)) * 0.5
+obj.data.transform(Matrix.Translation(Vector((-mid_x, -mid_y, -down))))
+if "reach" in opt:
+    lo, hi = box()
+    obj.data.transform(Matrix.Diagonal(Vector((float(opt["reach"]) / hi.x, 1.0, 1.0, 1.0))))
+if "wide" in opt:
+    obj.data.transform(Matrix.Diagonal(Vector((1.0, float(opt["wide"]), 1.0, 1.0))))
 obj.data.update()
 
 want_tris = int(opt.get("tris", "0"))
@@ -68,6 +84,49 @@ for image in bpy.data.images:
 for image in bpy.data.images:
     kind = image.name.split("_")[0].lower()
     image.name = {"color": "color", "normalgl": "normal", "orm": "orm"}.get(kind, kind)
+if opt.get("bleach", "0") == "1":
+    # Signal red (a flag with lettering on it) becomes plain off-white cloth. Brick is left alone.
+    import numpy
+    colour = next(i for i in bpy.data.images if i.name == "color")
+    w, h = colour.size
+    px = numpy.empty(w * h * 4, dtype=numpy.float32)
+    colour.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    red = numpy.clip((px[:, 0] - 0.55) * 8.0, 0.0, 1.0) * numpy.clip((0.4 - px[:, 1]) * 10.0, 0.0, 1.0) * numpy.clip((px[:, 0] - px[:, 1] - 0.33) * 10.0, 0.0, 1.0)
+    for channel, cloth in enumerate((0.9, 0.88, 0.84)):
+        px[:, channel] = px[:, channel] * (1.0 - red) + cloth * red
+    colour.pixels.foreach_set(px.ravel())
+    colour.pack()
+    print("BLEACH share of the map: %.2f%%" % (100.0 * float((red > 0.5).mean())))
+if opt.get("glow", "0") == "1":
+    # Lit windows: where the colour map is bright, warm and strongly coloured, it shines by itself.
+    import numpy
+    colour = next(i for i in bpy.data.images if i.name == "color")
+    w, h = colour.size
+    px = numpy.empty(w * h * 4, dtype=numpy.float32)
+    colour.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    r, g, b = px[:, 0], px[:, 1], px[:, 2]
+    # Lamp-lit orange and yellow, and not brick, a red flag or a brown door.
+    warm = numpy.clip((r - 0.6) * 8.0, 0.0, 1.0) * numpy.clip((r - b - 0.18) * 10.0, 0.0, 1.0) * numpy.clip((g - 0.42) * 10.0, 0.0, 1.0) * numpy.clip((0.3 - (r - g)) * 12.0, 0.0, 1.0)
+    out = numpy.zeros_like(px)
+    out[:, 0] = r * warm; out[:, 1] = g * warm; out[:, 2] = b * warm; out[:, 3] = 1.0
+    glow = bpy.data.images.new("glow", w, h)
+    glow.pixels.foreach_set(out.ravel())
+    glow.pack()
+    # The colour map keeps dark glass there, so the windows are dark when the glow is off.
+    for channel, glass in enumerate((0.10, 0.13, 0.16)):
+        px[:, channel] = px[:, channel] * (1.0 - warm) + glass * warm
+    colour.pixels.foreach_set(px.ravel())
+    colour.pack()
+    print("GLOW share of the map that shines: %.2f%%" % (100.0 * float((warm > 0.5).mean())))
+    material = obj.data.materials[0]
+    tree = material.node_tree
+    shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    node = tree.nodes.new("ShaderNodeTexImage")
+    node.image = glow
+    tree.links.new(node.outputs["Color"], shader.inputs["Emission Color"])
+    shader.inputs["Emission Strength"].default_value = 1.0
 for index, material in enumerate(obj.data.materials):
     if material:
         material.name = opt.get("name", "model") + ("" if index == 0 else "_%d" % index)

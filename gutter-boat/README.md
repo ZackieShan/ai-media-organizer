@@ -153,8 +153,8 @@ from one to the other. What is open is written in your player's book.
 
 | | Gutter | Length | Fall | Where it is | What it is like |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Our street | 40 m | 2.1% | Painted houses behind lawns | A bit of everything, on a gentle slope. The heap of leaves, the tire, the driveway, the storm drain |
-| 2 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top and there is an old tire. No cars fit, no leaf dam, no flowers |
+| 1 | Our street | 40 m | 2.1% | Painted houses behind lawns | A bit of everything, on a gentle slope. The heap of leaves, a fallen branch, the driveway, the storm drain |
+| 2 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top, a garbage can has blown over into the gutter and a lump of somebody's wall has come down further on. No cars fit, no leaf dam, no flowers |
 | 3 | The park road | 65 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
 | 4 | The hill | 53 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
 | 5 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
@@ -294,7 +294,7 @@ gentle gutter: a knock softer than 0.6 m/s is only a bump, and shifts
 nothing. What takes a boat apart depends on what holds it together.
 
 String is tied, and knots work loose. A hard knock against something solid
-(the curb, a rock, the tire, a can) lands hardest on the part nearest the
+(the curb, a rock, the fallen branch, a brick) lands hardest on the part nearest the
 blow, and the rest of the boat feels half of it. A knock near what a part
 can take works its knots looser. The first one hard enough to take a sound
 part off leaves it loose instead: it hangs askew, further the looser it
@@ -666,7 +666,8 @@ club's gutters. Pick how long the gutter is (20, 36 or
 of the club's streets it looks like, and how hard it rains. The gutter is
 drawn from above. Press a thing in the tray under it to drop it into the
 biggest gap, drag it along the gutter to move it, and press it again or
-drag it out to take it away: leaves, a tire, a driveway, gravel, a
+drag it out to take it away: leaves, a branch, bricks, a trash can, a
+driveway, gravel, a
 pothole, two cracks, a hose, a downspout, a grate, the hydrant and a burst
 pipe. Cars, frogs and junk are switches. Sail it puts the boat on your
 bench straight into it.
@@ -689,12 +690,25 @@ simulation works out the rest. From the top of the block to the storm drain:
 | 12 m | Leaf dam | A wall with a ragged top | Backs up into a deep still pool right across the road, until it finds a way over or round. Pull it apart and the pool goes in one surge |
 | 15 m | Garden hose | Water poured in, whatever the weather | Spreads out from where it lands and pushes out from the curb |
 | 18 m | Pothole | A broken hole in the gutter, 1.2 m long, half a metre wide and 5 cm deep, with a ragged edge, a low rim of crumbs heaped on its downstream side and rubble on its floor. No two are the same shape | Fills it and goes slack: at half a storm the water runs in at about 1 m/s and drifts through at 0.3 to 0.6. It spills out over the low places in the rim, and stands up in a wave against the downstream wall when the gutter is running hard. A boat that drops in slows right down and goes round with the pool. In a trickle it is held there, in the last puddle on the street, until more water comes |
-| 21 m | Parked car tyre | A block standing in the channel | Piles up against it and squeezes through the gap by the curb |
+| 21 m | Fallen branch | A log lying on the bed with its broken end by the curb, swung round downstream, and twigs the water runs through | Piles up against the log, goes over it where it is deep enough, and squeezes through the gap by the curb |
 | 23.6 m | Curb pipe | Roof water poured in, more as the storm grows | As the hose, but far more of it in a downpour |
 | 26.5 m | Crack | As above | |
 | 30 m | Driveway | A long gentle hump, then a 6 cm break | Slows and pools on the hump, pours over the break as a short waterfall, and stands up white at its foot |
 | 33.5 m | Broken grate | A hole that swallows water | Bends toward it from every side and runs thinner below it |
 | 38 m | Storm drain | An opening in the curb with a drop behind it | Turns in and pours down. The end of the run |
+
+### What the weather left in the gutter
+
+Three things can lie in the gutter a little way out from the curb
+(`obstacles/snag.gd`, tuning group "Branch, bricks and a garbage can"):
+a limb broken off a tree, a lump of fallen brickwork with loose bricks
+round it, and a garbage can on its side. Our street and the storm have
+the branch, the alley has the can and the bricks, and the hill has the
+bricks. Each is a few solid pieces. A piece is bed raised under it,
+which is all the water knows of it, and a body a boat can hit. The gap
+between it and the curb (`snag_gap`) is the chute. A loose brick is 6 cm
+high, so a boat rides over it in a deep gutter and grounds on it in a
+thin one.
 
 ### The pothole
 
@@ -937,7 +951,9 @@ is shooting, and white water where it is breaking.
 ### Generated models
 
 The fire hydrant, the four rocks the kid sets down, the park bench, the
-rubber duck and four passengers (army man, dinosaur, snail, ladybird)
+rubber duck, four passengers (army man, dinosaur, snail, ladybird), the
+three houses, the car, the lamp post, the wheelie bin, and the fallen
+branch, the lump of brickwork and the garbage can that lie in the gutter
 are models made from a written description by Tripo's generator and
 fitted in Blender to the size, pivot and facing of the ones they stand
 in for. They are in `art/models/tripo/`, and `art/tripo/README.md` says
@@ -945,6 +961,28 @@ how each was made, with the descriptions and the fitting script. The
 physics is untouched: only what is drawn changed. `generated_models` in
 the tuning resource (Street scenery) turns them off, which shows the
 plainer Blender and code-built ones and is lighter to draw.
+
+A generated model is one mesh with its paint in its picture, so it has
+no "paint" surface to recolour. The car, the bins and the houses take
+their colour as a tint over the picture instead: the car and the bin
+were asked for in white and pale grey so that the tint is the colour,
+and dark glass and black tyres stay dark (the car's hubcaps and lamps
+take the tint too). The car is one piece, so its wheels do not turn. The
+bungalow's lit windows are a glow map made when it was fitted, from the
+warm bright parts of its picture, and the picture keeps dark glass
+there, so the scenery can turn its lamps on and off. The lamp post has
+no lens, so a bulb is hung under its lantern.
+
+### The houses on their lawns
+
+`scenery/house_row.gd` decides which houses stand along a street and
+where, and both the scenery and the street read it. The street levels
+its lawn from half a metre in front of the houses back, carries the
+ground on behind them (`yard_depth`), and smooths the lawn's lumps where
+paving crosses it. The scenery lays a concrete walk from the sidewalk to
+each front door and a driveway up to each garage (`walk_width`,
+`walk_color`), and stands each house on the level ground. In the alley
+some of the bins have blown over (`bins_tipped`).
 
 ### Photographed surfaces
 
@@ -1125,7 +1163,7 @@ holds fewer things, and says "It is full" when it is.
 - [x] 3. Water surface and shader
 - [x] 4. Paper boat with sogginess
 - [x] 5. Stick: poke and wave (since replaced by breath and rocks)
-- [x] 6. Leaf dam, tire and driveway dip
+- [x] 6. Leaf dam, tire and driveway dip (the tire was later taken out for a fallen branch, fallen bricks and a garbage can on its side)
 - [x] 7. Storm cycle with rain
 - [x] 8. Storm drain, end of run and restart
 

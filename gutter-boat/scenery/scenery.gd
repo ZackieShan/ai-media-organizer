@@ -8,6 +8,19 @@ extends Node3D
 ## The models come from Blender (see Props). Nothing here touches the
 ## water or the boats.
 
+## Where the lantern's glass is on the generated lamp post, as shares of the arm's reach and the post's height.
+const LANTERN: Vector2 = Vector2(0.97, 0.953)
+## How far a generated house's wash of colour is thinned toward white (1 is no wash at all).
+const HOUSE_WASH: float = 0.5
+## How much brighter a bin's colour is laid over the generated bin than it would be painted.
+const BIN_TINT: float = 1.4
+## How far a front walk stands above the lawn, and how far its sides go down into it.
+const PAVING_PROUD: float = 0.035
+const PAVING_SKIRT: float = 0.3
+## How far in under the front of a house its paving carries on.
+const PAVING_UNDER: float = 2.5
+## How brightly a generated house's lit windows shine.
+const WINDOW_GLOW: float = 1.6
 const BIN_COLORS: Array[Color] = [
 	Color(0.16, 0.3, 0.2), Color(0.1, 0.1, 0.11), Color(0.14, 0.24, 0.42), Color(0.36, 0.24, 0.16),
 ]
@@ -70,6 +83,17 @@ func _build_lamps() -> void:
 		bulb.emission_energy_multiplier = 3.0
 		Props.paint(post, "lens", bulb)
 		lamp.add_child(post)
+		if Props.has_generated(&"lamp_post"):
+			# A generated post has no lens to light, so a bulb is hung under its lantern.
+			var glass: SphereMesh = SphereMesh.new()
+			glass.radius = 0.13
+			glass.height = 0.09
+			glass.material = bulb
+			var shown: MeshInstance3D = MeshInstance3D.new()
+			shown.mesh = glass
+			shown.position = Vector3(tuning.lamp_arm * LANTERN.x, tuning.lamp_height * LANTERN.y, 0.0)
+			shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lamp.add_child(shown)
 		distance += tuning.lamp_spacing
 		if not tuning.lamps_lit:
 			continue
@@ -94,9 +118,8 @@ func _build_lamps() -> void:
 ## street, and one with a dormer and a garage. Each gets its own paint, and
 ## some have a lamp on inside against the gloom.
 func _build_houses() -> void:
-	var kinds: Array[StringName] = [&"house_a", &"house_b", &"house_c"]
-	var widths: Array[float] = [7.7, 6.7, 8.6]
-	var paints: Dictionary[Color, Material] = {}
+	var paints: Dictionary[String, Material] = {}
+	var washes: Dictionary[String, StandardMaterial3D] = {}
 	var dark: StandardMaterial3D = Props.material(&"house_a", "glass")
 	dark.albedo_color = tuning.window_color
 	var lit: StandardMaterial3D = Props.material(&"house_a", "glass_lit")
@@ -105,30 +128,95 @@ func _build_houses() -> void:
 	var near_edge: float = -tuning.sidewalk_width - tuning.house_setback
 	var far_edge: float = tuning.road_width + tuning.sidewalk_width + tuning.house_setback
 	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
-	for side: float in [-1.0, 1.0]:
-		var distance: float = _random.randf_range(-2.0, 1.0)
-		while distance < street.length + 6.0:
-			var kind: int = _random.randi() % kinds.size()
-			var edge: float = near_edge if side < 0.0 else far_edge
-			var lawn: float = tuning.curb_height if side < 0.0 else far_height
-			var middle: float = distance + widths[kind] * 0.5
-			var at: float = clampf(middle, 0.0, street.length)
-			var ground: Vector3 = street.to_world(at, edge + side * 3.0, lawn - 0.05)
-			ground -= street.tangent_at(at) * (at - middle)
-			# The front door looks at the street, whichever side it is on.
-			var along: Vector3 = street.tangent_at(at) * -side
-			var front: Vector3 = street.road_dir_at(at) * -side
-			var house: MeshInstance3D = Props.instance(kinds[kind])
-			var color: Color = tuning.house_colors[_random.randi() % tuning.house_colors.size()]
-			if not paints.has(color):
-				paints[color] = Props.painted(kinds[kind], "paint", color)
-			Props.paint(house, "paint", paints[color])
+	# The lawn is level where the houses stand, and they stand on it, not in it.
+	var up: float = street.lawn_rise(tuning.house_setback) - 0.05
+	for planned: HouseRow.House in HouseRow.plan(tuning, street.length):
+		var side: float = planned.side
+		var edge: float = near_edge if side < 0.0 else far_edge
+		var lawn: float = tuning.curb_height if side < 0.0 else far_height
+		var at: float = clampf(planned.middle, 0.0, street.length)
+		var ground: Vector3 = street.to_world(at, edge + side * planned.back, lawn + up)
+		ground -= street.tangent_at(at) * (at - planned.middle)
+		# The front door looks at the street, whichever side it is on.
+		var along: Vector3 = street.tangent_at(at) * -side
+		var front: Vector3 = street.road_dir_at(at) * -side
+		var house: MeshInstance3D = Props.instance(planned.kind)
+		var key: String = "%s %s %s" % [planned.kind, planned.color.to_html(), planned.is_lit]
+		if Props.has_generated(planned.kind):
+			# Its paint is in its picture: a wash of the colour over it tells one from the next,
+			# and its lit windows (the glow map made when it was fitted) are on or off.
+			if not washes.has(key):
+				var thin: Color = planned.color.lerp(Color.WHITE, HOUSE_WASH)
+				# Only its hue: as bright as white, so the wash does not darken the house.
+				var wash: StandardMaterial3D = Props.tinted(planned.kind, Color(thin.r / thin.v, thin.g / thin.v, thin.b / thin.v))
+				wash.emission_enabled = wash.emission_enabled and planned.is_lit
+				wash.emission_energy_multiplier = WINDOW_GLOW
+				washes[key] = wash
+			house.set_surface_override_material(0, washes[key])
+		else:
+			var paint: String = "%s %s" % [planned.kind, planned.color.to_html()]
+			if not paints.has(paint):
+				paints[paint] = Props.painted(planned.kind, "paint", planned.color)
+			Props.paint(house, "paint", paints[paint])
 			Props.paint(house, "glass", dark)
-			Props.paint(house, "glass_lit", lit if _random.randf() < tuning.window_lit_share else dark)
-			add_child(house)
-			var size: float = _random.randf_range(0.92, 1.08)
-			house.global_transform = Transform3D(Basis(along, Vector3.UP, front).orthonormalized().scaled_local(Vector3.ONE * size), ground)
-			distance += widths[kind] * size + _random.randf_range(1.5, 4.0)
+			Props.paint(house, "glass_lit", lit if planned.is_lit else dark)
+		add_child(house)
+		house.global_transform = Transform3D(Basis(along, Vector3.UP, front).orthonormalized().scaled_local(Vector3.ONE * planned.size), ground)
+	_build_paving()
+
+
+## A concrete walk from the sidewalk to each front door, and a driveway up
+## to each garage. The street levels its lawn where they cross it.
+func _build_paving() -> void:
+	if not HouseRow.has_walks(tuning):
+		return
+	var concrete: StandardMaterial3D = StandardMaterial3D.new()
+	concrete.albedo_texture = Textures.map("granular_concrete/diff")
+	concrete.albedo_color = tuning.walk_color
+	concrete.roughness = 0.9
+	concrete.uv1_triplanar = true
+	concrete.uv1_world_triplanar = true
+	concrete.uv1_scale = Vector3.ONE * 0.6
+	var surface: SurfaceTool = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	for side: float in [-1.0, 1.0]:
+		var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
+		var lawn: float = tuning.curb_height if side < 0.0 else far_height
+		for strip: Vector2 in HouseRow.paving(tuning, street.length, side):
+			# From the back of the sidewalk to under the porch or up to the garage door, which is set
+			# back from the porch, in short lengths that follow the lawn.
+			var reach: float = tuning.house_setback + PAVING_UNDER
+			var steps: int = maxi(int(ceilf(reach / 0.75)), 1)
+			var before: Array[Vector3] = []
+			for step: int in steps + 1:
+				var out: float = reach * float(step) / float(steps)
+				var now: Array[Vector3] = []
+				for across: float in [-0.5, 0.5]:
+					now.append(to_local(street.to_world(strip.x + across * strip.y, edge + side * out, lawn + street.lawn_rise(out) + PAVING_PROUD)))
+				if step > 0:
+					_add_slab(surface, before, now, side)
+				before = now
+	surface.generate_normals()
+	var paved: MeshInstance3D = MeshInstance3D.new()
+	paved.mesh = surface.commit()
+	paved.material_override = concrete
+	add_child(paved)
+
+
+## One length of paving: its top, and a skirt down each side into the grass.
+func _add_slab(surface: SurfaceTool, from: Array[Vector3], to: Array[Vector3], side: float) -> void:
+	var down: Vector3 = Vector3.DOWN * PAVING_SKIRT
+	var quads: Array[Array] = [
+		[from[0], from[1], to[1], to[0]],
+		[from[0] + down, from[0], to[0], to[0] + down],
+		[from[1], from[1] + down, to[1] + down, to[1]],
+	]
+	for quad: Array in quads:
+		# The two sides of the street are mirror images, so the winding flips with them.
+		var order: PackedInt32Array = PackedInt32Array([0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2])
+		for corner: int in order:
+			surface.add_vertex(quad[corner])
 
 
 ## A back alley: brick walls and board fences hard up against the back of
@@ -149,6 +237,10 @@ func _build_alley() -> void:
 				distance += piece
 	# Bins, most of them against the near wall where the kid can see them.
 	var paints: Dictionary[Color, StandardMaterial3D] = {}
+	var tints: Dictionary[Color, StandardMaterial3D] = {}
+	# Its own dice, so tipping a bin does not move anything else on the street.
+	var tipped: RandomNumberGenerator = RandomNumberGenerator.new()
+	tipped.seed = 5
 	for bin: int in tuning.bin_count:
 		var near: bool = _random.randf() < 0.7
 		var offset: float = -tuning.sidewalk_width + 0.3 if near else tuning.road_width + tuning.sidewalk_width - 0.3
@@ -159,13 +251,23 @@ func _build_alley() -> void:
 			paints[color] = Props.material(&"wheelie_bin", "paint")
 			paints[color].albedo_color = color
 		var made: MeshInstance3D = Props.instance(&"wheelie_bin")
-		Props.paint(made, "paint", paints[color])
+		if Props.has_generated(&"wheelie_bin"):
+			if not tints.has(color):
+				# A pale grey bin in the picture, so the colour is laid over it brighter than paint would be.
+				tints[color] = Props.tinted(&"wheelie_bin", Color(color.r * BIN_TINT, color.g * BIN_TINT, color.b * BIN_TINT))
+			made.set_surface_override_material(0, tints[color])
+		else:
+			Props.paint(made, "paint", paints[color])
 		add_child(made)
 		var ground: float = street.profile_height(offset) if near else far_height
 		var turned: Basis = Basis(
 			street.tangent_at(distance) * facing, Vector3.UP, street.road_dir_at(distance) * facing
 		).orthonormalized().rotated(Vector3.UP, _random.randf_range(-0.35, 0.35))
 		made.global_transform = Transform3D(turned, street.to_world(distance, offset, ground))
+		if tipped.randf() < tuning.bins_tipped:
+			# Blown over onto its front, toward the gutter. It lies on the half of its depth that was its front.
+			var depth: float = made.mesh.get_aabb().size.z
+			made.global_transform = Transform3D(turned * Basis(Vector3.RIGHT, PI * 0.5), street.to_world(distance, offset + facing * 0.15, ground + depth * 0.5))
 
 
 ## Stands one length of wall or fence along the back of a sidewalk, from

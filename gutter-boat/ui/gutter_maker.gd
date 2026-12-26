@@ -18,7 +18,9 @@ signal closed
 ## main scene it stands for, and the tuning number that says where it is.
 const THINGS: Array[Dictionary] = [
 	{&"id": &"leaves", &"name": "Leaves", &"nodes": [&"LeafDam"], &"number": &"leaf_dam_distance"},
-	{&"id": &"tire", &"name": "Tire", &"nodes": [&"Tire"], &"number": &"tire_distance"},
+	{&"id": &"branch", &"name": "Branch", &"nodes": [&"Branch"], &"number": &"branch_distance"},
+	{&"id": &"bricks", &"name": "Bricks", &"nodes": [&"Bricks"], &"number": &"bricks_distance"},
+	{&"id": &"can", &"name": "Trash can", &"nodes": [&"Can"], &"number": &"can_distance"},
 	{&"id": &"dip", &"name": "Driveway", &"nodes": [&"DrivewayDip"], &"number": &"dip_distance"},
 	{&"id": &"gravel", &"name": "Gravel", &"nodes": [&"Gravel"], &"number": &"gravel_distance"},
 	{&"id": &"pothole", &"name": "Pothole", &"nodes": [&"Pothole"], &"number": &"pothole_distance"},
@@ -46,7 +48,7 @@ const PAGE_MAX: float = 1200.0 * Style.U
 ## What is picked for each choice, by its place among the options. Kept between visits.
 static var choice: Dictionary[StringName, int] = {&"long": 1, &"steep": 1, &"bends": 2, &"where": 0, &"rain": 1}
 ## The things in the gutter: how far along each is, from 0 at the top to 1 at the drain.
-static var placed: Dictionary[StringName, float] = {&"leaves": 0.3, &"pipe": 0.55, &"tire": 0.75}
+static var placed: Dictionary[StringName, float] = {&"leaves": 0.3, &"pipe": 0.55, &"branch": 0.75}
 static var extras: Dictionary[StringName, bool] = {&"cars": true, &"frogs": true, &"junk": true}
 
 var tuning: Tuning
@@ -96,7 +98,7 @@ static func to_keep() -> Dictionary:
 ## Sets the page up from a player's file, or as new if they have none.
 static func take_from(kept: Dictionary) -> void:
 	choice = {&"long": 1, &"steep": 1, &"bends": 2, &"where": 0, &"rain": 1}
-	placed = {&"leaves": 0.3, &"pipe": 0.55, &"tire": 0.75}
+	placed = {&"leaves": 0.3, &"pipe": 0.55, &"branch": 0.75}
 	extras = {&"cars": true, &"frogs": true, &"junk": true}
 	if kept.is_empty():
 		return
@@ -110,6 +112,9 @@ static func take_from(kept: Dictionary) -> void:
 			choice[id] = clampi(int(chosen[String(id)]), 0, options - 1)
 	placed.clear()
 	var things: Dictionary = kept.get("placed", {})
+	# A gutter kept from before the tire was taken out has a branch where it was.
+	if things.has("tire") and not things.has("branch"):
+		things["branch"] = things["tire"]
 	for thing: Dictionary in THINGS:
 		var id: StringName = thing[&"id"]
 		if things.has(String(id)):
@@ -747,9 +752,20 @@ class MakerCanvas:
 					draw_colored_polygon(PackedVector2Array([
 						at + spine * 17.0, at + side * 9.0, at - spine * 17.0, at - side * 9.0,
 					]), lit if at.y < 0.0 else ink)
-			&"tire":
-				draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 32, ink, 12.0, true)
-				draw_circle(Vector2.ZERO, 6.0, lit)
+			&"branch":
+				draw_line(Vector2(-26.0, 10.0), Vector2(24.0, -10.0), ink, 9.0, true)
+				draw_line(Vector2(0.0, 0.0), Vector2(14.0, 16.0), ink, 5.0, true)
+				draw_line(Vector2(8.0, -4.0), Vector2(4.0, -20.0), ink, 5.0, true)
+				draw_colored_polygon(_oval(Vector2(4.0, -22.0), Vector2(5.0, 8.0)), lit)
+				draw_colored_polygon(_oval(Vector2(17.0, 18.0), Vector2(8.0, 5.0)), lit)
+			&"bricks":
+				for brick: Rect2 in [Rect2(-26.0, 2.0, 24.0, 12.0), Rect2(2.0, 2.0, 24.0, 12.0), Rect2(-12.0, -13.0, 24.0, 12.0)]:
+					draw_rect(brick, ink if brick.position.y > 0.0 else lit)
+			&"can":
+				draw_colored_polygon(PackedVector2Array([Vector2(-24.0, -12.0), Vector2(14.0, -15.0), Vector2(14.0, 15.0), Vector2(-24.0, 12.0)]), ink)
+				draw_colored_polygon(_oval(Vector2(14.0, 0.0), Vector2(6.0, 15.0)), lit)
+				draw_line(Vector2(-10.0, -13.0), Vector2(-10.0, 13.0), lit, 2.0)
+				draw_line(Vector2(2.0, -14.0), Vector2(2.0, 14.0), lit, 2.0)
 			&"dip":
 				draw_colored_polygon(PackedVector2Array([Vector2(-30.0, -8.0), Vector2(30.0, -8.0), Vector2(18.0, 14.0), Vector2(-18.0, 14.0)]), ink)
 				draw_rect(Rect2(-30.0, -18.0, 60.0, 8.0), lit)

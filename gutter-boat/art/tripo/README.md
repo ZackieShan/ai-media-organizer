@@ -15,6 +15,11 @@ scenery) turns them all off.
 | `rubber_duck` | `art/models/props/rubber_duck.glb` | 7,800 | 512 |
 | `soldier`, `dinosaur`, `snail` | the passengers built in code in `boat/part_look.gd` | 8,000 each | 512 |
 | `ladybird` | the same | 8,000 | 256 |
+| `house_a`, `house_b`, `house_c` | the three houses in `art/models/props/` | 16,000 to 18,000 each | 2048 |
+| `car_body` | `car_body.glb` and its four wheels: this one is a whole car | 15,100 | 1024 |
+| `lamp_post` | `art/models/props/lamp_post.glb` | 5,700 | 1024 |
+| `wheelie_bin` | `art/models/props/wheelie_bin.glb` | 5,700 | 1024 |
+| `fallen_branch`, `brick_heap`, `garbage_can` | nothing: `obstacles/snag.gd` builds plain ones in code when these are off | 7,800, 1,900 and 7,900 | 1024, 512, 1024 |
 
 Each has a colour map, a normal map and one map holding occlusion,
 roughness and metal. The physics has not changed: a passenger is still
@@ -49,6 +54,25 @@ curl -H "Authorization: Bearer $TRIPO_API_KEY" -H "Content-Type: application/jso
 curl -H "Authorization: Bearer $TRIPO_API_KEY" https://api.tripo3d.ai/v2/openapi/task/<task id>
 ```
 
+## Colour, glow and one-piece models
+
+A generated model is one mesh with its paint in its picture. The game
+tints the picture where it used to recolour a "paint" surface
+(`Props.tinted`), so anything that takes the game's colours is asked for
+in white or pale grey: the car and the wheelie bin. The houses get a
+thin wash of their street colour.
+
+`fit.py` has three keys for this batch. `glow=1` makes a glow map from
+the warm bright parts of the colour map (the bungalow's lamp-lit
+windows) and paints dark glass there in the colour map, so the windows
+can be turned on and off. `bleach=1` turns signal red to plain off-white:
+the bungalow came with a red flag with lettering on it, which is now a
+white cloth. `foot=1`, `reach=` and `wide=` put the lamp post's pivot
+under its post, set how far its arm reaches and thin it.
+
+The car's hubcaps and lamps take the tint with the paint, and its wheels
+do not turn, because it is one piece.
+
 ## Which way things face
 
 Blender's z is up and its -y is the game's +z.
@@ -59,6 +83,13 @@ Blender's z is up and its -y is the game's +z.
 | Rubber duck | the game's -Z | 27 mm above its lowest point, at the waterline |
 | Hydrant | big nozzle toward +X, the road | the ground |
 | Park bench | +Z, long side along X | the ground |
+| Houses | front door toward +Z, the street | 0.2 m above the lowest point, the middle of the footprint |
+| Car | -Z | the ground, under its middle |
+| Lamp post | arm toward +X, its lantern's far end 2.55 m out | the ground, under the post |
+| Wheelie bin | lid opening toward +Z, wheels at -Z | the ground |
+| Fallen branch | broken end at -X, twigs at +X, 1.2 m long | its lowest point |
+| Brick heap | any, 0.42 m across | its lowest point |
+| Garbage can | lying along X, mouth at +X, 0.78 m long with its rubbish | its lowest point |
 | Rocks | any | 0.52 above the lowest point, for a rock about 2.35 across that the game scales by `rock_radius` |
 
 ## Whose they are
