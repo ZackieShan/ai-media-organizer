@@ -5,9 +5,14 @@ extends FloatingBody
 ## water its own shape pushes aside, and weighs what it really weighs, so
 ## how the boat sits, trims and tips comes from how it was built.
 ##
-## It also comes apart part by part. A knock against something solid, or
-## water tearing past faster than the boat can follow (a wave, the foot of
-## a fall), can loosen a part or tear it off, weakest and worst-lashed first. A bottle
+## It also comes apart part by part, and never without a cause. What is
+## tied or stuck on stays on through ordinary sailing. String is worked
+## loose, a little at a time, by hard knocks and by water tearing past
+## faster than the boat can follow (a wave, the foot of a fall, a hydrant),
+## and a part that has worked loose can then be knocked or washed off.
+## Sticky tape holds until the join is soaked, then peels. Super glue goes
+## only if it is hit hard enough to snap, or if what it is stuck to gives
+## way: wet paper tears, and ice and sugar shrink out of it. A bottle
 ## cap fills if water comes over its rim. Wood and leaf soak and grow
 ## heavy. Parts that are torn off float away as boats of their own.
 ## Everything that happens is written in the boat's [ShipLog].
@@ -16,6 +21,11 @@ extends FloatingBody
 signal broke(piece: BuiltBoat)
 ## A part has worked loose in its lashings but is still on.
 signal loosened(member: int)
+## A lashing on a part has let go for a reason of its own (one of the
+## reasons in [ShipLog]), and the part is still held on by another.
+signal gave_way(member: int, why: StringName)
+## A lashing on a part is on its way to letting go: tape that is going soggy.
+signal weakening(member: int, why: StringName)
 ## An open part has filled with water.
 signal swamped_part(member: int)
 ## A part has melted or dissolved away to nothing.
@@ -58,6 +68,10 @@ var _knock_rest: float = 0.0
 var _wrench: Dictionary[int, float] = {}
 ## When each part was worked loose on this run.
 var _loosened: Dictionary[int, float] = {}
+## Where each lashing is in the design's list of them.
+var _lashing_at: Dictionary[Vector2i, int] = {}
+## The last lashing to give way by itself: the part it was on, and why.
+var _last_cause: Array = [-1, &""]
 ## Where a broken-away piece starts: the hull's place and frame when it tore off.
 var _torn_from: Transform3D = Transform3D.IDENTITY
 var _torn_frame: Vector3 = Vector3.ZERO
@@ -91,6 +105,10 @@ func _ready() -> void:
 	material.soak_rate = 0.0
 	contact_monitor = true
 	max_contacts_reported = 6
+	# What was left loose on the bench is loose in the water.
+	for member: int in members:
+		if ship.loose[member] != 0:
+			ship.slack[member] = maxf(ship.slack[member], tuning.knocked_slack)
 	_assemble()
 	if _is_torn:
 		global_transform = Transform3D(_torn_from.basis, _torn_from * (_frame - _torn_frame))
@@ -310,7 +328,7 @@ func _assemble() -> void:
 		add_child(look)
 		_looks[member] = look
 		PartLook.show_soak(look, ship.soak[member])
-		PartLook.show_loose(look, look.transform, ship.loose[member] != 0, member, tuning.loose_lean)
+		PartLook.show_loose(look, look.transform, ship.loose[member] != 0, member, _lean(member))
 		PartLook.show_flooded(look, kind, ship.flooded[member] != 0)
 		PartLook.show_melt(look, left)
 		PartLook.show_flame(look, ship.lit[member] != 0)
@@ -608,6 +626,12 @@ func _check_swamping(delta: float) -> void:
 
 
 ## Works out what this tick's knocks and wrenching do to the boat.
+##
+## Nothing comes off a boat without a cause. Water tearing past cannot
+## take a sound lashing off: it works knots loose, a little at a time,
+## until they are undone, and it pulls off tape that has gone soggy. A
+## knock has to be a hard one, and string that was sound takes the first
+## hard knock by coming loose. Glue feels no water at all.
 func _check_knock(delta: float) -> void:
 	var knock: float = _knock
 	var struck_at: Vector3 = _knock_at
@@ -615,13 +639,27 @@ func _check_knock(delta: float) -> void:
 	_knock_rest = maxf(_knock_rest - delta, 0.0)
 	if _age < tuning.knock_grace or members.size() < 2:
 		return
+	# What a lashing is holding, or the lashing itself, may have given way.
+	if _wear_lashings(delta):
+		return
 	# Water tearing past a part pulls at its lashings. It has to keep it up
-	# for a moment: one sharp slap does not count.
+	# for a moment: one sharp slap does not count. Only water that takes
+	# one part harder than another pulls a boat apart: a boat that has
+	# just been set down in a current, or let go by a rock, lags the water
+	# all of a piece, and that pulls at nothing. So what counts is how
+	# much faster the water passes a part than it passes the part of the
+	# boat it is passing slowest. Water falling on the boat from above is
+	# another matter: there is no going along with that.
 	var blend: float = 1.0 - exp(-delta / tuning.knock_window)
+	var follows: float = INF
+	for point: int in _point_part.size():
+		if point_wet[point] > 0.0 or point_slip[point] > 0.0:
+			follows = minf(follows, point_slip[point])
+	follows = 0.0 if follows == INF else follows * (1.0 - clampf(pelted, 0.0, 1.0))
 	var torn: Dictionary[int, float] = {}
 	for point: int in _point_part.size():
 		var member: int = _point_part[point]
-		torn[member] = maxf(torn.get(member, 0.0), point_slip[point] * tuning.water_wrench)
+		torn[member] = maxf(torn.get(member, 0.0), maxf(point_slip[point] - follows, 0.0) * tuning.water_wrench)
 	for member: int in members:
 		_wrench[member] = lerpf(_wrench.get(member, 0.0), torn.get(member, 0.0), blend)
 		if is_main:
@@ -643,56 +681,267 @@ func _check_knock(delta: float) -> void:
 				struck = member
 	else:
 		knock = 0.0
+	# A bump is felt and no more. It takes a hard knock to shift anything.
+	if knock < tuning.bump_knock:
+		knock = 0.0
 
 	var worst: int = -1
 	var worst_share: float = 0.0
 	var worst_felt: float = 0.0
+	var worst_by_water: bool = false
+	var undone: int = -1
 	for member: int in members:
-		var felt: float = maxf(knock if member == struck else knock * KNOCK_CARRY, _wrench[member])
-		var share: float = felt / _holds(member)
-		if share > worst_share:
+		var grasp: Grasp = _grasp(member)
+		if grasp.count == 0:
+			continue
+		var holds: float = _holds(member, grasp)
+		var hit: float = knock if member == struck else knock * KNOCK_CARRY
+		var pull: float = _wrench[member] * grasp.water_pull
+		var hit_share: float = hit / holds
+		var pull_share: float = pull / holds
+		var sound: bool = ship.slack[member] < tuning.loose_at and not grasp.unstuck
+		# Knots work loose: slowly while the water keeps pulling hard at
+		# them, and with a jump at every hard knock.
+		if grasp.ties_slip > 0.0:
+			var work: float = tuning.slack_rate * maxf(pull_share - tuning.slack_from, 0.0) * delta
+			if hit_share >= tuning.loosen_share:
+				work += tuning.knock_slack * hit_share
+				if hit_share >= 1.0 and sound and hit_share < tuning.clean_off_share:
+					# A hard knock on a sound lashing: it comes loose instead of off.
+					work = maxf(work, tuning.knocked_slack - ship.slack[member])
+					hit_share = 0.0
+			if work > 0.0:
+				_slacken(member, work * grasp.ties_slip / grasp.grip, maxf(hit, pull), pull >= hit)
+				if ship.slack[member] >= 1.0 and undone < 0:
+					undone = member
+		# The knock that works a lashing loose does not also get to take the
+		# part off: it takes the next one to do that.
+		if ship.time - _loosened.get(member, -INF) < tuning.loose_grace:
+			hit_share = 0.0
+		# Water alone takes only what has come unstuck. Knots it works
+		# on until they are undone, and glue it cannot shift at all.
+		if not grasp.unstuck:
+			pull_share = 0.0
+		var share: float = maxf(hit_share, pull_share)
+		if share >= 1.0 and share > worst_share:
 			worst_share = share
 			worst = member
-			worst_felt = felt
-		if share >= _loosens_at(member) and share < 1.0 and ship.loose[member] == 0:
-			ship.loose[member] = 1
-			_loosened[member] = ship.time
-			ship.note(member, ShipLog.LOOSE, course.x, felt, _wrench[member] >= felt)
-			_hang_loose(member)
-	if worst_share < 1.0:
+			worst_by_water = pull_share >= hit_share
+			worst_felt = pull if worst_by_water else hit
+	if worst >= 0:
+		var why: StringName = &""
+		var grasp: Grasp = _grasp(worst)
+		if grasp.all_brittle and not worst_by_water:
+			why = ShipLog.SNAPPED
+		elif grasp.unstuck:
+			why = ShipLog.PEELED
+		ship.cut_loose(worst)
+		if why != &"":
+			ship.cause[worst] = why
+		ship.note(worst, ShipLog.LOST, course.x, worst_felt, worst_by_water, why)
+		_wrench.erase(worst)
+		_come_apart(worst)
 		return
-	ship.cut_loose(worst)
-	ship.note(worst, ShipLog.LOST, course.x, worst_felt, _wrench[worst] >= worst_felt)
-	_wrench.erase(worst)
-	_come_apart(worst)
+	if undone >= 0:
+		# The knots have been worked on until there is nothing left of them.
+		var slipped: bool = false
+		for lashing: Vector2i in ship.holding.duplicate():
+			var tie: Binder = ship.tie_of.get(lashing)
+			if (lashing.x == undone or lashing.y == undone) and (tie == null or not (tie.brittle or tie.peels)):
+				ship.let_go(lashing)
+				slipped = true
+		if slipped:
+			ship.cause[undone] = ShipLog.SLIPPED
+			_come_apart(undone)
+			if not members.has(undone):
+				ship.note(undone, ShipLog.LOST, course.x, _wrench.get(undone, 0.0), true, ShipLog.SLIPPED)
+			else:
+				gave_way.emit(undone, ShipLog.SLIPPED)
 
 
-## The share of what a part can take at which its lashings start to work
-## loose. Knots that grip well take more. Glue never works loose at all.
-func _loosens_at(member: int) -> float:
-	var ties: Array[Binder] = ship.ties_on(member)
+## What is holding a part on, all its lashings taken together.
+class Grasp:
+	## How many lashings are still holding it.
+	var count: int = 0
+	## How strong they are between them, each as worn or as wet as it is.
+	var strength: float = 1.0
+	## How well their knots stay tight.
+	var grip: float = 1.0
+	## The share of them that are tied, and so can work loose.
+	var ties_slip: float = 0.0
+	## The share of the water's pull that reaches them.
+	var water_pull: float = 1.0
+	## True if every one of them is glue: it holds or it snaps.
+	var all_brittle: bool = false
+	## True if tape among them has gone soggy, so that water can take the part.
+	var unstuck: bool = false
+
+
+## Looks at every lashing still holding a part on.
+func _grasp(member: int) -> Grasp:
+	var grasp: Grasp = Grasp.new()
+	var strength: float = 0.0
 	var grip: float = 0.0
+	var slip: int = 0
+	var pull: float = 0.0
 	var brittle: int = 0
-	for tie: Binder in ties:
+	for lashing: Vector2i in ship.holding:
+		if lashing.x != member and lashing.y != member:
+			continue
+		var tie: Binder = ship.tie_of.get(lashing)
+		grasp.count += 1
+		strength += (tie.strength if tie != null else 1.0) * _condition(lashing, tie)
 		grip += tie.grip if tie != null else 1.0
-		brittle += 1 if tie != null and tie.brittle else 0
-	if ties.is_empty():
-		return tuning.loosen_share
-	if brittle == ties.size():
-		return INF
-	return minf(tuning.loosen_share * grip / float(ties.size()), 0.95)
+		pull += tie.water_pull if tie != null else 1.0
+		if tie == null or not (tie.brittle or tie.peels):
+			slip += 1
+		if tie != null and tie.brittle:
+			brittle += 1
+		if tie != null and tie.peels and ship.joint_wet.get(lashing, 0.0) >= tuning.tape_soggy:
+			grasp.unstuck = true
+	if grasp.count == 0:
+		return grasp
+	var all: float = float(grasp.count)
+	grasp.strength = strength / all
+	grasp.grip = maxf(grip / all, 0.05)
+	grasp.ties_slip = float(slip) / all
+	grasp.water_pull = pull / all
+	grasp.all_brittle = brittle == grasp.count
+	return grasp
+
+
+## How much of its hold a lashing has left, from 1 (as made) down. Tape
+## loses its hold as the join gets wet. Any lashing is only as good as
+## what it is holding, and paper is weak when it is wet.
+func _condition(lashing: Vector2i, tie: Binder) -> float:
+	var left: float = 1.0
+	if tie != null and tie.peels:
+		left = lerpf(1.0, tie.wet_hold, ship.joint_wet.get(lashing, 0.0))
+	for part: int in [lashing.x, lashing.y]:
+		var kind: BoatPart = ship.design.kinds[part]
+		if kind.wicks and not kind.clumps:
+			left *= lerpf(1.0, tuning.paper_wet_hold, ship.soak[part])
+	return left
+
+
+## Wears the lashings themselves, and lets go of the ones with nothing
+## left to hold. Tape gets wet: under water, under a stream of falling
+## water, in the rain and the spray, and from wet things it is stuck to,
+## and it peels once it is soaked. Paper that is soaked through tears away
+## from whatever is holding it. Ice, sugar and soap shrink out of their
+## lashings. True if something let go, and the boat has been put together again.
+func _wear_lashings(delta: float) -> bool:
+	var design: BoatDesign = ship.design
+	if _lashing_at.is_empty():
+		for index: int in design.lashings.size():
+			_lashing_at[design.lashings[index]] = index
+	var rain: float = Storm.now
+	var cover: Vector3 = Wind.shelter
+	if cover.y > cover.x and course.x > cover.x and course.x < cover.y and course.y < cover.z:
+		rain = 0.0
+	var let_go: Array[Vector2i] = []
+	var whys: Dictionary[int, StringName] = {}
+	for lashing: Vector2i in ship.holding:
+		if not members.has(lashing.x) or not members.has(lashing.y):
+			continue
+		var tie: Binder = ship.tie_of.get(lashing)
+		var why: StringName = &""
+		if tie != null and tie.peels:
+			var spot: Vector3 = global_transform * (design.lashing_spot(_lashing_at[lashing]) - _frame)
+			var above: float = spot.y - water_level
+			var under: float = maxf(1.0 if above < 0.0 else 0.0, pelted)
+			var shelter: float = tuning.flame_shelter if _is_sheltered(lashing.x) or _is_sheltered(lashing.y) else 1.0
+			# Spray wets what is near the water, and less the higher up it is.
+			var spray: float = splashed * clampf(1.0 - above / tuning.join_spray_reach, 0.0, 1.0)
+			var rate: float = (
+				under / tie.soak_time + rain * shelter / tuning.join_rain_time + spray / tuning.join_splash_time
+				+ maxf(ship.soak[lashing.x], ship.soak[lashing.y]) / tuning.join_touch_time
+			)
+			var before: float = ship.joint_wet.get(lashing, 0.0)
+			var wet: float = minf(before + rate * delta, 1.0)
+			ship.joint_wet[lashing] = wet
+			if wet >= 1.0:
+				why = ShipLog.PEELED
+			elif before < tuning.tape_soggy and wet >= tuning.tape_soggy:
+				weakening.emit(lashing.y, ShipLog.PEELED)
+		var over: int = lashing.y
+		for part: int in [lashing.y, lashing.x]:
+			var kind: BoatPart = design.kinds[part]
+			if kind.wicks and not kind.clumps and ship.soak[part] >= tuning.paper_tear_soak:
+				why = ShipLog.TORE
+				over = part
+			elif kind.melt_rate > 0.0 and not kind.jet and ship.melted[part] >= tuning.melt_lets_go:
+				why = ShipLog.SHRANK
+				over = part
+		if why == &"":
+			continue
+		let_go.append(lashing)
+		# Kept for both ends: whichever of them floats off, this is why.
+		whys[lashing.x] = why
+		whys[lashing.y] = why
+		_last_cause = [over, why]
+	if let_go.is_empty():
+		return false
+	for lashing: Vector2i in let_go:
+		ship.let_go(lashing)
+		ship.joint_wet.erase(lashing)
+	for part: int in whys:
+		ship.cause[part] = whys[part]
+	var last: Array = _last_cause
+	_come_apart(last[0] as int)
+	# Written in the log for whatever floated off because of it.
+	var floated_off: bool = false
+	for part: int in whys:
+		if not members.has(part):
+			ship.note(part, ShipLog.LOST, course.x, 0.0, true, whys[part])
+			floated_off = true
+	if not floated_off:
+		# Everything is still on, by some other lashing.
+		gave_way.emit(last[0] as int, last[1] as StringName)
+	return true
+
+
+## Works the knots holding a part on a little looser.
+func _slacken(member: int, by: float, felt: float, by_water: bool) -> void:
+	var before: float = ship.slack[member]
+	ship.slack[member] = minf(before + by, 1.0)
+	if ship.loose[member] == 0 and ship.slack[member] >= tuning.loose_at:
+		ship.loose[member] = 1
+		_loosened[member] = ship.time
+		ship.note(member, ShipLog.LOOSE, course.x, felt, by_water)
+		_hang_loose(member)
+	elif ship.loose[member] != 0 and int(ship.slack[member] * 6.0) != int(before * 6.0):
+		# It hangs further over as it gets worse.
+		_show_lean(member)
+
+
+## How far over a part hangs: further the looser it is.
+func _lean(member: int) -> float:
+	return tuning.loose_lean * (0.6 + 0.9 * ship.slack[member])
+
+
+func _show_lean(member: int) -> void:
+	var look: Node3D = _looks.get(member)
+	if look != null:
+		PartLook.show_loose(look, Transform3D(ship.design.basis(member), _offsets[member]), true, member, _lean(member))
 
 
 ## The kid's fingers: lifting the boat out and setting it back works the
-## worst held part loose. Gives that part, or -1 when there is nothing to loosen.
+## worst held part loose. Only string works loose. Gives that part, or -1
+## when there is nothing to loosen.
 func handle() -> int:
 	var worst: int = -1
 	var least: float = INF
 	for member: int in members:
-		if ship.loose[member] == 0 and members.size() > 1 and _loosens_at(member) < INF and _holds(member) < least:
-			least = _holds(member)
+		var grasp: Grasp = _grasp(member)
+		if ship.loose[member] != 0 or members.size() < 2 or grasp.count == 0 or grasp.ties_slip <= 0.0:
+			continue
+		var holds: float = _holds(member, grasp)
+		if holds < least:
+			least = holds
 			worst = member
 	if worst >= 0:
+		ship.slack[worst] = maxf(ship.slack[worst], tuning.knocked_slack)
 		ship.loose[worst] = 1
 		_loosened[worst] = -INF
 		_hang_loose(worst)
@@ -701,31 +950,23 @@ func handle() -> int:
 
 ## Shows a part that has just worked loose hanging askew.
 func _hang_loose(member: int) -> void:
-	var look: Node3D = _looks.get(member)
-	if look != null:
-		PartLook.show_loose(
-			look, Transform3D(ship.design.basis(member), _offsets[member]), true, member, tuning.loose_lean
-		)
+	_show_lean(member)
 	loosened.emit(member)
 
 
 ## How hard a knock a part's lashings can take.
-func _holds(member: int) -> float:
+func _holds(member: int, grasp: Grasp = null) -> float:
 	var kind: BoatPart = ship.design.kinds[member]
-	var ties: Array[Binder] = ship.ties_on(member)
-	var lashings: int = clampi(ties.size(), 1, 4)
+	if grasp == null:
+		grasp = _grasp(member)
+	var lashings: int = clampi(grasp.count, 1, 4)
 	var holds: float = kind.strength * (1.0 + tuning.lashing_share * float(lashings - 1))
-	# As strong as what it is tied on with, taking all its lashings together.
-	var tie_strength: float = 0.0
-	for tie: Binder in ties:
-		tie_strength += tie.strength if tie != null else 1.0
-	if not ties.is_empty():
-		holds *= tie_strength / float(ties.size())
-	# The knock that works a lashing loose does not also get to tear it off:
-	# it takes the next one to do that.
-	if ship.loose[member] != 0 and ship.time - _loosened.get(member, -INF) >= tuning.loose_grace:
-		holds *= tuning.loose_strength
-	return holds
+	# As strong as what it is tied on with, taking all its lashings
+	# together, each as wet and as worn as it is.
+	holds *= grasp.strength
+	# Knots that have worked loose hold less well, the looser the worse.
+	holds *= lerpf(1.0, tuning.loose_strength, ship.slack[member] * grasp.ties_slip)
+	return maxf(holds, 0.001)
 
 
 ## After a lashing goes: whatever no longer hangs together floats off by itself.

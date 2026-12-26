@@ -749,12 +749,21 @@ static func show_clumped(part: Node3D, kind: BoatPart) -> void:
 	part.add_child(clump)
 
 
-## A lashing: a wrap of string, or a blob of glue.
+## A lashing: a wrap of string, a strip of tape, or a blob of glue.
 static func lashing(tie: Binder) -> Node3D:
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.albedo_color = tie.color if tie != null else Color(0.85, 0.82, 0.75)
 	var wrap: MeshInstance3D = MeshInstance3D.new()
-	if tie != null and tie.brittle:
+	if tie != null and tie.peels:
+		# A short strip of clear tape laid across the join.
+		var strip: BoxMesh = BoxMesh.new()
+		strip.size = Vector3(0.011, 0.0007, 0.0055)
+		look.roughness = 0.2
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color.a = 0.8
+		strip.material = look
+		wrap.mesh = strip
+	elif tie != null and tie.brittle:
 		var blob: SphereMesh = SphereMesh.new()
 		blob.radius = 0.0028
 		blob.height = 0.003

@@ -1233,10 +1233,22 @@ script = ExtResource("5_binder")
 display_name = "Super glue"
 seals = true
 weight = 5e-05
-strength = 1.8
+strength = 2.5
 brittle = true
+water_pull = 0.0
 supply = 12
 color = Color(0.95, 0.97, 1, 1)
+
+[sub_resource type="Resource" id="Binder_sticky_tape"]
+script = ExtResource("5_binder")
+display_name = "Sticky tape"
+weight = 4e-05
+strength = 1.6
+peels = true
+soak_time = 12.0
+wet_hold = 0.15
+supply = 30
+color = Color(0.97, 0.93, 0.72, 1)
 
 [sub_resource type="Resource" id="Fold_boat"]
 script = ExtResource("6_fold")
@@ -1338,6 +1350,7 @@ binders = Dictionary[StringName, ExtResource("5_binder")]({
 &"butcher_twine": SubResource("Binder_butcher_twine"),
 &"fishing_line": SubResource("Binder_fishing_line"),
 &"yoyo_string": SubResource("Binder_yoyo_string"),
+&"sticky_tape": SubResource("Binder_sticky_tape"),
 &"super_glue": SubResource("Binder_super_glue")
 })
 folds = Dictionary[StringName, ExtResource("6_fold")]({

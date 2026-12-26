@@ -525,6 +525,10 @@ func launch_design(design: BoatDesign) -> void:
 	var boat: BuiltBoat = BuiltBoat.build(design, tuning, _water)
 	boat.broke.connect(_on_piece_broke)
 	boat.loosened.connect(func(member: int) -> void: _hud.say("%s is coming loose." % _a_part(design, member)))
+	boat.gave_way.connect(_on_gave_way.bind(boat))
+	boat.weakening.connect(func(member: int, _why: StringName) -> void:
+		_hud.say("The tape on the %s is going soggy." % design.kinds[member].display_name.to_lower(), 4.0)
+	)
 	boat.swamped_part.connect(func(member: int) -> void: _hud.say("%s filled with water." % _a_part(design, member)))
 	boat.rigging_news.connect(func(words: String) -> void: _hud.say(words, 4.5))
 	boat.melted_away.connect(func(member: int) -> void:
@@ -730,10 +734,53 @@ func _let_go_of_handle() -> void:
 
 func _on_piece_broke(piece: BuiltBoat) -> void:
 	piece.add_to_group(PIECES)
+	# If a lashing let go for a reason of its own, say what it was.
+	var why: StringName = &""
+	var with_glue: bool = false
+	for member: int in piece.members:
+		if why == &"":
+			why = piece.ship.why_lost(member)
+		var tie: Binder = piece.ship.design.ties[member]
+		with_glue = with_glue or (tie != null and tie.brittle)
+	var cause: String = _why_it_went(why, with_glue)
 	if piece.members.size() == 1:
-		_hud.say("%s came off." % _a_part(piece.ship.design, piece.members[0]))
+		_hud.say(("%s came off. %s" % [_a_part(piece.ship.design, piece.members[0]), cause]).strip_edges(), 3.5 if cause.is_empty() else 5.0)
 	else:
-		_hud.say("%d parts came off." % piece.members.size())
+		_hud.say(("%d parts came off. %s" % [piece.members.size(), cause]).strip_edges(), 3.5 if cause.is_empty() else 5.0)
+
+
+## A lashing let go for a reason of its own, and what it was holding is
+## still on the boat by another lashing. A part that came off has been
+## spoken for already.
+func _on_gave_way(member: int, why: StringName, boat: BuiltBoat) -> void:
+	if boat.ship.gone[member] != 0 or not boat.members.has(member):
+		return
+	var called: String = boat.ship.design.kinds[member].display_name.to_lower()
+	match why:
+		ShipLog.PEELED:
+			_hud.say("The tape on the %s peeled off. Something else still holds it." % called, 4.5)
+		ShipLog.SLIPPED:
+			_hud.say("A knot on the %s came undone. Something else still holds it." % called, 4.5)
+		ShipLog.TORE:
+			_hud.say("The wet %s tore at one lashing." % called, 4.5)
+		ShipLog.SHRANK:
+			_hud.say("The %s is slipping out of its lashings." % called, 4.5)
+
+
+## What to say about why a lashing let go. Empty for a plain knock or a plain wave.
+func _why_it_went(why: StringName, with_glue: bool) -> String:
+	match why:
+		ShipLog.PEELED:
+			return "Wet tape does not stick."
+		ShipLog.SLIPPED:
+			return "The knots worked loose."
+		ShipLog.TORE:
+			return "The glue held. The paper did not." if with_glue else "Wet paper tears."
+		ShipLog.SHRANK:
+			return "There was nothing left to hold on to."
+		ShipLog.SNAPPED:
+			return "A hard knock snaps glue."
+	return ""
 
 
 ## "A twig", "The leaf sail": a part of a boat, to start a sentence with.

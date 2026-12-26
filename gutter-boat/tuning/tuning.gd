@@ -1169,12 +1169,61 @@ extends Resource
 @export_range(5.0, 90.0, 5.0, "suffix:°") var bench_turn: float = 45.0
 ## How much better each extra lashing holds a part on, up to four.
 @export_range(0.0, 1.0, 0.05) var lashing_share: float = 0.2
-## A knock this share of what would break a part off leaves it loose instead.
-@export_range(0.1, 1.0, 0.05) var loosen_share: float = 0.6
-## How much weaker a loosened part's lashings are.
+## A knock this share of what would take a part off is hard enough to
+## work its knots looser. Softer knocks do nothing at all.
+@export_range(0.1, 1.0, 0.05) var loosen_share: float = 0.8
+## How much weaker a part's knots are when they have worked all the way loose.
 @export_range(0.1, 1.0, 0.05) var loose_strength: float = 0.6
-## How long after a part is worked loose before its lashings are the weaker for it.
+## How long after a knock works a part loose before another knock can take it off.
 @export_range(0.0, 5.0, 0.1, "suffix:s") var loose_grace: float = 1.5
+
+@export_subgroup("How lashings let go")
+## A knock softer than this is a bump: the boat feels it, and nothing on
+## it shifts. The ordinary bumps of a gentle gutter are softer than this.
+@export_range(0.0, 3.0, 0.05, "suffix:m/s") var bump_knock: float = 0.6
+## How far its knots must have worked loose (0 fresh, 1 undone) before a
+## part hangs askew and counts as loose. A knock can take a loose part off.
+@export_range(0.05, 0.95, 0.05) var loose_at: float = 0.3
+## How loose a hard knock leaves a part whose knots were sound, and how
+## loose the kid's fingers leave the one they fumble.
+@export_range(0.1, 0.95, 0.05) var knocked_slack: float = 0.5
+## How much looser a hard knock works a knot, for a knock exactly as hard
+## as the part can take.
+@export_range(0.0, 1.0, 0.05) var knock_slack: float = 0.3
+## A knock this many times what a part can take knocks it clean off,
+## sound knots or not. Anything less leaves sound knots loose instead.
+@export_range(1.0, 5.0, 0.1) var clean_off_share: float = 2.5
+## Water has to pull at a part with more than this share of what it can
+## take before its knots start to work loose. Ordinary sailing stays
+## well under it.
+@export_range(0.0, 2.0, 0.05) var slack_from: float = 0.7
+## How fast knots work loose while the water pulls harder than that: this
+## much in a second for every time over what the part can take. At 1 the
+## knots are undone and the part is off.
+@export_range(0.0, 5.0, 0.05, "suffix:/s") var slack_rate: float = 0.3
+## How wet a taped join is (0 dry, 1 soaked and peeling) when the tape
+## is soggy: the game says so, and from here water can pull the part off.
+@export_range(0.1, 0.95, 0.05) var tape_soggy: float = 0.6
+## How long the heaviest rain takes to soak a taped join that stays out
+## of the water. Long enough to finish a short gutter.
+@export_range(10.0, 1200.0, 10.0, "suffix:s") var join_rain_time: float = 240.0
+## How long the roughest spray takes to soak a taped join right at the waterline.
+@export_range(1.0, 300.0, 1.0, "suffix:s") var join_splash_time: float = 40.0
+## How high above the water spray reaches a taped join. Half way up, it
+## wets it half as fast.
+@export_range(0.002, 0.2, 0.001, "suffix:m") var join_spray_reach: float = 0.015
+## How long a taped join lasts stuck to something soaked right through.
+## Less wet, in proportion longer.
+@export_range(5.0, 1200.0, 5.0, "suffix:s") var join_touch_time: float = 150.0
+## How soaked paper has to be before it tears away from whatever is
+## holding it: glue, tape or string.
+@export_range(0.3, 1.0, 0.01) var paper_tear_soak: float = 0.95
+## How much of a lashing's hold is left on paper that is soaked, just before it tears.
+@export_range(0.0, 1.0, 0.01) var paper_wet_hold: float = 0.25
+## How much of an ice cube, a sugar cube or a sliver of soap has to be
+## gone before it slips out of whatever was holding it.
+@export_range(0.1, 1.0, 0.01) var melt_lets_go: float = 0.65
+@export_subgroup("")
 ## How much of the speed of water tearing past a part pulls at its
 ## lashings the way a knock would.
 @export_range(0.0, 2.0, 0.05) var water_wrench: float = 0.75

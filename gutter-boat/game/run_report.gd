@@ -10,6 +10,22 @@ extends Control
 ## The kid wants to go back to the bench.
 signal bench_requested
 
+## How a part came off, for each reason a lashing can let go by itself.
+const HOW_IT_WENT: Dictionary[StringName, String] = {
+	ShipLog.PEELED: "came unstuck when the tape got wet",
+	ShipLog.SLIPPED: "slipped out of knots that had worked loose",
+	ShipLog.TORE: "tore away when the paper was soaked",
+	ShipLog.SHRANK: "slipped out as it got smaller",
+	ShipLog.SNAPPED: "snapped off at the glue",
+}
+## What each of those teaches.
+const WHAT_IT_TEACHES: Dictionary[StringName, String] = {
+	ShipLog.PEELED: "Sticky tape holds well while it is dry. Water gets under it and it lets go.",
+	ShipLog.SLIPPED: "Rough water and hard knocks work knots loose. A second lashing shares the work.",
+	ShipLog.TORE: "A lashing is only as strong as what it holds. Wet paper tears, whatever holds it.",
+	ShipLog.SHRANK: "Ice and sugar get smaller in the water, and slip out of whatever held them.",
+	ShipLog.SNAPPED: "Super glue sets hard. Water cannot pull it off, but a hard knock snaps it.",
+}
 ## A part this soaked or more is worth a mention.
 const WORTH_SAYING: float = 0.3
 ## What there is to learn from what the wind did to a boat.
@@ -305,6 +321,11 @@ func _write(ship: ShipLog) -> String:
 		var where: float = event["distance"]
 		if event["what"] == ShipLog.LOST and ship.gone[part] != 0:
 			var how: String = "torn off by the water" if event["by_water"] else "knocked off"
+			var why: StringName = event.get("why", &"")
+			if HOW_IT_WENT.has(why):
+				how = HOW_IT_WENT[why]
+				if not found_out.has(WHAT_IT_TEACHES[why]):
+					found_out.append(WHAT_IT_TEACHES[why])
 			var key: String = "%s|%s" % [kind.display_name, how]
 			if not lost.has(key):
 				lost[key] = [kind, how, []]
