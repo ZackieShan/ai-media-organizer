@@ -376,7 +376,7 @@ func init_hall() -> void:
 	e_len = e_cum[-1]
 	var box := BoxMesh.new()
 	box.size = Vector3(1.08, 0.5, E_GAP)
-	box.material = w.live_material("esc_step", Color("55585c"), 0.9, 0.36, { "detail": Vector4(0.05, 0.2, 0.0004, 9) })
+	box.material = w.live_material("esc_step", Color("8a8d90"), 0.6, 0.4, { "detail": Vector4(0.05, 0.2, 0.0004, 9) })
 	e_steps = MultiMesh.new()
 	e_steps.transform_format = MultiMesh.TRANSFORM_3D
 	e_steps.mesh = box
