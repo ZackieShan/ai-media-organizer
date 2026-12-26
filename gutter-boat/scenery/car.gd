@@ -22,6 +22,9 @@ const WHEELBASE: float = 2.5
 const TRACK: float = 1.5
 const WHEEL_RADIUS: float = 0.31
 
+## A car has turned into the street.
+signal coming
+
 @export var tuning: Tuning
 @export var street: Street
 @export var flow: FlowField
@@ -75,6 +78,7 @@ func is_driving() -> bool:
 
 ## Sends a car down the street now, with its near wheels this far from the curb.
 func drive_by(wheel_offset: float, from_distance: float = -15.0) -> void:
+	coming.emit()
 	_wheel_offset = wheel_offset
 	_distance = from_distance
 	_driving = true

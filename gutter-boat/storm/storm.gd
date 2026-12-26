@@ -25,6 +25,10 @@ var intensity: float = 0.0:
 		intensity_changed.emit(intensity)
 
 var _over: bool = false
+## A cloudburst on top of the storm curve: how much, for how long, and how long is left.
+var _surge: float = 0.0
+var _surge_time: float = 1.0
+var _surge_left: float = 0.0
 
 
 func _ready() -> void:
@@ -35,7 +39,10 @@ func _physics_process(delta: float) -> void:
 	if not auto or _over:
 		return
 	elapsed += delta
-	intensity = _strength_at(elapsed)
+	_surge_left = maxf(_surge_left - delta, 0.0)
+	# A cloudburst comes on fast and eases off.
+	var burst: float = _surge * sin(PI * pow(1.0 - _surge_left / _surge_time, 0.6)) if _surge_left > 0.0 else 0.0
+	intensity = _strength_at(elapsed) + burst
 	if elapsed >= tuning.storm_length:
 		_over = true
 		ended.emit()
@@ -45,6 +52,7 @@ func _physics_process(delta: float) -> void:
 func restart() -> void:
 	elapsed = 0.0
 	_over = false
+	_surge_left = 0.0
 	auto = true
 	intensity = _strength_at(0.0)
 
@@ -52,6 +60,14 @@ func restart() -> void:
 ## True once the rain has stopped.
 func is_over() -> bool:
 	return _over
+
+
+## A cloudburst: the rain comes down this much harder for a while, on top
+## of whatever the storm is doing.
+func surge(amount: float, seconds: float) -> void:
+	_surge = amount
+	_surge_time = maxf(seconds, 0.1)
+	_surge_left = _surge_time
 
 
 ## Debug: steps the storm up or down and holds it there.

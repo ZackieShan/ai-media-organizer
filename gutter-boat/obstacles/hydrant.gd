@@ -15,6 +15,9 @@ const JET_LOOK: Shader = preload("res://obstacles/hydrant_jet.gdshader")
 ## How high up the hydrant the nozzle is.
 const NOZZLE_HEIGHT: float = 0.42
 
+## The cap has blown off.
+signal burst
+
 @export var tuning: Tuning
 @export var street: Street
 @export var flow: FlowField
@@ -131,6 +134,8 @@ func _process(_delta: float) -> void:
 
 ## Opens the hydrant for this many seconds.
 func open(seconds: float) -> void:
+	if not is_open:
+		burst.emit()
 	is_open = true
 	_open_for = seconds
 

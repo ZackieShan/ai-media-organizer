@@ -48,6 +48,8 @@ var _winded: bool = false
 var _wind_direction: Vector3 = Vector3.ZERO
 var _puffs: CPUParticles3D = null
 var _marker: MeshInstance3D = null
+## A see-through rock under the pointer, wherever a click would set one down.
+var _ghost: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -81,6 +83,7 @@ func _process(_delta: float) -> void:
 	if not active:
 		_puffs.emitting = false
 		_marker.visible = false
+		_ghost.visible = false
 		return
 	_aim(pointer.screen_position)
 	var blowing: bool = is_blowing()
@@ -91,6 +94,11 @@ func _process(_delta: float) -> void:
 	_marker.visible = _target_in_reach and not _blowing
 	if _marker.visible:
 		_marker.global_position = _target + Vector3.UP * 0.004
+	_ghost.visible = _marker.visible and rocks_in_hand > 0 and _rock_fits(street.to_course(_target))
+	if _ghost.visible:
+		var course: Vector2 = street.to_course(_target)
+		var ground: float = street.profile_height(course.y) - street.pit_depth(course.x, course.y)
+		_ghost.global_position = street.to_world(course.x, course.y, ground + tuning.rock_radius * 0.5)
 
 
 ## True while air is actually coming out.
@@ -186,9 +194,7 @@ func _place_rock(at: Vector3) -> void:
 	if rocks_in_hand <= 0:
 		return
 	var course: Vector2 = street.to_course(at)
-	if course.y < tuning.rock_radius * 0.5 or course.y > tuning.rock_place_width:
-		return
-	if course.x < 0.3 or course.x > street.drain_start() - 0.3:
+	if not _rock_fits(course):
 		return
 	# Not on top of something floating.
 	for node: Node in get_tree().get_nodes_in_group(FloatingBody.GROUP):
@@ -203,6 +209,13 @@ func _place_rock(at: Vector3) -> void:
 	flow.add_obstacle(rock)
 	rocks_in_hand -= 1
 	rock_set.emit()
+
+
+## True where the gutter has room for a rock.
+func _rock_fits(course: Vector2) -> bool:
+	if course.y < tuning.rock_radius * 0.5 or course.y > tuning.rock_place_width:
+		return false
+	return course.x >= 0.3 and course.x <= street.drain_start() - 0.3
 
 
 func _take(rock: Rock) -> void:
@@ -274,6 +287,12 @@ func _build_marker() -> void:
 	_marker.scale = Vector3(1.0, 0.1, 1.0)
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_marker)
+	_ghost = Props.instance(&"rock_a")
+	_ghost.scale = Vector3.ONE * tuning.rock_radius
+	_ghost.transparency = 0.5
+	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.visible = false
+	add_child(_ghost)
 
 
 ## Soft white puffs that show the breath and where it is going.

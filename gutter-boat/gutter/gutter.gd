@@ -19,3 +19,6 @@ extends Resource
 @export var changes: Dictionary[StringName, Variant] = {}
 ## Things in the main scene this street does not have, by node name.
 @export var without: Array[StringName] = []
+## The kind of boat part won by getting a boat to the storm drain here, by
+## its name in the tuning resource's parts. Empty for none.
+@export var prize: StringName = &""

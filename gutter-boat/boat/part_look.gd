@@ -23,7 +23,24 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 	root.set_meta(&"looks", looks)
 	match kind.shape:
 		BoatPart.Shape.STICK:
-			if kind.width < 0.004:
+			if kind.look == &"straw":
+				# A drinking straw: a thin plastic tube with a stripe wound round it.
+				var tube: CylinderMesh = _rod(kind.width * 0.5, kind.length, _stuff(looks, PLASTIC, kind.color))
+				tube.radial_segments = 20
+				_add(root, tube, Basis(Vector3.RIGHT, PI * 0.5))
+				var stripes: int = 9
+				for stripe: int in stripes:
+					var band: CylinderMesh = _rod(
+						kind.width * 0.5 + 0.00012, kind.length / float(stripes) * 0.42, _stuff(looks, PLASTIC, Color(0.95, 0.95, 0.93))
+					)
+					band.radial_segments = 20
+					band.cap_top = false
+					band.cap_bottom = false
+					_add(
+						root, band, Basis(Vector3.RIGHT, PI * 0.5),
+						Vector3(0.0, 0.0, (float(stripe) + 0.5) / float(stripes) * kind.length - kind.length * 0.5),
+					)
+			elif kind.width < 0.004:
 				# A matchstick: a square splint with a head.
 				var splint: BoxMesh = BoxMesh.new()
 				splint.size = Vector3(kind.width, kind.height, kind.length)
@@ -49,6 +66,23 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 					root, _rod(kind.width * 0.5, kind.height, wood), Basis.IDENTITY,
 					Vector3(0.0, 0.0, end * (kind.length - kind.width) * 0.5),
 				)
+		BoatPart.Shape.CAP when kind.look == &"walnut":
+			# Half a walnut shell, hollow side up: a ridged bowl with a pale inside.
+			var outside: SphereMesh = SphereMesh.new()
+			outside.radius = kind.width * 0.5
+			outside.height = kind.height
+			outside.is_hemisphere = true
+			outside.radial_segments = 28
+			outside.rings = 10
+			outside.material = _stuff(looks, BARK, kind.color)
+			var upside_down: Basis = Basis(Vector3.RIGHT, PI).scaled(Vector3(0.86, 1.0, 1.0))
+			_add(root, outside, upside_down, Vector3(0.0, kind.height * 0.5, 0.0))
+			var inside: SphereMesh = outside.duplicate() as SphereMesh
+			inside.radius = kind.width * 0.5 - 0.0015
+			inside.height = kind.height - 0.0015
+			inside.flip_faces = true
+			inside.material = _stuff(looks, WOOD, kind.color.lightened(0.45))
+			_add(root, inside, upside_down, Vector3(0.0, kind.height * 0.5, 0.0))
 		BoatPart.Shape.CAP:
 			# Open side up, the way it floats.
 			var plastic: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
@@ -77,12 +111,16 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 			# A leaf: a pointed oval, cupped a little, standing across the boat.
 			var leaf: SurfaceTool = SurfaceTool.new()
 			leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var half_width: float = sqrt(kind.sail_area) * 0.42
-			var tall: float = kind.height * 0.82
+			var feather: bool = kind.look == &"feather"
+			var half_width: float = sqrt(kind.sail_area) * (0.3 if feather else 0.42)
+			var tall: float = kind.height * (0.9 if feather else 0.82)
 			var rim: PackedVector3Array = PackedVector3Array()
 			for step: int in 25:
 				var along: float = float(step) / 24.0
 				var bulge: float = pow(sin(along * PI), 0.8) * (1.0 - 0.45 * along)
+				if feather:
+					# A feather is widest a third of the way up and comes to a soft point.
+					bulge = pow(sin(pow(along, 0.7) * PI), 0.5) * (1.0 - 0.3 * along)
 				rim.append(Vector3(half_width * bulge, (along - 0.5) * tall, 0.005 * sin(along * PI)))
 			for step: int in 24:
 				for side: float in [-1.0, 1.0]:
@@ -235,6 +273,47 @@ static func show_soak(part: Node3D, soak: float) -> void:
 	var looks: Array[ShaderMaterial] = part.get_meta(&"looks")
 	for look: ShaderMaterial in looks:
 		look.set_shader_parameter(&"soak", soak)
+
+
+## Hangs a part askew, the way one does that has worked loose in its
+## lashings. Each part goes its own way. Pass false to set it straight.
+static func show_loose(part: Node3D, home: Transform3D, loose: bool, variety: int, lean: float) -> void:
+	if not loose:
+		part.transform = home
+		return
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = variety * 7919 + 13
+	var side: float = 1.0 if random.randf() < 0.5 else -1.0
+	var skew: Basis = Basis(Vector3.UP, side * lean * random.randf_range(0.7, 1.3))
+	skew = skew.rotated(Vector3.RIGHT, lean * random.randf_range(-0.35, 0.35))
+	part.transform = Transform3D(home.basis * skew, home.origin + home.basis.y * 0.0006)
+
+
+## Fills a swamped cap with water, or empties it again.
+static func show_flooded(part: Node3D, kind: BoatPart, flooded: bool) -> void:
+	var pool: MeshInstance3D = part.get_node_or_null(^"Pool") as MeshInstance3D
+	if not flooded:
+		if pool != null:
+			pool.queue_free()
+		return
+	if pool != null:
+		return
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = kind.width * 0.46
+	disc.bottom_radius = kind.width * 0.44
+	disc.height = kind.height * 0.8
+	disc.radial_segments = 24
+	var water: StandardMaterial3D = StandardMaterial3D.new()
+	water.albedo_color = Color(0.24, 0.3, 0.32, 0.82)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.roughness = 0.04
+	water.metallic_specular = 0.9
+	disc.material = water
+	pool = MeshInstance3D.new()
+	pool.name = &"Pool"
+	pool.mesh = disc
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.add_child(pool)
 
 
 ## Tints a part, for the build bench: what is being held, what cannot go there.

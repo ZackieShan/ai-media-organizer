@@ -14,6 +14,10 @@ extends FloatingBody
 
 ## A piece has broken away and is now a body of its own.
 signal broke(piece: BuiltBoat)
+## A part has worked loose in its lashings but is still on.
+signal loosened(member: int)
+## An open part has filled with water.
+signal swamped_part(member: int)
 
 ## Knocks softer than this are just the boat resting on something.
 const FAINT_KNOCK: float = 0.2
@@ -213,6 +217,8 @@ func _assemble() -> void:
 		add_child(look)
 		_looks[member] = look
 		PartLook.show_soak(look, ship.soak[member])
+		PartLook.show_loose(look, look.transform, ship.loose[member] != 0, member, tuning.loose_lean)
+		PartLook.show_flooded(look, kind, ship.flooded[member] != 0)
 
 		var displaced: float = kind.displaced(ship.flooded[member] != 0)
 		holds_out += displaced
@@ -310,6 +316,7 @@ func _check_swamping(delta: float) -> void:
 			ship.flooded[member] = 1
 			ship.note(member, ShipLog.SWAMPED, course.x)
 			filled = true
+			swamped_part.emit(member)
 	for member: int in _over_rim.keys():
 		if not over.has(member):
 			_over_rim.erase(member)
@@ -368,6 +375,7 @@ func _check_knock(delta: float) -> void:
 			ship.loose[member] = 1
 			_loosened[member] = ship.time
 			ship.note(member, ShipLog.LOOSE, course.x, felt, _wrench[member] >= felt)
+			_hang_loose(member)
 	if worst_share < 1.0:
 		return
 	ship.cut_loose(worst)
@@ -404,7 +412,18 @@ func handle() -> int:
 	if worst >= 0:
 		ship.loose[worst] = 1
 		_loosened[worst] = -INF
+		_hang_loose(worst)
 	return worst
+
+
+## Shows a part that has just worked loose hanging askew.
+func _hang_loose(member: int) -> void:
+	var look: Node3D = _looks.get(member)
+	if look != null:
+		PartLook.show_loose(
+			look, Transform3D(ship.design.basis(member), _offsets[member]), true, member, tuning.loose_lean
+		)
+	loosened.emit(member)
 
 
 ## How hard a knock a part's lashings can take.
@@ -462,5 +481,10 @@ func _come_apart(torn: int = -1) -> void:
 			ship.gone[member] = 1
 		get_parent().add_child(piece)
 		piece.reset_physics_interpolation()
+		# It tears away with a splash and a shove of its own.
+		flow.splash(piece.global_position, tuning.break_splash_reach, tuning.break_splash_depth)
+		var away: Vector3 = (piece.global_position - global_position).slide(Vector3.UP)
+		if away.length() > 0.001:
+			piece.linear_velocity += away.normalized() * tuning.break_kick
 		broke.emit(piece)
 	_assemble()

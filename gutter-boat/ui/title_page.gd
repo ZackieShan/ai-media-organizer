@@ -158,6 +158,9 @@ func _build_cards() -> void:
 				gutter.path.point_count - 1
 			).y
 			card.tags = PackedStringArray(["%d m" % int(round(long)), "%.1f%% steep" % (drop / maxf(long, 1.0) * 100.0)])
+		var prize: BoatPart = tuning.parts.get(gutter.prize) as BoatPart
+		if prize != null:
+			card.tags.append(("Won: %s" if Pocket.earned.has(prize) else "Wins %s") % Pocket.some(prize))
 		card.pressed.connect(func() -> void: gutter_picked.emit(index))
 		_canvas.add_child(card)
 		_cards.append(card)

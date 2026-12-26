@@ -59,6 +59,12 @@ var _boats_down_drain: int = 0
 
 ## What the kid sees over the gutter: breath, rocks, speed, the boat's state.
 var _hud: Hud = null
+## Boat parts caught in the gutter for the kid to find.
+var _finds: Finds = null
+## The things that happen by chance while a boat is out.
+var _happenings: Happenings = null
+## Counts runs, so something waited for knows if its run is still the one going on.
+var _run: int = 0
 ## The line of numbers for tuning by. F3 shows it.
 var _numbers_shown: bool = false
 ## The club's front page.
@@ -86,6 +92,25 @@ func _ready() -> void:
 	_hud_layer.add_child(_hud)
 	_hud_layer.move_child(_hud, 0)
 	_message.visible = false
+	_finds = Finds.new()
+	_finds.tuning = tuning
+	_finds.street = _street
+	_finds.flow = _water
+	_finds.found.connect(_on_found)
+	add_child(_finds)
+	# HAPPENINGS=0 in the environment keeps the street quiet, for the command line checks.
+	if OS.get_environment("HAPPENINGS") != "0":
+		_happenings = Happenings.new()
+		_happenings.tuning = tuning
+		_happenings.street = _street
+		_happenings.flow = _water
+		_happenings.storm = _storm
+		_happenings.car = get_node_or_null(^"Car") as Car
+		_happenings.hydrant = get_node_or_null(^"Hydrant") as Hydrant
+		_happenings.debris = _debris
+		_happenings.wind = _wind
+		_happenings.happened.connect(func(words: String) -> void: _hud.say(words))
+		add_child(_happenings)
 	var rest: PausePanel = PausePanel.new()
 	rest.club_requested.connect(show_title)
 	add_child(rest)
@@ -263,6 +288,8 @@ func launch() -> void:
 func launch_design(design: BoatDesign) -> void:
 	var boat: BuiltBoat = BuiltBoat.build(design, tuning, _water)
 	boat.broke.connect(_on_piece_broke)
+	boat.loosened.connect(func(member: int) -> void: _hud.say("%s is coming loose." % _a_part(design, member)))
+	boat.swamped_part.connect(func(member: int) -> void: _hud.say("%s filled with water." % _a_part(design, member)))
 	_put_in(boat)
 
 
@@ -276,6 +303,10 @@ func _open_bench() -> void:
 		# The rain had stopped, so this is a new day with a full pocket.
 		_storm.restart()
 		_bench.refill()
+	_run += 1
+	_finds.clear()
+	if _happenings != null:
+		_happenings.target = null
 	_clear_boats()
 	_outcome = ""
 	_report.visible = false
@@ -330,6 +361,11 @@ func _put_in(boat: FloatingBody) -> void:
 	_boat.add_to_group(&"player_boat")
 	_debris.target = _boat
 	_camera.follow(_boat, true)
+	_run += 1
+	_finds.scatter()
+	if _happenings != null:
+		_happenings.target = _boat
+		_happenings.restart()
 
 
 func _end_run(outcome: String) -> void:
@@ -342,8 +378,24 @@ func _end_run(outcome: String) -> void:
 	_news = ""
 
 
+## A sinking boat is watched going under, in a froth of bubbles, before the report comes up.
 func _on_boat_sank() -> void:
-	_end_run("Your boat sank.")
+	var run: int = _run
+	_hud.say("It is going under.", tuning.sink_watch)
+	var bubbles: GPUParticles3D = Spray.drops(48, 0.5, 0.005)
+	var rising: ParticleProcessMaterial = Spray.flight(bubbles)
+	rising.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	rising.emission_sphere_radius = 0.05
+	rising.direction = Vector3.UP
+	rising.spread = 50.0
+	rising.initial_velocity_min = 0.15
+	rising.initial_velocity_max = 0.5
+	bubbles.emitting = true
+	_boat.add_child(bubbles)
+	_water.splash(_boat.global_position, 0.08, 0.004)
+	await get_tree().create_timer(tuning.sink_watch, false, true).timeout
+	if run == _run and _boat != null:
+		_end_run("Your boat sank.")
 
 
 func _on_boat_stranded() -> void:
@@ -394,6 +446,23 @@ func _let_go_of_handle() -> void:
 
 func _on_piece_broke(piece: BuiltBoat) -> void:
 	piece.add_to_group(PIECES)
+	if piece.members.size() == 1:
+		_hud.say("%s came off." % _a_part(piece.ship.design, piece.members[0]))
+	else:
+		_hud.say("%d parts came off." % piece.members.size())
+
+
+## "A twig", "The leaf sail": a part of a boat, to start a sentence with.
+func _a_part(design: BoatDesign, member: int) -> String:
+	var what: String = design.kinds[member].display_name.to_lower()
+	var others: int = 0
+	for kind: BoatPart in design.kinds:
+		others += 1 if kind == design.kinds[member] else 0
+	return ("A %s" if others > 1 else "The %s") % what
+
+
+func _on_found(kind: BoatPart) -> void:
+	_hud.say("You found %s %s. It is in your pocket." % [Pocket.a(kind.display_name), kind.display_name.to_lower()], 5.0)
 
 
 func _on_drain_swallowed(body: Node3D) -> void:
@@ -404,10 +473,15 @@ func _on_drain_swallowed(body: Node3D) -> void:
 		return
 	_boats_down_drain += 1
 	_boat.go_down_drain(_drain.throat())
-	# Getting a boat to the end of a gutter opens the next one.
+	# Getting a boat to the end of a gutter opens the next one, and wins what this one has to give.
+	var told: PackedStringArray = PackedStringArray()
+	var prize: BoatPart = tuning.parts.get(gutter().prize) as BoatPart
+	if _boat is BuiltBoat and Pocket.earn(prize):
+		told.append("You won %s for your pocket." % Pocket.some(prize))
 	if gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
 		gutters_open += 1
-		_news = "You know the way to %s now. Pick it at the bench." % _lower_first(tuning.gutters[gutter_index + 1].display_name)
+		told.append("You know the way to %s now." % _lower_first(tuning.gutters[gutter_index + 1].display_name))
+	_news = " ".join(told)
 	_end_run("Your boat went down the storm drain.")
 
 

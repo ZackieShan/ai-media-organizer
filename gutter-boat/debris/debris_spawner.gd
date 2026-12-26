@@ -69,10 +69,20 @@ func _scatter() -> void:
 		_spawn(distance, tuning.channel_offset + _random.randf_range(0.0, 0.5))
 
 
-func _spawn(distance: float, offset: float) -> void:
+## Drops one piece of a chosen kind into the gutter, moving as told on top
+## of the water's own speed.
+func drop(kind: Debris.Kind, distance: float, offset: float, thrown: Vector3 = Vector3.ZERO) -> Debris:
+	var piece: Debris = _spawn(distance, offset, kind)
+	piece.linear_velocity += thrown
+	return piece
+
+
+func _spawn(distance: float, offset: float, chosen: int = -1) -> Debris:
 	var piece: Debris = Debris.new()
 	var roll: float = _random.randf()
-	if roll < tuning.duck_share:
+	if chosen >= 0:
+		piece.kind = chosen as Debris.Kind
+	elif roll < tuning.duck_share:
 		piece.kind = Debris.Kind.DUCK
 	elif roll < 0.4:
 		piece.kind = Debris.Kind.TWIG
@@ -97,6 +107,7 @@ func _spawn(distance: float, offset: float) -> void:
 	add_child(piece)
 	piece.reset_physics_interpolation()
 	_pieces.append(piece)
+	return piece
 
 
 ## Drops pieces that have left the block.

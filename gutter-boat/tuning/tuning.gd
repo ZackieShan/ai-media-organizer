@@ -457,6 +457,69 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var debris_side_storm: float = 0.3
 ## Share of new pieces that are rubber ducks.
 @export_range(0.0, 1.0, 0.01) var duck_share: float = 0.1
+
+@export_group("Damage you can see")
+## How far a part that has worked loose hangs askew.
+@export_range(0.0, 45.0, 0.5, "radians_as_degrees") var loose_lean: float = 0.21
+## The splash where a part tears off: how wide, and how much water it throws up.
+@export_range(0.01, 0.5, 0.01, "suffix:m") var break_splash_reach: float = 0.06
+@export_range(0.0, 0.05, 0.001, "suffix:m") var break_splash_depth: float = 0.006
+## How fast a torn-off part is thrown clear of the boat.
+@export_range(0.0, 2.0, 0.01, "suffix:m/s") var break_kick: float = 0.12
+## How long a sinking boat is watched going under before the report comes up.
+@export_range(0.0, 10.0, 0.1, "suffix:s") var sink_watch: float = 2.4
+
+@export_group("Things that happen")
+## Seconds after a boat goes in before anything can happen.
+@export_range(0.0, 120.0, 1.0, "suffix:s") var happening_first_wait: float = 9.0
+## The shortest and longest wait between one thing happening and the
+## next, in middling rain. Set the longest to 0 for a street where nothing happens.
+@export_range(0.0, 240.0, 1.0, "suffix:s") var happening_gap_min: float = 10.0
+@export_range(0.0, 240.0, 1.0, "suffix:s") var happening_gap_max: float = 24.0
+## How likely each thing is, against the others: car, wave, cloudburst,
+## flurry, ball, duck, hydrant. 0 takes one off a street.
+@export var happening_chances: Dictionary[StringName, float] = {
+	&"car": 3.0, &"wave": 2.5, &"cloudburst": 2.0, &"flurry": 2.0, &"ball": 1.5, &"duck": 1.0, &"hydrant": 1.0,
+}
+## A wave: someone upstream empties a bucket. How much water.
+@export_range(0.0, 60.0, 0.5, "suffix:L") var wave_water: float = 14.0
+## How long the bucket takes to empty.
+@export_range(0.2, 10.0, 0.1, "suffix:s") var wave_time: float = 1.6
+## How far upstream of the boat it lands.
+@export_range(0.5, 20.0, 0.1, "suffix:m") var wave_behind: float = 2.6
+## How far along the gutter the water lands. It lands a little over half as far across.
+@export_range(0.1, 2.0, 0.05, "suffix:m") var wave_reach: float = 0.4
+## How fast the water is going downstream when it lands, and how hard it drags the water there with it.
+@export_range(0.0, 5.0, 0.1, "suffix:m/s") var wave_speed: float = 1.6
+@export_range(0.0, 60.0, 0.5, "suffix:/s") var wave_shove: float = 6.0
+## A cloudburst: how much harder the rain comes down, and for how long.
+@export_range(0.0, 1.0, 0.01) var cloudburst_gain: float = 0.35
+@export_range(1.0, 60.0, 0.5, "suffix:s") var cloudburst_time: float = 9.0
+## A flurry: how hard the gust is against what the storm can manage, how
+## many twigs it throws in, and how far ahead of the boat at most.
+@export_range(0.5, 3.0, 0.05) var flurry_gust: float = 1.4
+@export_range(0, 12, 1) var flurry_twigs: int = 4
+@export_range(1.0, 20.0, 0.5, "suffix:m") var flurry_ahead: float = 5.0
+## A ball: how far ahead of the boat it rolls in, how far out on the road
+## it starts, and how fast it is rolling.
+@export_range(0.5, 20.0, 0.5, "suffix:m") var ball_ahead: float = 3.0
+@export_range(0.2, 3.0, 0.05, "suffix:m") var ball_from: float = 1.0
+@export_range(0.0, 5.0, 0.1, "suffix:m/s") var ball_speed: float = 1.2
+
+@export_group("Finds")
+## How many boat parts are caught in a gutter at the start of a run.
+@export_range(0, 8, 1) var finds_per_run: int = 2
+## How close the boat has to pass to pick one up.
+@export_range(0.02, 1.0, 0.01, "suffix:m") var find_reach: float = 0.14
+## How far past the launch the first one can be.
+@export_range(0.0, 20.0, 0.5, "suffix:m") var find_first: float = 4.0
+## How far out from the middle of the channel one can be caught.
+@export_range(0.02, 1.0, 0.01, "suffix:m") var find_spread: float = 0.22
+## How much more often a kind the kid has never had turns up.
+@export_range(1.0, 10.0, 0.5) var find_new_bias: float = 3.0
+## How high over a find its tag hangs, and from how far off it shows.
+@export_range(0.0, 0.5, 0.01, "suffix:m") var find_tag_height: float = 0.07
+@export_range(0.5, 20.0, 0.5, "suffix:m") var find_tag_range: float = 4.0
 ## Nearest a piece slides in ahead of the boat.
 @export_range(1.0, 30.0, 0.5, "suffix:m") var debris_ahead_min: float = 5.0
 ## Farthest a piece slides in ahead of the boat.

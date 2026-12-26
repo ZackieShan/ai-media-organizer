@@ -31,14 +31,14 @@ static func earn(kind: BoatPart) -> bool:
 	if kind == null or kind.from_the_start or earned.has(kind):
 		return false
 	earned[kind] = true
-	news.append("New in your pocket: %s %s." % [_a(kind.display_name), kind.display_name.to_lower()])
+	news.append("New in your pocket: %s." % some(kind))
 	return true
 
 
 ## One part fished out of the water.
 static func find(kind: BoatPart) -> void:
 	found[kind] = found.get(kind, 0) + 1
-	news.append("You found %s %s. It is in your pocket." % [_a(kind.display_name), kind.display_name.to_lower()])
+	news.append("You found %s %s. It is in your pocket." % [a(kind.display_name), kind.display_name.to_lower()])
 
 
 ## Hands over what there is to tell, and forgets it.
@@ -48,5 +48,14 @@ static func take_news() -> PackedStringArray:
 	return told
 
 
-static func _a(name: String) -> String:
+## "a" or "an", whichever goes before a name.
+static func a(name: String) -> String:
 	return "an" if name.left(1).to_lower() in "aeiou" else "a"
+
+
+## "3 corks", "2 feathers": what a kind earned puts in the pocket each day.
+static func some(kind: BoatPart) -> String:
+	var name: String = kind.display_name.to_lower()
+	if kind.pocket == 1:
+		return "%s %s" % [a(name), name]
+	return "%d %s" % [kind.pocket, name + ("es" if name.ends_with("s") else "s")]

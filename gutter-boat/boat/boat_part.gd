@@ -46,6 +46,9 @@ enum Shape {
 ## Area it shows to a breath of air, standing up. Only a sail has any to speak of.
 @export_range(0.0, 0.02, 0.0001, "suffix:m²") var sail_area: float = 0.0
 @export var color: Color = Color(0.5, 0.36, 0.22)
+## A different look for the same shape: "straw" for a stick, "walnut"
+## for a cap, "feather" for a sail. Empty for the plain one.
+@export var look: StringName = &""
 ## How many of these the kid has in a pocket at the start of a day.
 @export_range(0, 60, 1) var pocket: int = 10
 ## In the pocket from the first day. If not, it has to be earned by getting
