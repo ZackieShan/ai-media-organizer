@@ -1146,3 +1146,10 @@ After milestone one:
 - [x] Damage, and the report at the end of a run: what broke, what held, what to replace
 - [ ] More to build with: foil, a paper sail, things found along the gutter
 - [ ] Bring the Blender props (leaves, can, hydrant, houses, trees) into the game
+- [x] An origami book: five real folds taught step by step, pages torn out and caught down the gutters
+- [x] Paper that soaks part by part, lists to its wet side, and comes unfolded
+- [x] Lashings that let go for a reason: knots work loose, tape peels wet, glue snaps or loses what it holds
+- [x] Sails, parasols, feathers and passengers moved, flipped, torn and tipped by the wind
+- [x] Leaves and litter that flutter, skitter and fly in the same wind, and trees and grass that sway
+- [x] The pothole as a real broken hole, one shape for the water, the ground and the picture
+- [ ] Pockets turned out once a day, swaps with other kids, more kinds of paper
