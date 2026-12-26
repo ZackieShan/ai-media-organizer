@@ -3,6 +3,116 @@ from lib import *      # noqa: F401,F403
 import materials       # noqa: F401
 
 H_CON, H_STORE, H_COURT, GAP_H = 4.8, 3.6, 9.0, 3.1
+# The mall is two storeys round an open middle, after the Crystal Mall in Waterford, Connecticut: white walls,
+# a bare white roof on steel trusses, and a row of peaked glass skylights down the middle of it.
+L2, H_ROOF, GAL, UP_H = 5.2, 11.0, 2.4, 3.2      # upper floor, roof deck, width of the upper walkways, height of the upper shop fronts
+SLAB = 0.42
+
+
+def roof(x0, y0, x1, y1, h, holes=(), m="deck"):
+    """A roof deck seen from below, with square holes left in it for skylights."""
+    xs = sorted({x0, x1} | {v for hl in holes for v in (hl[0], hl[2]) if x0 < v < x1})
+    ys = sorted({y0, y1} | {v for hl in holes for v in (hl[1], hl[3]) if y0 < v < y1})
+    for a0, a1 in zip(xs[:-1], xs[1:]):
+        for b0, b1 in zip(ys[:-1], ys[1:]):
+            cx, cy = (a0 + a1) / 2, (b0 + b1) / 2
+            if any(hl[0] < cx < hl[2] and hl[1] < cy < hl[3] for hl in holes):
+                continue
+            baked.rect_down(a0, b0, a1, b1, h, m)
+            blockers.box(a0, b0, h + 0.02, a1, b1, h + 0.4, "dark")
+
+
+def tent(x0, y0, x1, y1, h, rise=3.0, curb=0.55):
+    """A peaked glass skylight over a hole in the roof: white curb, white hips, four panes to a point."""
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    zc, za = h + curb, h + curb + rise
+    for (a, b) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+        baked.vquad(b, a, h, zc, "white")                       # the curb, seen from inside the hole
+        glass.poly([(a[0], a[1], zc), (b[0], b[1], zc), (cx, cy, za)], "glass", two_sided=True)
+        props.limb((a[0], a[1], zc), (cx, cy, za), 0.045, 0.045, "white", segs=6)
+        props.limb((a[0], a[1], zc), (b[0], b[1], zc), 0.05, 0.05, "white", segs=6)
+        # glazing bars up each pane
+        for t in (1 / 3, 2 / 3):
+            px, py = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            u = 1 - abs(2 * t - 1) * 0.5
+            props.limb((px, py, zc), (px + (cx - px) * u, py + (cy - py) * u, zc + rise * u), 0.02, 0.02, "white", segs=5)
+    blockers.box(x0 - 0.3, y0 - 0.3, h + 0.02, x0, y1 + 0.3, zc, "dark"); blockers.box(x1, y0 - 0.3, h + 0.02, x1 + 0.3, y1 + 0.3, zc, "dark")
+    blockers.box(x0, y0 - 0.3, h + 0.02, x1, y0, zc, "dark"); blockers.box(x0, y1, h + 0.02, x1, y1 + 0.3, zc, "dark")
+
+
+def truss(x, y0, y1, h, depth=1.0):
+    """An open steel truss across the roof, painted white."""
+    zt, zb = h - 0.08, h - depth
+    props.box(x - 0.06, y0, zt - 0.06, x + 0.06, y1, zt + 0.06, "white")
+    props.box(x - 0.06, y0, zb - 0.06, x + 0.06, y1, zb + 0.06, "white")
+    n = max(2, round((y1 - y0) / 1.1))
+    for k in range(n):
+        ya, yb = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
+        a, b = ((ya, zb), (yb, zt)) if k % 2 == 0 else ((ya, zt), (yb, zb))
+        props.limb((x, a[0], a[1]), (x, b[0], b[1]), 0.028, 0.028, "white", segs=6, caps=False)
+
+
+def railing(p0, p1, z, h=1.07):
+    """Glass balustrade with a steel handrail, from p0 to p1 (xy) at floor level z."""
+    (ax, ay), (bx, by) = p0, p1
+    L = math.hypot(bx - ax, by - ay)
+    n = max(1, round(L / 1.45))
+    glass.vquad(p0, p1, z + 0.09, z + h - 0.05, "rail_glass", two_sided=True)
+    props.limb((ax, ay, z + h), (bx, by, z + h), 0.027, 0.027, "chrome", segs=8)
+    props.limb((ax, ay, z + 0.07), (bx, by, z + 0.07), 0.018, 0.018, "chrome", segs=6, caps=False)
+    for k in range(n + 1):
+        t = k / n
+        px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+        props.box(px - 0.02, py - 0.02, z, px + 0.02, py + 0.02, z + h, "chrome", skip="z-z+")
+
+
+def walkway(x0, y0, x1, y1, lights=True, m="carpet_up"):
+    """A slab of the upper floor: carpet above, plaster below, a white edge."""
+    baked.box(x0, y0, L2 - SLAB, x1, y1, L2, "white", mats={"z+": m, "z-": "ceiling_plain"})
+    if lights:
+        long_x = (x1 - x0) >= (y1 - y0)
+        n = max(1, round(((x1 - x0) if long_x else (y1 - y0)) / 4.375))
+        for k in range(n):
+            t = (k + 0.5) / n
+            cx, cy = (x0 + (x1 - x0) * t, (y0 + y1) / 2) if long_x else ((x0 + x1) / 2, y0 + (y1 - y0) * t)
+            troffer(cx, cy, L2 - SLAB, 1.2, 0.6, along="x" if long_x else "y")
+
+
+def column(x, y, h=H_ROOF, r=0.3):
+    baked.cyl(x, y, 0, h, r, "column", segs=20, cap_top=False)
+    props.cyl(x, y, 0, 0.12, r + 0.035, "chrome", segs=20)
+    props.cyl(x, y, L2 - SLAB - 0.1, L2 - SLAB, r + 0.05, "white", segs=20)
+    collide(x - r, y - r, x + r, y + r)
+
+
+def highbay(x, y, h):
+    """A light hung under the trusses."""
+    emit.rect_down(x - 0.6, y - 0.16, x + 0.6, y + 0.16, h, "light_panel")
+    props.box(x - 0.63, y - 0.19, h, x + 0.63, y + 0.19, h + 0.09, "white", skip="z-")
+    for sx in (-0.45, 0.45):
+        props.limb((x + sx, y, h + 0.09), (x + sx, y, H_ROOF - 0.95), 0.008, 0.008, "metal", segs=4, caps=False)
+
+
+def chandelier(cx, cy, z_top, z_low=5.4):
+    """The mall's chandelier: tiers of hanging glass rods in a tall drop, lit from inside, on a chain from the skylight."""
+    rr = random.Random(77)
+    props.limb((cx, cy, z_top), (cx, cy, z_low + 3.9), 0.02, 0.02, "chrome", segs=6, caps=False)
+    tiers = [(1.55, z_low + 3.6, 1.0), (1.3, z_low + 3.0, 1.2), (1.05, z_low + 2.35, 1.3), (0.8, z_low + 1.7, 1.4), (0.55, z_low + 1.05, 1.5), (0.3, z_low + 0.5, 1.6)]
+    for (r, z, drop) in tiers:
+        ring = [(cx + math.cos(a) * r, cy + math.sin(a) * r, z) for a in np.linspace(0, 2 * math.pi, 25)]
+        props.tube(ring, 0.014, "chrome", segs=5)
+        for k in range(4):
+            a = k * math.pi / 2 + r
+            props.limb((cx, cy, z + 0.35), (cx + math.cos(a) * r, cy + math.sin(a) * r, z), 0.008, 0.008, "chrome", segs=4, caps=False)
+        n = max(10, int(r * 30))
+        for k in range(n):
+            a = 2 * math.pi * (k + rr.random() * 0.3) / n
+            L = drop * rr.uniform(0.55, 1.0) * 0.6
+            px, py = cx + math.cos(a) * r, cy + math.sin(a) * r
+            emit.cyl(px, py, z - L, z, 0.014, "crystal", segs=5, cap_top=False, cap_bottom=True)
+    emit.ball((cx, cy, z_low + 0.25), 0.16, "crystal", subdiv=2)
+    ghost.cyl(cx, cy, z_low + 0.4, z_low + 3.4, 0.5, "light_dim", segs=10)       # the light it throws, for the bake
+
 
 
 def yaw3(a):
@@ -198,29 +308,58 @@ def build_mall():
         z = Zone(name, atlas="A", cluster="mall")
         arms[name] = z
         e = T / 2
-        room(xa, -5, xb, 5, H_CON, None)
+        skies = [((a + b) / 2 - 2.2, -2.2, (a + b) / 2 + 2.2, 2.2) for (a, b) in (SLOTS_W if name == "cw" else SLOTS_E)]
+        roof(xa - e, -5 - e, xb + e, 5 + e, H_ROOF, skies)
+        for hl in skies:
+            tent(*hl, H_ROOF)
         baked.rect_up(xa - e, -5 - e, xb + e, -1.2, 0, "floor_tile")
         baked.rect_up(xa - e, -1.2, xb + e, 1.2, 0, "floor_band")
         baked.rect_up(xa - e, 1.2, xb + e, 5 + e, 0, "floor_tile")
-        panels(xa + 0.6, -3.66, xb - 0.6, 3.66, H_CON, sx=4.4, sy=2.44)
-        for side in (+1, -1):      # painted band along the bulkhead above the shop fronts
-            f = 5 * side - side * (T / 2)
-            props.box(xa, min(f, f - side * 0.02), GAP_H + 1.28, xb, max(f, f - side * 0.02), GAP_H + 1.44, "trim" if side > 0 else "trim_warm")
-        z.set_probe((xa + xb) / 2, 0, 1.6, box=(xa, -5, 0, xb, 5, H_CON))
+        yi = 5 - GAL
+        for side in (+1, -1):
+            walkway(xa, min(side * yi, side * 5), xb, max(side * yi, side * 5))
+            railing((xa, side * yi), (xb, side * yi), L2)
+            f = 5 * side - side * (T / 2)      # a painted band along the wall above the upper shop fronts
+            props.box(xa, min(f, f - side * 0.02), L2 + UP_H + 1.25, xb, max(f, f - side * 0.02), L2 + UP_H + 1.41, "trim" if side > 0 else "trim_warm")
+        slots = SLOTS_W if name == "cw" else SLOTS_E
+        for (a, b) in slots:
+            for side in (+1, -1):
+                column(a if name == "cw" else b, side * (yi + 0.05))
+            for tx in (a + 0.02, (a + b) / 2 - 2.5, (a + b) / 2 + 2.5):
+                if xa + 0.3 < tx < xb - 0.3:
+                    truss(tx, -5 + T / 2, 5 - T / 2, H_ROOF)
+            for tx in ((a + b) / 2 - 2.5, (a + b) / 2 + 2.5):
+                highbay(tx, 3.3, H_ROOF - 1.35); highbay(tx, -3.3, H_ROOF - 1.35)
+        for sy in (-3.9, 3.9):                # ducts under the roof
+            props.cyl(sy, H_ROOF - 0.62, xa + 0.2, xb - 0.2, 0.3, "white", segs=14, cap_top=False, axis="x")
+        z.set_probe((xa + xb) / 2, 0, 1.6, box=(xa, -5, 0, xb, 5, H_ROOF))
     arms["cw"].use()
-    for x in (-37.5, -20.0):
-        bench(x, 2.5); bench(x, -2.5)
-        planter(x + 3.2, 0.0, 0.62)
-    bin_(-31.0, 3.6); bin_(-14.5, -3.6)
+    for x in (-32.9, -24.1):
+        bench(x, 1.75); bench(x, -1.75)
+        planter(x + 4.4, 0.0, 0.62, tall=True)
+    planter(-41.0, 0.0, 0.62)
+    bin_(-31.0, 4.2); bin_(-14.5, -4.2)
+    # a bridge across the open middle, upstairs
+    walkway(-29.6, -(5 - GAL), -27.4, 5 - GAL, lights=False)
+    for bx in (-29.6, -27.4):
+        railing((bx, -(5 - GAL)), (bx, 5 - GAL), L2)
     # the west end: glass doors with nothing but white light outside them
-    wall_y(-46, -14, 14, mats=("wall_ext", "wall"), gaps=[(-3, 3, 2.7)])
+    wall_y(-46, -14, 14, mats=("wall_ext", "wall"), gaps=[(-3, 3, 2.7)], top=H_ROOF + 0.4)
+    walkway(-46 + T / 2, -(5 - GAL), -46 + T / 2 + GAL, 5 - GAL, lights=False)        # the upper walkway turns across the end
+    railing((-46 + T / 2 + GAL, -(5 - GAL)), (-46 + T / 2 + GAL, 5 - GAL), L2)
+    emit.poly([(-46 + T / 2 + 0.01, 3.2, L2 + 1.0), (-46 + T / 2 + 0.01, -3.2, L2 + 1.0), (-46 + T / 2 + 0.01, -3.2, L2 + 4.6), (-46 + T / 2 + 0.01, 3.2, L2 + 4.6)], "daylight_soft")
+    for wy in (-3.2, -1.6, 0, 1.6, 3.2):            # a tall window over the doors, white with daylight
+        props.box(-46 + T / 2, wy - 0.04, L2 + 1.0, -46 + T / 2 + 0.07, wy + 0.04, L2 + 4.6, "white")
+    for wz in (L2 + 1.0, L2 + 2.8, L2 + 4.6):
+        props.box(-46 + T / 2, -3.2, wz - 0.04, -46 + T / 2 + 0.07, 3.2, wz + 0.04, "white")
     glass_doors(-46, -3, 3, facing=+1)
     sign(-46 + T / 2, 0, 3.25, 1.2, 0.3, "e", (0.25, 1.0, 0.45), glow=3.0, kind="exit")
     arms["ce"].use()
-    bench(19.5, 2.5); bench(19.5, -2.5); planter(23.0, 0.0, 0.62); bin_(14.0, 3.6)
+    bench(19.5, 1.75); bench(19.5, -1.75); planter(23.9, 0.0, 0.62, tall=True); bin_(14.0, 4.2)
 
     # ---- shops ------------------------------------------------------------------
     front_gaps = {(+1, -1): [], (+1, 1): [], (-1, -1): [], (-1, 1): []}
+    up_gaps = {(+1, -1): [], (+1, 1): [], (-1, -1): [], (-1, 1): []}
     shop_zone = {-1: Zone("shops_w", atlas="A", cluster="mall"), 1: Zone("shops_e", atlas="A", cluster="mall")}
     for (xa, xb), side, state, stock, accent, floor, scol in SHOPS:
         arm = -1 if xa < 0 else 1
@@ -238,6 +377,29 @@ def build_mall():
         (arms["cw"] if arm < 0 else arms["ce"]).use()
         sign(cx, yf - side * (T / 2 + 0.075), GAP_H + 0.67, 4.6, 0.7, "s" if side > 0 else "n", scol)
         shopfront_trim(cx, yf, side, gated=(state == "gated"))
+        # the shop above it: nobody can get up there, and most of them are shut
+        uy = 8.2 * side
+        ulo, uhi = min(yf, uy), max(yf, uy)
+        up_gaps[(side, arm)].append((cx - 3, cx + 3, L2 + UP_H))
+        baked.rect_up(xa, ulo, xb, uhi, L2, floor)
+        baked.rect_down(xa, ulo, xb, uhi, L2 + UP_H + 0.3, "ceiling")
+        blockers.box(xa, ulo, L2 + UP_H + 0.32, xb, uhi + (0.3 if side > 0 else 0), L2 + UP_H + 0.7, "dark")
+        shelf_m = "shelf_" + (stock if stock in ("boxes", "books", "candles", "clothes", "records") else "boxes")
+        wall_x(uy, xa, xb, mats=(shelf_m, "wall_ext") if side > 0 else ("wall_ext", shelf_m), top=L2 + UP_H + 0.3, z0=L2, ext=(False, False), solid=False)
+        for wx in (xa, xb):
+            wall_y(wx, ulo, uhi, mats=(acc, acc), top=L2 + UP_H + 0.3, z0=L2, ext=(False, False), solid=False, t=0.2)
+        up_on = (hash((xa, side)) % 3) != 0
+        troffer(cx, (yf + uy) / 2, L2 + UP_H + 0.3, 1.2, 0.6, m="light_cool" if up_on else "light_dim")
+        ucol = (scol[2], scol[0], scol[1])
+        sign(cx, yf - side * (T / 2 + 0.075), L2 + UP_H + 0.62, 4.6, 0.7, "s" if side > 0 else "n", ucol, glow=3.0 if up_on else 0.6)
+        f = yf - side * (T / 2 + 0.01)
+        props.box(cx - 2.5, min(f, f - side * 0.07), L2 + UP_H + 0.17, cx + 2.5, max(f, f - side * 0.07), L2 + UP_H + 1.07, "dark")
+        for sx_ in (-1, 1):
+            props.box(cx + sx_ * 3 - 0.05, min(f, f - side * 0.04), L2, cx + sx_ * 3 + 0.05, max(f, f - side * 0.04), L2 + UP_H, "metal", skip="z-")
+        if not up_on or (xa, side) != (-28.5, -1):
+            yg = yf + side * 0.04
+            pts = [(cx - 3, yg, L2), (cx + 3, yg, L2), (cx + 3, yg, L2 + UP_H), (cx - 3, yg, L2 + UP_H)]
+            gates.poly(pts if side > 0 else pts[::-1], "gate", two_sided=True)
         if (xa, side) == (-46, +1):
             info["start_sign"] = len(Zone.cur.signs) - 1
     shop_zone[-1].use().set_probe(-41.6, 9.5, 1.6)
@@ -246,22 +408,23 @@ def build_mall():
     for side in (+1, -1):
         for arm, name, (xa, xb) in ((-1, "cw", (-46, -11)), (1, "ce", (11, 28.5))):
             arms[name].use()
-            wall_x(5 * side, xa, xb, gaps=front_gaps[(side, arm)], ext=(False, False))
+            wall_x(5 * side, xa, xb, gaps=front_gaps[(side, arm)], ext=(False, False), top=L2 - SLAB)
+            wall_x(5 * side, xa, xb, gaps=up_gaps[(side, arm)], ext=(False, False), top=H_ROOF + 0.4, z0=L2 - SLAB, solid=False)
     # dividers between shops
     for side in (+1, -1):
         y0, y1 = (5, 14) if side > 0 else (-14, -5)
         shop_zone[-1].use()
         for i in range(1, 4):
-            wall_y(SLOTS_W[i][0], y0, y1, mats=(acc_at(SLOTS_W[i - 1], side), acc_at(SLOTS_W[i], side)), ext=(False, False))
+            wall_y(SLOTS_W[i][0], y0, y1, mats=(acc_at(SLOTS_W[i - 1], side), acc_at(SLOTS_W[i], side)), ext=(False, False), top=L2 - SLAB)
         shop_zone[1].use()
-        wall_y(SLOTS_E[1][0], y0, y1, mats=(acc_at(SLOTS_E[0], side), acc_at(SLOTS_E[1], side)), ext=(False, False))
+        wall_y(SLOTS_E[1][0], y0, y1, mats=(acc_at(SLOTS_E[0], side), acc_at(SLOTS_E[1], side)), ext=(False, False), top=L2 - SLAB)
         wall_y(28.5, y0 if side < 0 else 8, y1 if side > 0 else -8, mats=(acc_at(SLOTS_E[1], side), "wall_ext"), ext=(side < 0, side > 0))
 
     # ---- the arcade, shut, all its machines on -------------------------------------
     z = Zone("arcade", atlas="A", cluster="mall", density=0.6)
     A = "wall_arcade"
     room(28.5, -8, 42, 8, 3.4, "carpet_arcade", ceil="ceiling_dark")
-    wall_y(28.5, -8, 8, mats=("wall", A), gaps=[(-3, 3, GAP_H)])
+    wall_y(28.5, -8, 8, mats=("wall", A), gaps=[(-3, 3, GAP_H)], top=H_ROOF + 0.4)
     wall_y(42, -8, 8, mats=(A, "wall_ext"))
     wall_x(8, 28.5, 42, mats=(A, "wall_ext"), ext=(False, False))
     wall_x(-8, 28.5, 42, mats=("wall_ext", A), ext=(False, False))
@@ -285,35 +448,61 @@ def build_mall():
     gates.poly([(28.5 - 0.04, 3, 0), (28.5 - 0.04, -3, 0), (28.5 - 0.04, -3, GAP_H), (28.5 - 0.04, 3, GAP_H)], "gate", two_sided=True)
     collide(28.4, -3, 28.6, 3)
     # the walls closing the east arm's corners
-    wall_y(28.5, 5, 8, mats=("wall", "wall_ext"), ext=(False, False))
-    wall_y(28.5, -8, -5, mats=("wall", "wall_ext"), ext=(False, False))
+    wall_y(28.5, 5, 8, mats=("wall", "wall_ext"), ext=(False, False), top=H_ROOF + 0.4)
+    wall_y(28.5, -8, -5, mats=("wall", "wall_ext"), ext=(False, False), top=H_ROOF + 0.4)
+    walkway(28.5 - T / 2 - GAL, -(5 - GAL), 28.5 - T / 2, 5 - GAL, lights=False)
+    railing((28.5 - T / 2 - GAL, -(5 - GAL)), (28.5 - T / 2 - GAL, 5 - GAL), L2)
 
     # ---- centre court with the fountain ------------------------------------------
     z = Zone("court", atlas="A", cluster="mall")
-    room(-11, -11, 11, 11, H_COURT, "floor_terrazzo", hole=(-4, -4, 4, 4))
-    CT = H_COURT + 0.4
-    wall_y(-11, -11, 11, gaps=[(-5, 5, H_CON)], top=CT)
-    wall_y(11, -11, 11, gaps=[(-5, 5, H_CON)], top=CT)
+    baked.rect_up(-11 - T / 2, -11 - T / 2, 11 + T / 2, 11 + T / 2, 0, "floor_terrazzo")
+    SKY = (-4.5, -4.5, 4.5, 4.5)
+    roof(-11 - T / 2, -11 - T / 2, 11 + T / 2, 11 + T / 2, H_ROOF, [SKY])
+    tent(*SKY, H_ROOF, rise=5.5)
+    CT = H_ROOF + 0.4
+    wall_y(-11, -11, -5, top=CT, ext=(True, False)); wall_y(-11, 5, 11, top=CT, ext=(False, True))
+    wall_y(11, -11, -5, top=CT, ext=(True, False)); wall_y(11, 5, 11, top=CT, ext=(False, True))
     wall_x(11, -11, 11, gaps=[(-6, 6, H_CON)], top=CT, ext=(False, False))
     wall_x(-11, -11, 11, top=CT, ext=(False, False))
     for x, a_w, a_e in ((-11, acc_at(SLOTS_W[3], +1), "wall_ext"), (11, "wall_ext", acc_at(SLOTS_E[0], +1))):
-        wall_y(x, 11, 14, mats=(a_w, a_e), ext=(True, True))
+        wall_y(x, 11, 14, mats=(a_w, a_e), ext=(True, True), top=L2 - SLAB)
     for x, a_w, a_e in ((-11, acc_at(SLOTS_W[3], -1), "wall_ext"), (11, "wall_ext", acc_at(SLOTS_E[0], -1))):
-        wall_y(x, -14, -11, mats=(a_w, a_e), ext=(True, True))
-    for k in range(-4, 5, 2):       # skylight frame: throws a grid of shadow
-        props.box(k - 0.06, -4, H_COURT - 0.05, k + 0.06, 4, H_COURT + 0.25, "white")
-        props.box(-4, k - 0.06, H_COURT - 0.05, 4, k + 0.06, H_COURT + 0.25, "white")
-    glass.rect_down(-4, -4, 4, 4, H_COURT + 0.1, "glass")
-    for (x0, y0, x1, y1) in ((-11 + T / 2, -11 + T / 2, 11 - T / 2, -11 + T / 2 + 0.03), (-11 + T / 2, 11 - T / 2 - 0.03, 11 - T / 2, 11 - T / 2),
-                             (-11 + T / 2, -11 + T / 2, -11 + T / 2 + 0.03, 11 - T / 2), (11 - T / 2 - 0.03, -11 + T / 2, 11 - T / 2, 11 - T / 2)):
-        props.box(x0, y0, H_CON + 0.5, x1, y1, H_CON + 0.75, "trim")
-    for (px, py) in ((-7.5, -7.5), (7.5, -7.5), (-7.5, 7.5), (7.5, 7.5), (0, -7.5), (0, 7.5), (-7.5, 0), (7.5, 0)):
-        troffer(px, py, H_COURT, 1.2, 1.2)
+        wall_y(x, -14, -11, mats=(a_w, a_e), ext=(True, True), top=L2 - SLAB)
+    # the upper walkway runs right round the court
+    e, yi, R = T / 2, 5 - GAL, 11 - T / 2
+    ri = R - GAL
+    walkway(-R, ri, R, R)                                                      # north
+    walkway(-R, -R, -2.0, -ri); walkway(2.0, -R, R, -ri)                          # south, either side of the lift
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            walkway(min(sx * ri, sx * R), min(sy * yi, sy * ri), max(sx * ri, sx * R), max(sy * yi, sy * ri))
+    railing((-ri, ri), (ri, ri), L2)
+    railing((-ri, -ri), (-2.0, -ri), L2); railing((2.0, -ri), (ri, -ri), L2)
+    railing((-2.0, -ri), (-2.0, -R), L2); railing((2.0, -ri), (2.0, -R), L2)
+    for sx in (-1, 1):
+        railing((sx * ri, yi), (sx * ri, ri), L2); railing((sx * ri, -ri), (sx * ri, -yi), L2)
+    for (px, py) in ((-ri, -ri), (ri, -ri), (-ri, ri), (ri, ri)):
+        column(px - 0.05 * (1 if px > 0 else -1), py - 0.05 * (1 if py > 0 else -1))
+    for k in (-8.75, -4.5, 4.5, 8.75):
+        truss(k, -R, R, H_ROOF, depth=1.2)
+    for (hx, hy) in ((-7.4, -7.4), (7.4, -7.4), (-7.4, 7.4), (7.4, 7.4), (0, -7.4), (0, 7.4), (-7.4, 0), (7.4, 0)):
+        highbay(hx, hy, H_ROOF - 1.55)
+    for sy in (-1, 1):
+        props.box(-4.5, sy * 0.07 - 0.05, H_ROOF + 0.35, 4.5, sy * 0.07 + 0.05, H_ROOF + 0.55, "white")      # the beam the chandelier hangs from
+    chandelier(0, 0, H_ROOF + 0.35)
+    # the lift's glass shaft, up to the upper floor and beyond
+    for (lx, ly) in ((-1.45, -7.95), (1.45, -7.95), (-1.45, -10.85), (1.45, -10.85)):
+        props.box(lx - 0.05, ly - 0.05, 2.7, lx + 0.05, ly + 0.05, H_ROOF - 1.3, "chrome", skip="z-")
+    for lz in (L2 - 0.2, L2 + 2.6, H_ROOF - 1.35):
+        props.box(-1.5, -8.0, lz, 1.5, -7.9, lz + 0.1, "chrome"); props.box(-1.5, -8.0, lz, -1.4, -10.85, lz + 0.1, "chrome"); props.box(1.4, -8.0, lz, 1.5, -10.85, lz + 0.1, "chrome")
+    glass.vquad((-1.45, -7.95), (1.45, -7.95), 2.75, H_ROOF - 1.3, "rail_glass", two_sided=True)
+    glass.vquad((-1.45, -10.85), (-1.45, -7.95), 2.75, H_ROOF - 1.3, "rail_glass", two_sided=True)
+    glass.vquad((1.45, -7.95), (1.45, -10.85), 2.75, H_ROOF - 1.3, "rail_glass", two_sided=True)
     fountain()
-    for (px, py) in ((-8.8, -8.8), (8.8, -8.8), (-8.8, 8.8), (8.8, 8.8)):
+    for (px, py) in ((-6.4, -6.4), (6.4, -6.4), (-6.4, 6.4), (6.4, 6.4)):
         planter(px, py, 0.8, tall=True)
     bench(-6.2, 0, "y"); bench(6.2, 0, "y"); bench(0, 6.2, "x")
-    z.set_probe(0, -5.5, 1.6, box=(-11, -11, 0, 11, 11, H_COURT))
+    z.set_probe(0, -5.5, 1.6, box=(-11, -11, 0, 11, 11, H_ROOF))
     # the glass lift stands against the south wall, doors facing the fountain
     info["lift"] = {"p": z.P(0, -9.4), "yaw": 0.0}
     info["fountain"] = {"p": z.P(0, 0), "r": 2.8, "y": 0.43}
@@ -384,7 +573,11 @@ def build_mall():
     arms["cw"].use()
     person("walk", "woman_a", path=[(-43, -3.3), (-13.5, -3.3)])
     person("walk", "man_b", path=[(-14, 3.4), (-30, 3.4), (-30, 2.6), (-14, 2.6)])
-    person("sit", "man_a", -20.0, 2.5, math.pi / 2 * 3, bench=1)
+    person("sit", "man_a", -24.1, 1.75, math.pi / 2 * 3, bench=1)
+    # people upstairs, at the rail, where you cannot go
+    person("idle", "woman_b", -36.0, 5 - GAL + 0.45, -math.pi / 2, h=L2)
+    person("idle", "man_b", -18.5, -(5 - GAL + 0.45), math.pi / 2, h=L2)
+    person("walk", "woman_a", path=[(-44, 4.0), (-13, 4.0)], h=L2)
     shop_zone[-1].use()
     person("browse", "woman_b", -43.9, 12.9, math.pi / 2)            # in the clothing store, at the back wall
     person("walk", "man_a", path=[(-39.4, 7.0), (-39.4, 12.4)], pause=4.0)

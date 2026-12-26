@@ -109,8 +109,10 @@ a reflection probe for each room, and exports:
 | `assets/world.json` | zones, colliders, signs, where the people are, the paths things move on |
 
     pip install bpy pillow numpy
+    python3 tools/get_scans.py          # the scanned floors and walls, from Poly Haven
+    python3 tools/make_water.py         # sea-surface maps for the wave and the sea
     cd blender
-    python3 build_mall.py --res 4096 --samples 32 --prop-samples 96
+    python3 build_mall.py --res 4096 --samples 48 --prop-samples 96
     #   --only mall,lift,hall,esc,upper,bath,hosp,shore,school    build some clusters only
     #   --no-bake                                                  geometry only, in seconds
     #   --fio /path/to/Fio                                         where the prop library is
@@ -178,6 +180,13 @@ mixes the sound.
   period props (chairs, clocks, signs, plants and the like), a curtain texture
   and the ambient sound samples in `assets/audio/` are taken from its asset
   packs and converted. The licence is in `licenses/Fio-LICENSE.txt`.
+- **Poly Haven** (polyhaven.com), CC0: the mall's marble and granite floor tiles, terrazzo,
+  painted plaster, stucco, wood, sand, asphalt and concrete are photographic scans from its
+  texture library, recoloured for this mall; `assets/sky.hdr` is its sky panorama
+  "Kloofendal 48d Partly Cloudy (Pure Sky)".
+- The mall's architecture (two storeys round an open middle, white walls, a bare trussed
+  roof with peaked skylights, a chandelier in the centre court) is modelled on the
+  Crystal Mall in Waterford, Connecticut. No shop in the game is a real one.
 - **Godot Engine** (godotengine.org), MIT licence: the desktop version runs on it.
 - **three.js** (threejs.org), MIT licence, in `vendor/three/`.
 - The ACES tone-mapping fit is Stephen Hill's.

@@ -46,6 +46,10 @@ var sun_dir := Vector3.UP
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
+var wave_mat: ShaderMaterial
+var sky_pano: Texture2D
+var sky_turn := 0.0
+const SKY_SUN_U := 0.595          # where the sun is in assets/sky.hdr, as a fraction of the way across it
 var ocean: ShaderMaterial
 var waters: Array[ShaderMaterial] = []
 var mirror_sheets: Array[MeshInstance3D] = []
@@ -72,6 +76,8 @@ func load_all(on_progress: Callable) -> void:
 	if FileAccess.file_exists("res://assets/lights.json"):
 		lights = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lights.json"))
 	sun_dir = Vector3(data.sun[0], data.sun[1], data.sun[2]).normalized()
+	sky_pano = load("res://assets/sky.hdr")
+	sky_turn = (SKY_SUN_U - 0.5) * TAU - atan2(sun_dir.x, -sun_dir.z)
 	var sea: Dictionary = data.shore.sea
 	var fo: Dictionary = data.mall.fountain
 	RenderingServer.global_shader_parameter_set("shore", Vector4(sea.z0, sea.level, sea.a, sea.b))
@@ -362,15 +368,15 @@ func _convert(src: BaseMaterial3D, part: String, z: Zone) -> Material:
 		return ocean
 	if mname == "sand":
 		return surface_material(src, "live", { "shore": true, "macro": 0.16, "detail": Vector4(0.05, 0.0, 0.0035, 7), "roughness": 1.0 })
-	if mname == "wave" and src.albedo_texture != null:
-		return _wave_material(src.albedo_texture)
+	if mname == "wave":
+		return _wave_material()
 	var key := "far|" + mname
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.resource_name = mname
 		m.shader = load("res://native/shaders/far.gdshader")
 		var c := src.albedo_color.srgb_to_linear()
-		m.set_shader_parameter("color", Vector3(c.r, c.g, c.b) * 1.9)
+		m.set_shader_parameter("color", Vector3(c.r, c.g, c.b) * (1.15 if mname == "sand" else 1.9))
 		if src.albedo_texture != null:
 			m.set_shader_parameter("use_tex", true)
 			m.set_shader_parameter("tex", src.albedo_texture)
@@ -425,6 +431,7 @@ func _water_material(kind: String, live: bool) -> ShaderMaterial:
 	m.shader = load("res://native/shaders/water.gdshader")
 	var is_ocean := kind == "ocean"
 	m.set_shader_parameter("kind", 0.0 if is_ocean else 1.0)
+	m.set_shader_parameter("water_n", load("res://assets/water_n.png"))
 	m.set_shader_parameter("live", live)
 	m.set_shader_parameter("sun_dir", sun_dir)
 	m.set_shader_parameter("sun_color", Vector3(1.0, 0.90, 0.74) * 7.0 if is_ocean else Vector3.ZERO)
@@ -439,13 +446,26 @@ func _water_material(kind: String, live: bool) -> ShaderMaterial:
 	return m
 
 
-func _wave_material(tex: Texture2D) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.resource_name = "wave"
-	m.shader = load("res://native/shaders/wave.gdshader")
-	m.set_shader_parameter("tex", tex)
-	m.set_shader_parameter("sun_dir", sun_dir)
-	return m
+func _wave_material() -> ShaderMaterial:
+	if wave_mat == null:
+		wave_mat = ShaderMaterial.new()
+		wave_mat.resource_name = "wave"
+		wave_mat.shader = load("res://native/shaders/wave.gdshader")
+		wave_mat.set_shader_parameter("water_n", load("res://assets/water_n.png"))
+		wave_mat.set_shader_parameter("water_f", load("res://assets/water_f.png"))
+		wave_mat.set_shader_parameter("pano", sky_pano)
+		wave_mat.set_shader_parameter("sky_turn", sky_turn)
+		wave_mat.set_shader_parameter("sun_dir", sun_dir)
+		wave_mat.set_shader_parameter("prof_len", float(data.zones.sea.get("waveLen", 640.0)))
+		wave_mat.render_priority = -8
+	return wave_mat
+
+
+## How bright the sky is, for the sky itself and for what mirrors it.
+func set_sky_gain(g: float) -> void:
+	sky_mat.set_shader_parameter("gain", g)
+	if wave_mat != null:
+		wave_mat.set_shader_parameter("sky_gain", g * 1.28)
 
 
 ## Give a free-standing object (a door, the lift's doors) the light of the place it is put in.
@@ -735,6 +755,8 @@ func _build_sky() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://native/shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("sun_dir", sun_dir)
+	sky_mat.set_shader_parameter("pano", sky_pano)
+	sky_mat.set_shader_parameter("turn", sky_turn)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_256

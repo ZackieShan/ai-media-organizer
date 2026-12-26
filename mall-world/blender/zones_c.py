@@ -236,6 +236,84 @@ def parasol(x, y, m0, m1, r=1.35, z=2.05, rise=0.38, segs=12):
                    m0 if k % 2 else m1, uvs=[(0, 0), (0, 1), (0, 0.5)], two_sided=True)
 
 
+WAVE_LEN = 0.0
+
+
+def wave_mesh():
+    """The wave: a plunging breaker as tall as a skyscraper, stopped.
+
+    Its section is drawn as a curve (foot, hollow face, the lip pitching out over it, the back), resampled evenly
+    along its length, swept along the shore and then pushed about so that no two stretches of it are alike:
+    the crest rises and falls, the lip throws further in places, and the whole skin carries swell.
+    uv = (metres along / 100, t) where t runs 0 at the foot to 1 at the tip of the lip, then on over the back.
+    Two more strips are spray: falling from the lip (t 2..3) and blown back off the crest (t 3..4)."""
+    global WAVE_LEN
+    # (y, z): the viewer stands at +y
+    pts = [(-520, 0), (-590, 6), (-640, 28), (-682, 80), (-712, 150), (-724, 220), (-718, 290), (-698, 350), (-664, 398), (-626, 424),
+           (-596, 432), (-578, 424), (-570, 409)]
+    back = [(-574, 428), (-592, 446), (-622, 452), (-662, 444), (-720, 420), (-800, 380)]
+
+    def spline(p, n):
+        p = [p[0]] + list(p) + [p[-1]]
+        out = []
+        for i in range(1, len(p) - 2):
+            p0, p1, p2, p3 = (np.array(q, float) for q in p[i - 1:i + 3])
+            for t in np.linspace(0, 1, n, endpoint=False):
+                out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+        out.append(np.array(p[-2], float))
+        return np.array(out)
+
+    def even(c, n):
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+        u = np.linspace(0, d[-1], n)
+        return np.column_stack([np.interp(u, d, c[:, 0]), np.interp(u, d, c[:, 1])]), d[-1]
+
+    face, L1 = even(spline(pts, 24), 72)
+    rear, L2_ = even(spline([pts[-1]] + back, 16), 22)
+    WAVE_LEN = L1
+    prof = np.vstack([face, rear[1:]])
+    tt = np.concatenate([np.linspace(0, 1, len(face)), 1 + np.linspace(0, L2_ / L1, len(rear))[1:]])
+    NX = 520
+    xs = np.linspace(-3600, 3600, NX + 1)
+    n_big, n_mid, n_fine, n_skin = fbm(1024, 2.6, 901), fbm(1024, 2.0, 902), fbm(1024, 1.6, 903), fbm(1024, 2.2, 904, lo=3)
+
+    def tex(a, u, v):
+        return a[(np.asarray(v * 1024).astype(int)) % 1024, (np.asarray(u * 1024).astype(int)) % 1024]
+
+    rise = 1.0 + 0.16 * (tex(n_big, xs / 5200, 0.3) - 0.5) + 0.07 * (tex(n_mid, xs / 900, 0.7) - 0.5)       # crest height along the shore
+    throw = 26.0 * (tex(n_mid, xs / 1500, 0.13) - 0.45) + 9.0 * (tex(n_fine, xs / 260, 0.6) - 0.5)            # how far the lip has pitched
+    bow = 0.00003 * xs * xs
+    P = np.zeros((NX + 1, len(prof), 3))
+    for k, ((py, pz), t) in enumerate(zip(prof, tt)):
+        up = np.clip(pz / 432.0, 0, 1)
+        lip = np.clip((min(t, 1.0) - 0.72) / 0.28, 0, 1) ** 2 if t <= 1.0 else max(0.0, 1.0 - (t - 1.0) * 5.0)
+        P[:, k, 0] = xs
+        P[:, k, 1] = py + bow + throw * lip + 18.0 * (tex(n_big, xs / 2400 + 0.21, t * 0.35) - 0.5) * up
+        P[:, k, 2] = pz * (1 + (rise - 1) * up ** 1.5)
+    # swell on the skin: pushed along the surface normal, long up the face and short across it
+    du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1)
+    nrm = np.cross(dv, du); nrm /= np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-9)
+    U, V = np.meshgrid(xs, tt * L1, indexing="ij")
+    amp = (1.2 + 7.0 * np.clip(P[..., 2] / 432.0, 0, 1) ** 1.5) * np.clip(P[..., 2] / 25.0, 0, 1)
+    skin = (tex(n_skin, U / 420, V / 1300) - 0.5) * 2.0 + (tex(n_fine, U / 130, V / 420 + 0.3) - 0.5) * 0.8
+    P += nrm * (skin * amp)[..., None]
+    P[..., 2] = np.maximum(P[..., 2], -0.6)
+    for i in range(NX):
+        for k in range(len(prof) - 1):
+            q = [tuple(P[i, k]), tuple(P[i + 1, k]), tuple(P[i + 1, k + 1]), tuple(P[i, k + 1])]
+            unlit.poly(q, "wave", uvs=[(xs[i] / 100, tt[k]), (xs[i + 1] / 100, tt[k]), (xs[i + 1] / 100, tt[k + 1]), (xs[i], tt[k + 1]) if False else (xs[i] / 100, tt[k + 1])], smooth=True)
+    # spray: a curtain falling from the lip, and spindrift torn back off the crest
+    tip = P[:, len(face) - 1]
+    top = P[:, len(face) - 1 + int(np.argmax(rear[1:, 1]))]
+    for i in range(NX):
+        for (edge, d0, d1, t0) in ((tip, (0, 4.0, -2.0), (0, 16.0, -70.0), 2.0), (top, (0, -2.0, 1.0), (0, -70.0, 34.0), 3.0)):
+            a, b = edge[i], edge[i + 1]
+            la, lb = 0.55 + 0.9 * tex(n_fine, xs[i] / 330, t0 * 0.21), 0.55 + 0.9 * tex(n_fine, xs[i + 1] / 330, t0 * 0.21)
+            q = [(a[0], a[1] + d0[1], a[2] + d0[2]), (b[0], b[1] + d0[1], b[2] + d0[2]),
+                 (b[0], b[1] + d1[1] * lb, b[2] + d1[2] * lb), (a[0], a[1] + d1[1] * la, a[2] + d1[2] * la)]
+            unlit.poly(q, "wave", uvs=[(xs[i] / 100, t0), (xs[i + 1] / 100, t0), (xs[i + 1] / 100, t0 + 0.999), (xs[i] / 100, t0 + 0.999)], smooth=True, two_sided=False)
+
+
 def build_shore():
     ox, oy = SHORE
     off = (ox, oy, 0)
@@ -248,16 +326,8 @@ def build_shore():
         for xa in range(-2600, 2600, 650):
             unlit.poly([(xa, SEA_Y0 - c, -seabed(c)), (xa + 650, SEA_Y0 - c, -seabed(c)), (xa + 650, SEA_Y0 - a, -seabed(a)), (xa, SEA_Y0 - a, -seabed(a))], "sand", smooth=True)
     unlit.rect_up(-4500, -4500, 4500, SEA_Y0 + 0.5, -SEA_LEVEL, "ocean", chunk=20000)
-    prof = [(0, -640), (40, -668), (110, -700), (200, -722), (290, -716), (360, -690), (410, -650), (432, -612), (424, -592)]      # (height, y)
-    NW = 20
-    for i in range(NW):
-        xa, xb = -3600 + 7200 * i / NW, -3600 + 7200 * (i + 1) / NW
-        ca, cb = 0.00003 * xa * xa, 0.00003 * xb * xb
-        for k in range(len(prof) - 1):
-            (z0, y0), (z1, y1) = prof[k], prof[k + 1]
-            v0, v1 = k / (len(prof) - 1), (k + 1) / (len(prof) - 1)
-            unlit.poly([(xa, y0 + ca, z0), (xb, y0 + cb, z0), (xb, y1 + cb, z1), (xa, y1 + ca, z1)], "wave",
-                       uvs=[(i * 0.5, v0), ((i + 1) * 0.5, v0), ((i + 1) * 0.5, v1), (i * 0.5, v1)], smooth=True)
+    wave_mesh()
+    sea.meta["waveLen"] = round(WAVE_LEN, 2)
     sea.set_probe(0, -22, 2.5)
 
     b = Zone("beach", atlas="E", off=off, cluster="shore")

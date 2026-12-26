@@ -84,6 +84,9 @@ var _fade_v := 1.0
 var _fade_target := 1.0
 var _fade_rate := 1.0
 var _fade_color := Color.BLACK
+## The picture is clean: what grain is left only breaks up banding in the dark. (The stages still say how grainy each
+## place was meant to be; this scales them all.)
+const GRAIN := 0.10
 var _grade := { "exposure": 1.0, "fog": Color(0.5, 0.5, 0.5), "density": 0.004, "tint": Color(1, 1, 1), "bloom": 0.55, "grain": 0.055, "sat": 0.92, "warp": 0.0, "haze": 1.0 }
 var _now := { "exposure": 1.0, "density": 0.004, "bloom": 0.55, "grain": 0.055, "sat": 0.92, "warp": 0.0, "haze": 1.0, "fog": Color(0.5, 0.5, 0.5), "tint": Color(1, 1, 1) }
 var _mem_at := 0.0
@@ -312,7 +315,7 @@ func _update_grade(dt: float) -> void:
 	var tint: Color = _now.tint
 	p.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	p.set_shader_parameter("sat", _now.sat)
-	p.set_shader_parameter("grain", _now.grain)
+	p.set_shader_parameter("grain", _now.grain * GRAIN)
 	p.set_shader_parameter("warp", _now.warp)
 	p.set_shader_parameter("fade", Color(_fade_color.r, _fade_color.g, _fade_color.b, _fade_v))
 	p.set_shader_parameter("time", time)
@@ -509,7 +512,7 @@ func _show_stage_zones(st: Dictionary) -> void:
 func _apply_stage_sky(st: Dictionary) -> void:
 	var outdoors: bool = st.get("shadows", false)
 	world.sun.visible = outdoors or st.get("mirror", "") == "sea"
-	world.sky_mat.set_shader_parameter("gain", 1.25 * st.get("sky_gain", 1.0))
+	world.set_sky_gain(1.25 * st.get("sky_gain", 1.0))
 	# indoors the sky lights nothing: the room's own probe is all the light there is on what moves
 	world.env.ambient_light_energy = 1.0 if world.sun.visible else 0.0
 	world.env.ambient_light_sky_contribution = 1.0 if world.sun.visible else 0.0

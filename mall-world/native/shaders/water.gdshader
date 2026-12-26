@@ -7,6 +7,7 @@ uniform float kind = 0.0;                    // 0 the sea, 1 the fountain
 uniform bool live = true;
 uniform bool mirror_on = false;
 uniform sampler2D mirror_tex : filter_linear, repeat_disable;
+uniform sampler2D water_n : filter_linear_mipmap_anisotropic, repeat_enable;      // an ocean-spectrum surface (tools/make_water.py)
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_color = vec3(0.0);
 uniform vec3 deep = vec3(0.012, 0.065, 0.085);
@@ -45,8 +46,16 @@ void fragment() {
 	float dist = length(V);
 	V /= dist;
 	bool is_pool = kind > 0.5;
-	vec2 g = is_pool ? slope(v_world.xz * 6.0, dream_time * 1.1) * 0.45 : slope(v_world.xz, dream_time * 0.5);
-	g /= 1.0 + dist * 0.012;
+	vec2 g;
+	if (is_pool) {
+		g = slope(v_world.xz * 6.0, dream_time * 1.1) * 0.45 / (1.0 + dist * 0.012);
+	} else {
+		// the sea: real swell, three sizes of it drifting across one another
+		vec2 w1 = texture(water_n, v_world.xz / 37.0 + vec2(0.004, 0.006) * dream_time).rg * 2.0 - 1.0;
+		vec2 w2 = texture(water_n, v_world.xz / 9.7 - vec2(0.013, 0.008) * dream_time + 0.31).rg * 2.0 - 1.0;
+		vec2 w3 = texture(water_n, v_world.xz / 151.0 + vec2(0.0015, -0.001) * dream_time + 0.67).rg * 2.0 - 1.0;
+		g = (w1 * 0.55 + w2 * 0.35 / (1.0 + dist * 0.02) + w3 * 0.5) * 0.24;
+	}
 	vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
 	float F = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
 	// the world above, in the water (the mirror camera's picture is upside down)

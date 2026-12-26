@@ -474,6 +474,52 @@ def texture(name, tset):
             TEX[name][k] = make_image(name if k == "albedo" else name + "_" + k, a)
 
 
+SCANS = os.path.join(CACHE, "ph")
+
+
+def scan(name, to=None, sat=1.0, rough=None, rough_gain=1.0, bump=1.0, contrast=1.0):
+    """A photographed surface from Poly Haven (CC0; tools/get_scans.py fetches them): colour, roughness, normal.
+
+    to = mean colour to bring the scan to (its pattern is kept); rough = mean roughness to bring it to."""
+    from PIL import Image
+
+    def load(kind):
+        path = os.path.join(SCANS, "%s_%s.jpg" % (name, kind))
+        if not os.path.exists(path):
+            return None
+        return np.asarray(Image.open(path).convert("RGB"), np.float32) / 255.0
+
+    d = load("diff")
+    if d is None:
+        raise SystemExit("scan %s is missing: run python3 tools/get_scans.py" % name)
+    lin = np.where(d <= 0.04045, d / 12.92, ((d + 0.055) / 1.055) ** 2.4)
+    if to is not None:
+        lum = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        lin = lum[..., None] + (lin - lum[..., None]) * sat
+        mean = lin.reshape(-1, 3).mean(0)
+        if sat == 0.0:
+            mean = np.full(3, lum.mean(), np.float32)
+        rel = lin / np.maximum(mean, 1e-4)
+        rel = 1.0 + (rel - 1.0) * contrast
+        lin = np.clip(rel * np.array(to, np.float32), 0, 1)
+    out = {"albedo": np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(np.maximum(lin, 0), 1 / 2.4) - 0.055)}
+    r = load("rough")
+    if r is not None:
+        r = r[..., 0]
+        if rough is not None:
+            r = rough + (r - r.mean()) * rough_gain
+        out["rough"] = np.clip(r, 0.03, 1.0)
+    n = load("nor")
+    if n is not None:
+        if bump != 1.0:
+            v = n * 2.0 - 1.0
+            v[..., :2] *= bump
+            v /= np.linalg.norm(v, axis=2, keepdims=True)
+            n = v * 0.5 + 0.5
+        out["normal"] = n
+    return out
+
+
 # --------------------------------------------------------------------------
 # materials
 # --------------------------------------------------------------------------
