@@ -720,7 +720,12 @@ func _reward_voyage() -> PackedStringArray:
 			var raid: BoatPart = tuning.parts.get(tuning.cred_rank_gifts[rank]) as BoatPart if rank < tuning.cred_rank_gifts.size() else null
 			if raid != null:
 				Pocket.give(raid)
-				told.append("You may raid the kitchen for %s now." % Pocket.some(raid, 2).trim_prefix("2 "))
+				told.append("You may raid the kitchen for %s now." % Pocket.some(raid, 2).trim_prefix("2 ").trim_prefix("sheets of "))
+		# How far off the next rank is, when there is room to say so.
+		var to_go: int = player.to_next_rank(tuning)
+		if to_go > 0 and told.size() <= 1 and Profile.rank_index(player.cred, tuning) == rank_before:
+			var next: String = tuning.cred_ranks[rank_before + 1]
+			told.append("%d more street cred makes you %s %s." % [to_go, Pocket.a(next), _lower_first(next)])
 	if first_time and built != null:
 		player.cleared[gutter_index] = true
 		if player.cleared_count(tuning.gutters.size()) >= tuning.gutters.size():

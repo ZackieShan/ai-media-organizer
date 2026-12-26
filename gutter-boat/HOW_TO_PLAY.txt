@@ -1,0 +1,112 @@
+RAINY DAY REGATTA CLUB - test build (Windows, 64-bit)
+
+Run RainyDayRegattaClub.exe. Nothing to install. Windows may warn
+that the program is from an unknown publisher, because it is not
+signed: choose "More info", then "Run anyway".
+
+It needs a graphics card with up-to-date drivers (the water is
+simulated on the graphics card). It runs fullscreen, and the pointer
+is big and cannot leave the window. Esc is the way out: keep playing,
+go back to the club, or hold the button to stop.
+
+YOU NEVER STEER. You are a kid crouched beside the gutter. You can
+blow on the boat, or change the water's path by putting things in it.
+
+WHO IS PLAYING
+  The first time, the game asks your name. Everyone who plays has a
+  book of their own: street cred, the gutters they have opened, the
+  parts they own, the boat on their bench and their hall of fame.
+  It is saved after every run. The Players tile adds or switches.
+
+THE FRONT PAGE
+  Sail            put the boat on your bench in the water
+  Build           go to the build bench
+  Gutters         pick a street you have opened (there are ten)
+  Hall of fame    the puddle where the boats you kept are floating
+  Make a gutter   design your own. Opens when you have cleared all ten
+  Players         add a player, or switch
+  Dark            switch the pages to the dark theme
+
+AT THE BENCH
+  Pictures along the bottom   pick a part. "More parts" turns the page
+  "Tie with" row              pick what it is tied or glued on with
+  Press on the green mat      set the part down (a ghost shows where)
+  Drag a part                 move it
+  Turn it / Turn it back      turn the part you last touched
+                              (also the mouse wheel, or Q and E)
+  Put it back                 back in your pocket (also Delete, or
+                              drag it off the mat)
+  Turn left / Turn right      turn the mat round (also arrows)
+  From the side               look at the boat side on
+  Click a red outline         replace a part lost on the last run
+  Launch, or Space            put the boat in the water
+  Keep it                     name the boat and float it in your
+                              hall of fame
+  Paper boat, or P            fold a paper boat and launch that
+  The arrow on the mat points to the front of the boat.
+
+IN THE GUTTER
+  Press and drag           blow, from where you press toward where you drag
+  Click the water          set a rock down (12 rocks). A see-through
+                           rock shows where. Click a rock to pick it up
+  R                        gather all your rocks
+  Click a part with a tag  pick it out of the water. It is yours to keep
+  Click the leaf dam       pull it apart
+  Click the fire hydrant   open or shut it
+  Click a stranded boat, or N   lift it back in (it costs you)
+  Space                    back to the bench
+
+STREET CRED
+  Get a boat to the storm drain and you earn street cred: more for a
+  longer or harder street, more for arriving in one piece, less for
+  every time you lifted it back in. Cred makes your rank, from Puddle
+  jumper up to Admiral of the gutter, and each rank lets you raid the
+  kitchen for something new to try.
+
+PARTS
+  Twigs, matchsticks, lolly sticks, bottle caps, leaves and paper come
+  by the pocketful every day. Everything else you have only as many of
+  as you have won or found, and one that floats away is gone.
+  Some are uncommon, some rare, a couple super rare.
+  Reach a storm drain for the first time to win that street's prize.
+  Two parts are caught somewhere down every gutter. Sail past one or
+  click it to keep it.
+
+TRY IT AND SEE
+  Some things do not stay as they are in water: paper, tissue paper,
+  an ice cube, a sugar cube, a sponge, a sliver of soap, a foil dish.
+  Put one on a boat and watch. The report says what happened to it
+  and why.
+
+THE HALL OF FAME
+  Every boat you keep floats in a puddle with its name over it.
+  Click one to see what it has done. Sail it again, take it back to
+  the bench, rename it, or hold the button to scrap it for its parts.
+
+THINGS HAPPEN
+  Cars, waves from a bucket upstream, cloudbursts, gusts that throw
+  twigs in, a ball off the road, a duck, the hydrant letting go,
+  somebody else's paper boat to race, leaves coming down, thunder,
+  hail, a bottle, a lost flip flop, the sun coming out.
+  Which and when is chance. A line on the screen says what has started.
+
+THE TEN GUTTERS
+  Reach the storm drain at the bottom to open the next one.
+   1 Our street             6 The school road
+   2 The back alley         7 Under the side street (a tunnel)
+   3 The park road          8 Stair street (five waterfalls)
+   4 The hill               9 The flood
+   5 The bottom road       10 The storm of the year
+  [ and ]                  jump to any of them straight away
+
+MAKE A GUTTER
+  Pick how long, how steep, the bends, where and the rain.
+  Press a thing to put it in. Drag it to move it. Press it again or
+  drag it out to take it away. Then press "Sail it".
+
+FOR FEELING OUT THE WATER
+  Up / Down                step the storm up or down and hold it
+  T                        hold the storm clock, or let it run
+  F1                       show the flow arrows
+  F3                       show the numbers
+  F11                      fullscreen on or off

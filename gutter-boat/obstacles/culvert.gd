@@ -63,9 +63,13 @@ func reach_downstream() -> float:
 func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 	if along < 0.0 or along > tuning.culvert_length:
 		return
-	# The outer wall stands in the water. Inside, the floor is cast smooth.
-	if offset >= tuning.culvert_width and offset <= tuning.culvert_width + WALL + 0.02:
+	# The outer wall stands in the water, and so does the ramp down to the
+	# road: what runs down the road has to go round. Inside, the floor is cast smooth.
+	var outer: float = tuning.culvert_width + WALL
+	if offset >= tuning.culvert_width and offset <= outer + 0.02:
 		cell.rise += tuning.culvert_height
+	elif offset > outer and offset < outer + RAMP:
+		cell.rise += (tuning.culvert_height + SLAB) * (1.0 - (offset - outer) / RAMP)
 	elif offset < tuning.culvert_width:
 		cell.roughness = minf(cell.roughness, 0.013)
 

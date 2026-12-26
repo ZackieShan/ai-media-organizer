@@ -157,6 +157,9 @@ func _draw() -> void:
 	var font: Font = Style.sans(600.0)
 	var says: String = holding_text if hold and _fill > 0.02 and _fill < 1.0 else text
 	var wide_words: float = font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	if not caption.is_empty():
+		# The words and the line under them sit in the middle together.
+		wide_words = maxf(wide_words, font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x)
 	var left: float = -wide_words * 0.5
 	if picture.is_valid():
 		var room: float = size.y * 0.62

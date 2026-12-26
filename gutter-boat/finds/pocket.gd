@@ -125,4 +125,7 @@ static func some(kind: BoatPart, count: int = -1) -> String:
 	var many: int = kind.pocket if count < 0 else count
 	if many == 1:
 		return "%s %s" % [a(name), name]
+	# Paper comes in sheets, not in papers.
+	if name.ends_with("paper"):
+		return "%d sheets of %s" % [many, name]
 	return "%d %s" % [many, name + ("es" if name.ends_with("s") else "s")]

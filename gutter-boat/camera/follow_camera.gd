@@ -97,8 +97,11 @@ func _place() -> void:
 func _in_tunnel() -> bool:
 	if tunnel.y <= tunnel.x or not is_instance_valid(_target):
 		return false
-	var along: float = street.to_course(_target.get_global_transform_interpolated().origin).x
-	return along > tunnel.x - 0.25 and along < tunnel.y + tuning.culvert_trail * 0.8
+	var where: Vector2 = street.to_course(_target.get_global_transform_interpolated().origin)
+	# A boat washed out onto the road goes round the outside, in the daylight.
+	if where.y > tunnel.z * 2.0 + 0.04:
+		return false
+	return where.x > tunnel.x - 0.25 and where.x < tunnel.y + tuning.culvert_trail * 0.8
 
 
 ## A real lens this close to something this small cannot hold the far end

@@ -1,11 +1,14 @@
 # Rainy Day Regatta Club
 
-A kid sails homemade boats down a rain gutter. Five streets and a storm
+A kid sails homemade boats down a rain gutter. Ten streets and a storm
 over each, a pocketful of twigs, matchsticks and bottle caps to build a
 boat from, a lungful of air and a pocket of rocks, on water that is really
 simulated. You build a boat, sail it, see what the gutter did to it, mend it
-and go again. You win new parts, find others caught in the gutter, and can
-make a gutter of your own.
+and go again. You earn street cred, win new parts, find others caught in
+the gutter, try out things that do not stay as they are once they are wet,
+keep your best boats afloat in a puddle, and once you have cleared every
+street you can make a gutter of your own. Every player has a book of their
+own that is kept between sessions.
 
 The folder is still called `gutter-boat`.
 
@@ -29,7 +32,8 @@ first time). From the command line, with the templates installed:
 
     godot --headless --path . --export-release "Windows Desktop" build/RainyDayRegattaClub.exe
 
-`build/` is not kept in git.
+`build/` is not kept in git. `HOW_TO_PLAY.txt` in this folder is a one-page
+sheet to hand over with the build.
 
 ## Controls
 
@@ -61,24 +65,27 @@ At the build bench:
 
 | Input | What it does |
 | --- | --- |
-| The pictures along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket. A kind you have not won or found yet is greyed out |
+| The pictures along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket, and its rarity if it is not common. Kinds you have never had share one greyed button. With more kinds than fit in two rows, More parts turns the page |
 | The Tie with row | Pick what parts are tied or stuck on with. Each shows how many lashings' worth is left |
-| Move over the cardboard | A ghost of the part shows where it would go |
-| Press on the cardboard | Set one down |
+| Move over the cutting mat | A ghost of the part shows where it would go |
+| Press on the mat | Set one down |
 | Drag a part | Move it. It comes to the top of the pile, and is tied on afresh with whatever is picked |
 | Turn it, Turn it back, or the mouse wheel, or Q and E | Turn the part last touched an eighth of a turn |
-| Put it back, or Delete, or drag it off the cardboard | Put it back in your pocket |
-| Turn left, Turn right, or the arrow keys | Turn the cardboard round to see the boat from another side |
+| Put it back, or Delete, or drag it off the mat | Put it back in your pocket |
+| Turn left, Turn right, or the arrow keys | Turn the mat round to see the boat from another side |
 | From the side | Tip the view down to look at the boat side on, and back |
 | Click a red outline | Put a new part where one was lost |
 | Space, or Launch | Put the boat in the water |
+| Keep it | Name the boat and put it in your hall of fame (see The hall of fame) |
 | P, or Paper boat | Fold a paper boat and launch that |
-| Start again | Clear the cardboard |
+| Start again | Clear the mat |
 | Club | Go to the front page |
 
-The front of the boat is marked on the cardboard with an arrow. One line
-at the bottom says what to do next, and a tag by the heading says whether
-the boat will float.
+The boat is built on a green cutting mat with a centimetre grid, dark
+enough that pale twigs, paper and string all stand out against it. The
+front of the boat is marked on it with an arrow. One line at the bottom
+says what to do next, and a tag by the heading says whether the boat will
+float.
 
 | Key | What it does |
 | --- | --- |
@@ -136,9 +143,9 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are five gutters to work through. Getting a boat to the storm drain
+There are ten gutters to work through. Getting a boat to the storm drain
 at the bottom of one opens the next, and you carry the boat on your bench
-from one to the other. What is open is kept until you close the game.
+from one to the other. What is open is written in your player's book.
 
 | | Gutter | Length | Fall | Where it is | What it is like |
 | --- | --- | --- | --- | --- | --- |
@@ -147,21 +154,61 @@ from one to the other. What is open is kept until you close the game.
 | 3 | The park road | 64 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
 | 4 | The hill | 52 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
 | 5 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
+| 6 | The school road | 47 m | 2.6% | Houses, at home time | A car every eight to sixteen seconds, twice as much junk as our street, and the things that happen lean toward what kids drop: balls, bottles, a flip flop, somebody else's paper boat. A leaf dam two thirds of the way down |
+| 7 | Under the side street | 35 m | 3.1% | Houses, and a side street that crosses the gutter | The gutter goes through a six metre concrete box under the crossing. It is dark in there, the rain and the wind stay out, the water is squeezed between two walls, and the roof is 20 cm up: a tall mast will not fit. The game follows the boat through from behind |
+| 8 | Stair street | 41 m | 8% | Houses on the steepest street in town | The street goes down in steps. Five 8 cm waterfalls six metres apart, each with a pool above it and white water at its foot, on a slope steeper than the hill |
+| 9 | The flood | 44 m | 1.9% | The main road, under water | Half as deep again as anywhere else in a downpour, with more running in off the road. A hydrant, a burst main, a hose and a big pipe add to it, the leaves dam it right across, and a car comes by every six to twelve seconds |
+| 10 | The storm of the year | 73 m | 4.5% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
 
 A gutter is data: an entry under Gutters in the tuning resource, with a
 name, a path for the curb to follow, the tuning numbers that are different
 on that street and a list of things that street does not have. Anything in
 the tuning resource can be different on one street: where each thing is,
 how wide the road and the lawns are, how long the storm, how often the
-cars, how hard the wind, the colour of the sky and whether the lamps are
-lit. A new gutter is a new entry there.
+cars, how hard the wind, the colour of the sky, whether the lamps are
+lit, and how likely each thing that happens is. A new gutter is a new
+entry there.
 
 Three numbers decide what a street is. The path sets its length and how
 steep it is at each point, and the water is simulated over all of it, so a
 street twice as long costs twice as much to run. `setting` (under Street
 scenery) picks what stands along it: `houses`, `alley` or `park`. The
-after-dark street is the houses setting with its own sky, sun and lamp
+after-dark streets are the houses setting with their own sky, sun and lamp
 numbers, nothing more.
+
+Two things a street can have that are not on our street:
+
+- **A culvert** (`culvert_distance`, `culvert_length`, `culvert_width`,
+  `culvert_height` under Culvert). With a length above zero, a concrete
+  box covers the gutter there with a slab over it and a ramp down to the
+  road. To the water it is a wall standing out from the curb and a ramp
+  the road water has to go round. To a boat it is a low roof and two
+  walls. The wind does not blow inside it (a tenth of a draught along it
+  is all), the rain is not drawn while the camera is under it, and there
+  is no sky light in it: an interior reflection probe gives it the dim
+  light that comes in at the two ends. Half way along, a grate lets a
+  shaft of light and a curtain of drips down, and something with two
+  small eyes watches from the ledge.
+- **Steps** (`step_distances`, `step_drop`, `step_approach_length` under
+  Driveway dip). Each is a drop like the driveway's: a hump that the
+  water pools on, then a short waterfall. The street's own shape is
+  built with them in, so the water, the curb and the collision all agree.
+
+## The storm drain
+
+The drain at the bottom of every street is a real opening in the curb.
+There is a cast iron hood over the mouth with its bolts, a studded plate
+and a round lid in the sidewalk, "DRAINS TO THE CREEK" painted beside
+them, and leaves caught at the upstream corner. Behind the mouth the
+water pours off a concrete lip in a sheet into a brick catch basin under
+the sidewalk, 60 cm down, where it stands dark and foaming and drifts to
+the pipe that carries it away. Iron rungs go down the back wall.
+
+When a boat is swallowed, the game looks on from inside the basin: the
+boat comes over the lip, drops into the water and is carried round to the
+pipe before the report comes up. The basin is lit only by the daylight
+that comes in at the mouth. How long the drop and the drift take are
+`drain_fall_time` and `drain_drift_time` under Storm drain.
 
 ## Building a boat
 
@@ -243,8 +290,23 @@ sinks is watched going under before the report comes up.
 
 ## Prizes and finds
 
-Each gutter has a prize. Get a boat you built to its storm drain and a new
-kind of part comes in your pocket every day from then on:
+Parts are not all alike. Some come by the pocketful every day and never
+run out for long. The rest are kept for good and counted: you have as
+many as you have won, found or been given, a boat on the bench or in the
+hall of fame holds the ones built into it, and one that is torn off and
+floats away is gone. Each kind has a rarity, shown on its button on the
+bench:
+
+| Rarity | Kinds | How they come |
+| --- | --- | --- |
+| Common | Twig, matchstick, lolly stick, bottle cap, leaf sail, paper, paper sail | A pocketful every day |
+| Common, from the kitchen | Tissue paper, ice cube, sugar cube, sponge, soap sliver, foil dish | A few every day, once your rank lets you raid the kitchen for them |
+| Uncommon | Cork, straw, crayon, pencil | Prizes, and the commonest finds |
+| Rare | Walnut shell, feather, jar lid, ping-pong ball | Prizes, and one find in ten or so |
+| Super rare | Balsa plank, paper parasol | Prizes, and once in a long while a find |
+
+Each gutter has a prize, won the first time a boat you built reaches its
+storm drain:
 
 | Gutter | Prize | What it is |
 | --- | --- | --- |
@@ -253,17 +315,92 @@ kind of part comes in your pocket every day from then on:
 | The park road | 4 walnut shells | A little hull, bigger than a bottle cap. Fills if a wave comes over the rim |
 | The hill | 2 feathers | A sail half as big again as a leaf at a third of the weight. Weak, and it soaks fast |
 | The bottom road | 3 balsa planks | A deck: 15 cm by 3 cm, as light as a twig and the strongest part there is |
+| The school road | 3 crayons | A wax stick. Heavier than a twig, never soaks |
+| Under the side street | 2 pencils | A long straight spar, the longest stick there is |
+| Stair street | A jar lid | A wide, shallow metal hull. Heavy, and very hard to tip |
+| The flood | 2 ping-pong balls | The most float for its weight of anything |
+| The storm of the year | A paper parasol | The biggest sail there is, made of paper, so the wet climbs it |
+
+Reaching a drain you have reached before can still bring something: more
+often than not a kid from the street gives you a part, picked by rarity.
 
 Two parts are also caught somewhere down every gutter at the start of each
 run, each with a paper tag over it. Sail within a hand's width of one, or
-click it, and it is yours for good: one more of that kind in your pocket
-every day. Kinds you have never had turn up three times as often. What you
-have won and found lasts until you close the game.
+click it, and it is yours. Kinds you have never had turn up three times as
+often. Everything you have is written in your player's book.
 
 A part is data, like a boat material: an entry under Parts in the tuning
 resource. `from_the_start` says whether it is in the pocket on the first
-day, `find_chance` how often it turns up in a gutter, and a gutter's
-`prize` names the part it gives.
+day, `comes_daily` whether it comes every day once you know it, `rarity`
+and `find_chance` how often it turns up, and a gutter's `prize` names the
+part it gives.
+
+## Players, street cred and ranks
+
+The front page asks who is playing the first time, and the Players page
+lets anyone add themselves or switch. Each player has a book of their
+own, one small file under `user://players/`, holding their street cred,
+which gutters they have opened and cleared and their best time on each,
+every part they own, the boat on their bench, their hall of fame, the
+gutter they made and which theme they like. It is written after every
+run and when the game closes.
+
+A boat that reaches the storm drain earns street cred: half a point for
+every metre of gutter, less if parts were lost on the way (a boat that
+arrives with half its parts earns three quarters), a quarter more for each
+gutter further down the list, two points off for every time it was lifted
+back in, and twenty on top the first time you clear a street. The report
+says how much the run earned and how far off the next rank is.
+
+| Street cred | Rank | You may raid the kitchen for |
+| --- | --- | --- |
+| 0 | Puddle jumper | |
+| 30 | Deck hand | Tissue paper |
+| 70 | Bosun | Ice cubes |
+| 120 | Skipper | Sugar cubes |
+| 190 | Captain | A sponge |
+| 280 | Commodore | Soap slivers |
+| 400 | Admiral of the gutter | Foil dishes |
+
+The numbers are under Street cred in the tuning resource.
+
+## Things that change in the water
+
+Some parts do not stay as they were once they are wet, and finding out
+how is the point of them. The bench asks "What will the water do to it?"
+and the report says what happened, under "Changed in the water", and what
+it means, under "What you found out".
+
+| Part | What the water does | What the report says you found out |
+| --- | --- | --- |
+| Paper, paper sail, paper parasol | It goes dark where it touches the water, the dark climbs through it, and it gets heavier and weaker as it does. Paper tied to something wet soaks from there too. The folded paper boat does the same from its waterline up | Paper drinks water. The wet climbs through it, and it gets heavy and weak |
+| Tissue paper | Soaks through in about two seconds and falls into a grey clump that weighs eight times what the sheet did | Tissue paper is made to fall apart in water |
+| Ice cube | Melts away in about forty seconds afloat, faster the faster the water is going past it, and far slower out of the water. The boat gets lighter and rides higher as it goes | Ice melts faster in moving water than in still air |
+| Sugar cube | Dissolves in about twelve seconds, quicker when stirred | Sugar dissolves. It is still there, spread through the water where you cannot see it |
+| Sponge | Takes in twelve times its weight | A sponge is mostly air. As water takes the place of the air, it gets heavy |
+| Soap sliver | Pushes the boat along from wherever it is stuck on, hardest when new, until it is used up in half a minute | Soap breaks the skin on the water behind the boat, and the skin in front pulls it along |
+| Foil dish | Floats, though foil is metal | Foil sinks as a ball but floats as a dish. Shape decides how much water it pushes aside |
+| Ping-pong ball | Holds up far more than it weighs | A ball full of air pushes aside far more water than it weighs |
+| Crayon | Nothing at all | Wax keeps water out |
+
+A part that melts or dissolves is cut loose from its lashings as it
+goes, so whatever it was holding together comes apart. These are
+numbers on the part (`wicks`, `clumps`, `melt_rate`, `melt_dry`,
+`push`, `lesson`), so a new thing to try is a new part in the tuning
+resource.
+
+## The hall of fame
+
+"Keep it" on the bench names the boat and puts it in your hall of fame:
+a puddle on the pavement where every boat you have kept floats in the
+rain with a paper name tag over it. There is room for twelve. Click one
+to see what it is made of, how many voyages it has made, how many drains
+it has reached, its best time and the street cred it has earned. From
+there you can sail it again as it is (what the gutter does to it is
+written back to it), take it to the bench to change it, rename it, or
+hold the button to scrap it. Scrapping gives back every part in it that
+is kept for good, and a boat that has reached the drain gives a bonus
+part for every two drains, three at most.
 
 ## Things that happen
 
@@ -279,6 +416,13 @@ thing, and when, is down to chance, so no two runs are the same:
 | A ball | Rolls in off the road just ahead and across the channel |
 | A duck | A rubber one, dropped in ahead |
 | The hydrant | Lets go early, for half its usual time |
+| Somebody's paper boat | Let go just behind yours, folded from coloured paper. It rides the same water, soaks like yours and goes under in the end. Race it |
+| Leaves | Seven big leaves come down on the water ahead. Enough of them make a dam |
+| Thunder | The street goes white twice, the wind arrives a second later at nearly twice what the storm could manage, and it rains a quarter harder for seven seconds. Only in heavy rain |
+| A bottle | A plastic bottle drops in behind the boat, going faster than the water |
+| Hail | Five seconds of hailstones round the boat. Each one throws up a ring, and the ones that land on the boat knock it. Only in heavy rain |
+| A flip flop | Slides in off the road ahead: a slab of foam wide enough to block half the gutter |
+| The sun | A break in the clouds: the rain eases for twelve seconds and the rainbow comes out |
 
 Each goes through the same water, wind and junk as everything else, so
 what it does to the boat is whatever that does. A short line on the HUD
@@ -288,7 +432,8 @@ its own. Things come thicker the harder it rains.
 
 ## Make a gutter
 
-The fourth tile on the front page. Pick how long the gutter is (20, 36 or
+A tile on the front page, shut until you have cleared all ten of the
+club's gutters. Pick how long the gutter is (20, 36 or
 56 m), how steep, whether it is straight, has one bend or wiggles, which
 of the club's streets it looks like, and how hard it rains. The gutter is
 drawn from above. Press a thing in the tray under it to drop it into the
@@ -301,7 +446,7 @@ bench straight into it.
 The page makes a gutter exactly like the club's own (a path, the numbers
 that differ and the things it does without), so anything a made gutter
 does, a gutter in the tuning resource can do too. What was made is kept
-until you close the game, and has its own card on the Gutters page.
+in your player's book.
 
 ## The block
 
@@ -329,10 +474,15 @@ And one thing that moves:
 | --- | --- | --- |
 | A passing car | Its near wheels fling a sheet of fast water at the gutter, more in a downpour than a drizzle, and more the closer to the curb it drives | A wave crosses the gutter, climbs the curb and falls back. It can slam a boat into the curb, wash it up onto the sidewalk, or drag it out onto the road as the wave runs back |
 
-Frogs jumping in make real rings. Junk rides the same water: twigs, drink
-cans, paper cups and lost rubber balls. A few pieces are lying about at the
-start, and the storm brings more. It bumps the boat, jams against the leaf
-dam and the tyre, and goes down the drain.
+Frogs jumping in make real rings. Junk rides the same water: twigs and
+big leaves off the trees, drink cans, paper cups, plastic bottles, juice
+cartons, lost rubber balls, a flip flop, now and then a rubber duck or a
+paper boat somebody else let go of. Each is made of a material from the
+tuning resource, so a sealed bottle rides high and rolls, a leaf weighs
+next to nothing and goes where the wind sends it, and the paper boat
+soaks and sinks. A few pieces are lying about at the start, and the storm
+brings more. It bumps the boat, jams against the leaf dam and the tyre,
+and goes down the drain.
 
 The storm changes which of these matter. In a downpour the water is deep and
 fast, a car's wave is big enough to put a boat on the sidewalk, and the

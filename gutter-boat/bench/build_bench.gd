@@ -45,6 +45,9 @@ const VIEW_STEP: float = 45.0
 @export var pointer: PointerInput
 
 ## What is on the bench.
+## How tall a button in the tray is, against a plain control.
+const TRAY_TALL: float = 1.25
+
 var design: BoatDesign = BoatDesign.new()
 ## Parts lost for good today, by kind. They are gone from the pocket.
 var spent: Dictionary[BoatPart, int] = {}
@@ -410,6 +413,7 @@ func _refresh() -> void:
 		if kind.rarity != BoatPart.Rarity.COMMON:
 			_tray[kind].caption += ", %s" % kind.rarity_word().to_lower()
 		_tray[kind].disabled = left(kind) <= 0 and kind != _tool
+	_canvas.settle_tray()
 	for tie: Binder in _tie_tray:
 		_tie_tray[tie].caption = "%d left" % (tie.supply - design.used_tie(tie))
 	var in_hand: bool = _picked >= 0 and _picked < design.count()
@@ -449,6 +453,9 @@ func _refresh() -> void:
 		_canvas.hint = "Pick a part at the bottom. Then click on the green mat."
 	elif _tool != null and left(_tool) > 0:
 		_canvas.hint = "Click on the mat to put a %s down." % _tool.display_name.to_lower()
+		# Something that will not stay as it is once it is wet. Finding out how is the fun.
+		if _tool.wicks or _tool.clumps or _tool.melt_rate > 0.0 or _tool.push > 0.0:
+			_canvas.hint += " What will the water do to it?"
 	else:
 		_canvas.hint = "Pick a part at the bottom."
 	_canvas.queue_redraw()
@@ -547,7 +554,7 @@ func _build_tray() -> void:
 		pick.toggle_mode = true
 		pick.button_group = tie_group
 		pick.tint = 4
-		pick.tall = Style.BUTTON_HEIGHT * 1.25
+		pick.tall = Style.BUTTON_HEIGHT * 1.15
 		pick.pressed.connect(func() -> void: _tie = tie)
 		_canvas.add_part(StringName("tie_%d" % tie_index), pick)
 		_tie_tray[tie] = pick
@@ -562,6 +569,18 @@ func _build_tray() -> void:
 	var sweep: UiButton = _big("Start again")
 	sweep.pressed.connect(_clear)
 	_canvas.add_part(&"clear", sweep)
+	# For when there are more kinds of part than the tray shows at once.
+	var more_parts: UiButton = UiButton.new("More parts")
+	more_parts.tall = Style.CONTROL_HEIGHT * TRAY_TALL
+	more_parts.font_size = Style.T_BODY
+	more_parts.tint = 3
+	more_parts.caption = "1 of 2"
+	more_parts.pressed.connect(func() -> void:
+		_canvas.tray_page += 1
+		_canvas.lay_out()
+	)
+	_canvas.add_child(more_parts)
+	_canvas.pager = more_parts
 
 
 ## The pictures along the bottom: one for each kind of part the kid has,
@@ -578,7 +597,7 @@ func _fill_tray() -> void:
 	for id: StringName in tuning.parts:
 		var kind: BoatPart = tuning.parts[id]
 		var pick: UiButton = UiButton.new(kind.display_name)
-		pick.tall = Style.CONTROL_HEIGHT * 1.45
+		pick.tall = Style.CONTROL_HEIGHT * TRAY_TALL
 		pick.font_size = Style.T_BODY
 		pick.tint = 1
 		if Pocket.has(kind):
@@ -599,7 +618,7 @@ func _fill_tray() -> void:
 		_tray_row.append(pick)
 	if hidden > 0:
 		var more: UiButton = UiButton.new("%d more to find" % hidden)
-		more.tall = Style.CONTROL_HEIGHT * 1.45
+		more.tall = Style.CONTROL_HEIGHT * TRAY_TALL
 		more.font_size = Style.T_BODY
 		more.caption = "Win them or spot them in the gutters"
 		more.disabled = true
@@ -706,6 +725,11 @@ class BenchCanvas:
 	var where: String = ""
 	var ties: int = 0
 	var tray: Array[UiButton] = []
+	## How many rows of the tray show at once, which page of them, and the button that turns the page.
+	const TRAY_ROWS: int = 2
+	var tray_page: int = 0
+	var pager: UiButton = null
+	var _laid_for: String = ""
 
 	var _parts: Dictionary[StringName, UiButton] = {}
 	var _blocks: Array[Control] = []
@@ -755,32 +779,63 @@ class BenchCanvas:
 		)
 
 	## Places every button, and works out where the sheets and labels go.
+	## The words on the tray, to tell when they have changed and it needs laying out again.
+	func _tray_words() -> String:
+		var words: String = ""
+		for pick: UiButton in tray:
+			words += pick.text + pick.caption + "|"
+		return words
+
+	## Lays the tray out again if what is written on it has changed size.
+	func settle_tray() -> void:
+		if _tray_words() != _laid_for:
+			lay_out()
+
 	func lay_out() -> void:
 		if _parts.is_empty() or size.x <= 0.0:
 			return
+		_laid_for = _tray_words()
 		var pad: float = Style.SHEET_PAD
 		var label_high: float = Style.T_LABEL * 1.6
 		_labels.clear()
 		# The tray along the bottom.
 		# The parts wrap onto a second row once there are too many kinds for one.
+		# More kinds than two rows hold go onto further pages, turned with the button at the end.
 		var tray_wide: float = size.x - MARGIN * 2.0
-		var rows: Array[Array] = [[]]
-		var row_wides: Array[float] = [0.0]
-		for pick: UiButton in tray:
-			pick.size = pick.get_combined_minimum_size()
-			if row_wides[-1] + pick.size.x > tray_wide - pad * 2.0 and not rows[-1].is_empty():
-				rows.append([])
-				row_wides.append(0.0)
-			rows[-1].append(pick)
-			row_wides[-1] += pick.size.x + Style.CHIP_GAP
-		var row_high: float = Style.CONTROL_HEIGHT * 1.45
-		var tray_high: float = row_high * float(rows.size()) + Style.CHIP_GAP * float(rows.size() - 1) + pad * 2.0
+		var rows: Array[Array] = _wrap(tray_wide - pad * 2.0, 0.0)
+		var paged: bool = rows.size() > TRAY_ROWS and pager != null
+		if paged:
+			pager.size = pager.get_combined_minimum_size()
+			rows = _wrap(tray_wide - pad * 2.0, pager.size.x + Style.CHIP_GAP)
+		@warning_ignore("integer_division")
+		var pages: int = maxi((rows.size() + TRAY_ROWS - 1) / TRAY_ROWS, 1)
+		tray_page = tray_page % pages if paged else 0
+		var shown: int = mini(rows.size(), TRAY_ROWS)
+		var row_high: float = Style.CONTROL_HEIGHT * TRAY_TALL
+		var tray_high: float = row_high * float(shown) + Style.CHIP_GAP * float(shown - 1) + pad * 2.0
 		_bottom = Rect2(MARGIN, size.y - MARGIN - tray_high, tray_wide, tray_high)
-		for row: int in rows.size():
-			var pen: float = _bottom.position.x + maxf((tray_wide - row_wides[row] + Style.CHIP_GAP) * 0.5, pad)
+		for pick: UiButton in tray:
+			pick.visible = false
+		for line: int in shown:
+			var row: int = tray_page * TRAY_ROWS + line
+			if row >= rows.size():
+				break
+			var last: bool = paged and line == TRAY_ROWS - 1
+			var room: float = tray_wide - (pager.size.x + Style.CHIP_GAP if last else 0.0)
+			var row_wide: float = -Style.CHIP_GAP
 			for pick: UiButton in rows[row]:
-				pick.position = Vector2(pen, _bottom.position.y + pad + float(row) * (row_high + Style.CHIP_GAP))
+				row_wide += pick.size.x + Style.CHIP_GAP
+			var pen: float = _bottom.position.x + maxf((room - row_wide) * 0.5, pad)
+			for pick: UiButton in rows[row]:
+				pick.visible = true
+				pick.position = Vector2(pen, _bottom.position.y + pad + float(line) * (row_high + Style.CHIP_GAP))
 				pen += pick.size.x + Style.CHIP_GAP
+		if pager != null:
+			pager.visible = paged
+			pager.caption = "%d of %d" % [tray_page + 1, pages]
+			pager.position = Vector2(
+				_bottom.end.x - pad - pager.size.x, _bottom.position.y + pad + float(TRAY_ROWS - 1) * (row_high + Style.CHIP_GAP)
+			)
 		# The top bar.
 		var club: UiButton = _parts[&"club"]
 		club.size = club.get_combined_minimum_size()
@@ -816,6 +871,21 @@ class BenchCanvas:
 			_blocks[index].position = sheets[index].position
 			_blocks[index].size = sheets[index].size
 		queue_redraw()
+
+	## The tray's buttons in rows no wider than [param wide]. The last row of
+	## each page is shorter by [param reserve], for the button that turns the page.
+	func _wrap(wide: float, reserve: float) -> Array[Array]:
+		var rows: Array[Array] = [[]]
+		var used: float = 0.0
+		for pick: UiButton in tray:
+			pick.size = pick.get_combined_minimum_size()
+			var room: float = wide - (reserve if rows.size() % TRAY_ROWS == 0 else 0.0)
+			if used + pick.size.x > room and not rows[-1].is_empty():
+				rows.append([])
+				used = 0.0
+			rows[-1].append(pick)
+			used += pick.size.x + Style.CHIP_GAP
+		return rows
 
 	## Puts buttons one under the next, each the full width, and says where the next thing goes.
 	func _stack(from: Vector2, wide: float, ids: Array) -> Vector2:
