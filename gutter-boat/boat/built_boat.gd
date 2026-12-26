@@ -24,6 +24,8 @@ signal melted_away(member: int)
 signal clumped_part(member: int)
 ## A candle on the boat went out.
 signal snuffed(member: int)
+## The wind did something to a part: the words say what, for the kid to read.
+signal rigging_news(words: String)
 
 ## Knocks softer than this are just the boat resting on something.
 const FAINT_KNOCK: float = 0.2
@@ -67,6 +69,9 @@ var _part_slip: Dictionary[int, float] = {}
 var _melt_step: Dictionary[int, int] = {}
 ## The cups whose mouths are glued shut, so that they cannot fill.
 var _sealed: Dictionary[int, bool] = {}
+## How the sails, parasols, feathers and passengers are moving in the wind.
+var _rig: PartMotion = PartMotion.new()
+var _rig_velocity: Vector3 = Vector3.ZERO
 
 
 ## A fresh boat built to a design.
@@ -112,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	if members.is_empty():
 		return
 	_push_along()
+	_tend_rigging(delta)
 	_tend_flames(delta)
 	_check_swamping(delta)
 	_check_knock(delta)
@@ -153,21 +159,86 @@ func _blow(delta: float, body_transform: Transform3D) -> void:
 			var area: float = kind.sail_area * (1.0 - 0.6 * ship.soak[member]) * (0.0 if ship.clumped[member] != 0 else 1.0)
 			var grip: float = tuning.sail_force * absf(square) / (0.56 + 0.44 * absf(square))
 			force = face * signf(square) * pressure * speed * area * grip
+			if design.ways[member] == 0:
+				# A sail is not a board. What it does in the wind changes
+				# how hard the wind pushes on it, and where.
+				force = _rig.catch(
+					member, kind, turned, body_transform.basis, passing, force, area,
+					ship.flipped[member] != 0, ship.tattered[member] != 0, tuning,
+				)
+				centre += body_transform.basis * _rig.shift(member, kind)
 		else:
 			var dry: float = 1.0 - clampf(wet.get(member, 0.0), 0.0, 1.0)
 			if dry <= 0.0:
 				continue
 			var crossing: Vector3 = passing
 			var shows: float = kind.width * kind.height
-			if kind.shape != BoatPart.Shape.CAP:
+			if kind.shape == BoatPart.Shape.FIGURE and design.ways[member] == 0:
+				# A passenger standing up is as easy to push from in front as
+				# from the side, and a good part of it is the air between its legs.
+				shows *= tuning.figure_wind_share
+			elif kind.shape != BoatPart.Shape.CAP:
 				var lying: Vector3 = turned.z.normalized()
 				crossing -= lying * passing.dot(lying)
 				shows = kind.length * kind.height
 			force = crossing * crossing.length() * 0.5 * tuning.air_density * tuning.air_drag * shows * dry
+			_rig.feel(member, kind, design.ways[member], body_transform.basis, passing, force)
 		# So that nothing light can be blown past the speed of the wind in one step.
 		force /= 1.0 + force.length() / (mass * speed) * delta
 		_wind_load = force.length() if kind.shape == BoatPart.Shape.SAIL else _wind_load
 		apply_force(force, centre - body_transform.origin)
+
+
+func _process(delta: float) -> void:
+	_rig.show(delta, members, ship, _looks, _offsets, tuning)
+
+
+## The wind moves what stands up on the boat, and past a point it does
+## more than move it. A parasol is blown inside out. Wet paper tears. A
+## sail is pulled out of its lashings, mast and all. A passenger whose
+## lashing has worked loose is pushed over.
+func _tend_rigging(delta: float) -> void:
+	var shake: Vector3 = global_basis.inverse() * (linear_velocity - _rig_velocity)
+	_rig_velocity = linear_velocity
+	_rig.sway(delta, members, ship, tuning, shake if _age > tuning.knock_grace else Vector3.ZERO)
+	if _age < tuning.knock_grace:
+		return
+	var design: BoatDesign = ship.design
+	for member: int in members:
+		var kind: BoatPart = design.kinds[member]
+		var called: String = kind.display_name.to_lower()
+		match _rig.breaks(member, kind, ship, tuning, _holds(member), delta):
+			PartMotion.Gave.FLIPPED:
+				ship.flipped[member] = 1
+				ship.note(member, ShipLog.FLIPPED, course.x, _rig.wind_on(member), false)
+				rigging_news.emit("The %s blew inside out." % called)
+			PartMotion.Gave.TATTERED:
+				ship.tattered[member] = 1
+				ship.note(member, ShipLog.TATTERED, course.x, _rig.wind_on(member), false)
+				PaperScrap.fly(self, _rig.cloth_at(member), kind, flow, tuning)
+				rigging_news.emit(
+					"The %s tore. It was wet through." % called if ship.soak[member] > tuning.paper_tear_soak
+					else "The wind tore the %s." % called
+				)
+			PartMotion.Gave.TIPPED:
+				ship.tipped[member] = 1
+				ship.note(member, ShipLog.TIPPED, course.x, _rig.wind_on(member), false)
+				if kind.burns and ship.lit[member] != 0:
+					ship.lit[member] = 0
+					ship.note(member, ShipLog.SNUFFED, course.x)
+					if _looks.has(member):
+						PartLook.show_flame(_looks[member], false)
+					snuffed.emit(member)
+					rigging_news.emit("The %s fell over and went out." % called)
+				else:
+					rigging_news.emit("The %s fell over." % called)
+			PartMotion.Gave.BLOWN_OFF when members.size() > 1:
+				ship.cut_loose(member)
+				ship.note(member, ShipLog.BLOWN_OFF, course.x, _rig.wind_on(member), false)
+				_come_apart(member)
+				rigging_news.emit("The wind took the %s." % called)
+				# The boat has been built anew. The rest can wait a tick.
+				return
 
 
 ## Most weight of water the boat could push aside right now, as a multiple of its own weight.
@@ -475,6 +546,9 @@ func _is_sheltered(member: int) -> bool:
 	var design: BoatDesign = ship.design
 	for other: int in members:
 		if other == member or design.kinds[other].shape != BoatPart.Shape.SAIL or ship.clumped[other] != 0:
+			continue
+		if ship.flipped[other] != 0 or ship.tattered[other] != 0:
+			# A parasol blown inside out is a funnel, and rags keep nothing off.
 			continue
 		if design.spots[other].distance_to(design.spots[member]) < tuning.flame_shelter_reach:
 			return true

@@ -12,6 +12,11 @@ signal bench_requested
 
 ## A part this soaked or more is worth a mention.
 const WORTH_SAYING: float = 0.3
+## What there is to learn from what the wind did to a boat.
+const FLIP_LESSON: String = "A parasol leaning away from the wind lets it in underneath. Inside out, it keeps no rain off."
+const TEAR_LESSON: String = "Wet paper is weak. A gust that dry paper shrugs off tears it."
+const WIND_LESSON: String = "The wind is stronger higher up. The tallest sail takes the most of it."
+const TIP_LESSON: String = "Something tall on a small foot falls over once its lashing is loose."
 const PAGE_MAX: float = 1200.0 * Style.U
 const HEAD_HIGH: float = 128.0 * Style.U
 const STAT_HIGH: float = 98.0 * Style.U
@@ -315,6 +320,26 @@ func _write(ship: ShipLog) -> String:
 			told[part] = true
 			if not kind.lesson.is_empty() and not found_out.has(kind.lesson):
 				found_out.append(kind.lesson)
+		elif event["what"] == ShipLog.BLOWN_OFF and ship.gone[part] != 0:
+			var blown: String = "%s|blown off by the wind" % kind.display_name
+			if not lost.has(blown):
+				lost[blown] = [kind, "blown off by the wind", []]
+			(lost[blown][2] as Array).append(where)
+			told[part] = true
+			if not found_out.has(WIND_LESSON):
+				found_out.append(WIND_LESSON)
+		elif event["what"] == ShipLog.FLIPPED or event["what"] == ShipLog.TATTERED or event["what"] == ShipLog.TIPPED:
+			var did: String = "blew inside out"
+			var lesson: String = FLIP_LESSON
+			if event["what"] == ShipLog.TATTERED:
+				did = "tore in the wind"
+				lesson = TEAR_LESSON if ship.soak[part] > 0.5 else WIND_LESSON
+			elif event["what"] == ShipLog.TIPPED:
+				did = "fell over in the wind"
+				lesson = TIP_LESSON
+			changed.append("    The %s %s at %.0f m, after %.0f s\n" % [kind.display_name.to_lower(), did, where, event["time"] as float])
+			if not found_out.has(lesson):
+				found_out.append(lesson)
 		elif event["what"] == ShipLog.SNUFFED:
 			changed.append("    The %s went out at %.0f m, after %.0f s\n" % [kind.display_name.to_lower(), where, event["time"] as float])
 			if not kind.lesson.is_empty() and not found_out.has(kind.lesson):

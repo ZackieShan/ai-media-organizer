@@ -16,6 +16,14 @@ const MELTED: StringName = &"melted"
 const CLUMPED: StringName = &"clumped"
 ## A flame that went out.
 const SNUFFED: StringName = &"snuffed"
+## A parasol that the wind turned inside out.
+const FLIPPED: StringName = &"flipped"
+## A paper sail or parasol that the wind tore to rags.
+const TATTERED: StringName = &"tattered"
+## A passenger or a candle that the wind pushed over.
+const TIPPED: StringName = &"tipped"
+## A sail that the wind pulled out of its lashings, mast and all.
+const BLOWN_OFF: StringName = &"blown_off"
 
 var design: BoatDesign = null
 ## The lashings still holding.
@@ -40,6 +48,12 @@ var melted: PackedFloat32Array = PackedFloat32Array()
 var clumped: PackedByteArray = PackedByteArray()
 ## 1 for each candle that is still alight.
 var lit: PackedByteArray = PackedByteArray()
+## 1 for each parasol that has been blown inside out.
+var flipped: PackedByteArray = PackedByteArray()
+## 1 for each paper sail or parasol that the wind has torn to rags.
+var tattered: PackedByteArray = PackedByteArray()
+## 1 for each passenger or candle that has been pushed over.
+var tipped: PackedByteArray = PackedByteArray()
 ## What happened, in order. Each is {part, what, distance, time, knock, by_water}.
 var events: Array[Dictionary] = []
 ## Seconds since launch.
@@ -66,6 +80,9 @@ func _init(from: BoatDesign) -> void:
 	melted.resize(from.count())
 	clumped.resize(from.count())
 	lit.resize(from.count())
+	flipped.resize(from.count())
+	tattered.resize(from.count())
+	tipped.resize(from.count())
 	for index: int in from.count():
 		# A candle lying down or on its head is not alight.
 		lit[index] = 1 if from.kinds[index].burns and from.ways[index] == 0 else 0
@@ -83,7 +100,7 @@ func note(part: int, what: StringName, at_distance: float, knock: float = 0.0, b
 func what_is_left(lost: Array[Array]) -> BoatDesign:
 	var left: BoatDesign = BoatDesign.new()
 	for part: int in design.count():
-		if gone[part] != 0 or clumped[part] != 0:
+		if gone[part] != 0 or clumped[part] != 0 or tattered[part] != 0:
 			lost.append([design.kinds[part], design.spots[part], design.turns[part], design.ways[part]])
 			continue
 		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part], design.ways[part])

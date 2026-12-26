@@ -33,6 +33,7 @@ var shines: bool = false
 var glow: Color = Color.WHITE
 var _is_glow: bool = false
 var _light: OmniLight3D = null
+var _fire: ShaderMaterial = null
 var _seed: float = 0.0
 
 
@@ -77,6 +78,7 @@ func _ready() -> void:
 		var look: ShaderMaterial = ShaderMaterial.new()
 		look.shader = SHADER
 		look.set_shader_parameter(&"bright", brightness)
+		_fire = look
 		ball.material = look
 		var fire: MeshInstance3D = MeshInstance3D.new()
 		fire.mesh = ball
@@ -100,6 +102,14 @@ func _ready() -> void:
 	_light.shadow_enabled = false
 	_light.position.y = tall + lift
 	add_child(_light)
+
+
+## Leans the flame over in moving air. [param by] is which way the air
+## goes past it, toward its own x and z: 1 is wind enough to lay it half
+## over. It gutters as well, shorter and quicker the harder it blows.
+func blow(by: Vector2) -> void:
+	if _fire != null:
+		_fire.set_shader_parameter(&"blown", by)
 
 
 func _process(_delta: float) -> void:

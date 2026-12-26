@@ -526,6 +526,7 @@ func launch_design(design: BoatDesign) -> void:
 	boat.broke.connect(_on_piece_broke)
 	boat.loosened.connect(func(member: int) -> void: _hud.say("%s is coming loose." % _a_part(design, member)))
 	boat.swamped_part.connect(func(member: int) -> void: _hud.say("%s filled with water." % _a_part(design, member)))
+	boat.rigging_news.connect(func(words: String) -> void: _hud.say(words, 4.5))
 	boat.melted_away.connect(func(member: int) -> void:
 		var kind: BoatPart = design.kinds[member]
 		_hud.say("The %s %s." % [kind.display_name.to_lower(), kind.melt_word], 4.5)

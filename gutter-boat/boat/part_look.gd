@@ -254,6 +254,7 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 				top.cap_bottom = false
 				top.material = paper
 				_add(root, top, Basis.IDENTITY, Vector3(0.0, kind.height * 0.36, 0.0))
+				_call_last(root, PartMotion.CLOTH)
 			else:
 				# A square of paper on a stick, bellied a little by the wind.
 				var across: float = sqrt(kind.sail_area) * 0.9
@@ -274,6 +275,7 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 				cloth.generate_normals()
 				cloth.set_material(paper)
 				_add(root, cloth.commit(), Basis.IDENTITY, Vector3(0.0, kind.height * 0.5 - tall * 0.5 - 0.002, 0.0))
+				_call_last(root, PartMotion.CLOTH)
 		BoatPart.Shape.CORK:
 			var cork: CylinderMesh = _rod(kind.width * 0.5, kind.length, _stuff(looks, CORK, kind.color))
 			cork.radial_segments = 28
@@ -307,6 +309,7 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 			leaf.generate_normals()
 			leaf.set_material(_stuff(looks, LEAF, kind.color))
 			_add(root, leaf.commit(), Basis.IDENTITY, Vector3(0.0, kind.height * 0.08, 0.0))
+			_call_last(root, PartMotion.CLOTH)
 	return root
 
 
@@ -544,6 +547,48 @@ static func _limb(root: Node3D, from: Vector3, to: Vector3, radius: float, look:
 	_add(root, rod, Basis(side, up, side.cross(up)), (from + to) * 0.5)
 
 
+## Names the piece of a part that was added last, so that it can be found and moved.
+static func _call_last(root: Node3D, called: StringName) -> void:
+	root.get_child(root.get_child_count() - 1).name = called
+
+
+## What is left on the stick of a paper sail or a parasol that the wind has
+## torn: a few ragged strips hanging from where the paper was fixed. Hangs
+## them on the part and gives them back, so that they can be blown about.
+static func tatters(part: Node3D, kind: BoatPart) -> Node3D:
+	var hung: Node3D = Node3D.new()
+	hung.name = PartMotion.TATTERS
+	var paper: Material = null
+	var cloth: MeshInstance3D = part.get_node_or_null(NodePath(PartMotion.CLOTH)) as MeshInstance3D
+	if cloth != null and cloth.mesh != null:
+		paper = cloth.mesh.surface_get_material(0)
+	var strips: SurfaceTool = SurfaceTool.new()
+	strips.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = hash(kind.display_name)
+	var long: float = sqrt(kind.sail_area) * 0.55
+	for strip: int in 5:
+		var around: float = TAU * (float(strip) + random.randf() * 0.6) / 5.0
+		var out: Vector3 = Vector3(cos(around), 0.0, sin(around))
+		var side: Vector3 = Vector3(-out.z, 0.0, out.x) * long * random.randf_range(0.1, 0.2)
+		var reach: float = long * random.randf_range(0.45, 1.0)
+		var end: Vector3 = out * reach * 0.55 + Vector3.DOWN * reach * 0.8
+		var middle: Vector3 = end * 0.5 + out * reach * 0.12
+		# Each strip is torn to a point, with a kink in it.
+		for corner: Vector3 in [-side * 0.5, side * 0.5, middle + side * 0.4, -side * 0.5, middle + side * 0.4, middle - side * 0.4, middle - side * 0.4, middle + side * 0.4, end]:
+			strips.set_smooth_group(0)
+			strips.add_vertex(corner)
+	strips.generate_normals()
+	strips.set_material(paper)
+	var rags: MeshInstance3D = MeshInstance3D.new()
+	rags.mesh = strips.commit()
+	hung.add_child(rags)
+	# A parasol was fixed at the top of its stick. A sail hung from just under the top of its mast.
+	hung.position = Vector3(0.0, kind.height * (0.47 if kind.look == &"umbrella" else 0.42), 0.0)
+	part.add_child(hung)
+	return hung
+
+
 ## Lights a part's candle flame, or puts it out.
 static func show_flame(part: Node3D, lit: bool) -> void:
 	var flame: Node3D = part.get_node_or_null(^"Flame") as Node3D
@@ -744,15 +789,17 @@ static func show_soak(part: Node3D, soak: float) -> void:
 ## Hangs a part askew, the way one does that has worked loose in its
 ## lashings. Each part goes its own way. Pass false to set it straight.
 static func show_loose(part: Node3D, home: Transform3D, loose: bool, variety: int, lean: float) -> void:
-	if not loose:
-		part.transform = home
-		return
+	part.transform = askew(home, variety, lean) if loose else home
+
+
+## Where a part that has worked loose hangs, given where it sat when it was tight.
+static func askew(home: Transform3D, variety: int, lean: float) -> Transform3D:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = variety * 7919 + 13
 	var side: float = 1.0 if random.randf() < 0.5 else -1.0
 	var skew: Basis = Basis(Vector3.UP, side * lean * random.randf_range(0.7, 1.3))
 	skew = skew.rotated(Vector3.RIGHT, lean * random.randf_range(-0.35, 0.35))
-	part.transform = Transform3D(home.basis * skew, home.origin + home.basis.y * 0.0006)
+	return Transform3D(home.basis * skew, home.origin + home.basis.y * 0.0006)
 
 
 ## Fills a swamped cap with water, or empties it again.

@@ -719,6 +719,82 @@ extends Resource
 ## How long a hull must be too soggy to float before it counts as sunk.
 @export_range(0.0, 10.0, 0.1, "suffix:s") var sink_delay: float = 1.5
 
+@export_group("Sails and parasols")
+## How hard a mast has to be twisted at its foot to lean one radian, for
+## a part of strength 1. Everything that stands on the boat (a sail, a
+## parasol, a feather, a balloon on its tie) is a rod on a springy foot.
+## The wind pushes at its middle, it leans until the foot pushes back as
+## hard, and it sways there at a speed set by its own weight and height.
+@export_range(0.0005, 0.05, 0.0001, "suffix:N·m") var rig_stiffness: float = 0.0036
+## How much of that stiffness is left once the part's lashing has worked loose.
+@export_range(0.05, 1.0, 0.05) var rig_loose_give: float = 0.6
+## The furthest a part can lean before it is simply lying on the wind.
+@export_range(5.0, 85.0, 1.0, "radians_as_degrees") var rig_lean_most: float = 0.96
+## How quickly the swaying dies away: 0 never, 1 with no sway at all.
+@export_range(0.02, 1.0, 0.01) var rig_sway_damping: float = 0.25
+## How much of a knock to the boat goes into whipping its masts.
+@export_range(0.0, 1.0, 0.05) var rig_knock_whip: float = 0.4
+## The wind force that pulls a sail out of its lashings, mast and all, for
+## a part that can take a knock of 1. A stronger part, or one held on with
+## something stronger, takes more in proportion. One that has worked
+## loose takes less.
+@export_range(0.01, 1.0, 0.005, "suffix:N") var rig_tear_force: float = 0.05
+## How long the wind must pull that hard before the sail goes.
+@export_range(0.02, 2.0, 0.01, "suffix:s") var rig_tear_time: float = 0.25
+## How squarely the wind must meet a sail for it to fill: 1 is face on.
+## Below this it starts to flap, and edge on it only flaps.
+@export_range(0.05, 0.9, 0.01) var sail_luff_from: float = 0.3
+## How much a flapping sail drags, as a share of what it would catch face on.
+@export_range(0.0, 0.6, 0.01) var sail_luff_drag: float = 0.12
+## The wind pressure that fills a paper sail's belly all the way.
+@export_range(0.2, 30.0, 0.1, "suffix:Pa") var sail_belly_pressure: float = 3.0
+## How much of its belly a paper sail loses when it is soaked through. It hangs.
+@export_range(0.0, 1.0, 0.05) var sail_soak_limp: float = 0.7
+## How many times a second a flapping sail flaps.
+@export_range(1.0, 20.0, 0.5, "suffix:Hz") var sail_flap_rate: float = 7.0
+## The wind, in metres a second, that tears a dry paper sail or parasol to rags.
+@export_range(1.0, 20.0, 0.1, "suffix:m/s") var paper_tear_wind: float = 6.0
+## The wind that tears one that is soaked through.
+@export_range(0.5, 20.0, 0.1, "suffix:m/s") var paper_tear_wind_soaked: float = 3.0
+## How soaked paper has to be before it starts to tear more easily.
+@export_range(0.0, 0.95, 0.05) var paper_tear_soak: float = 0.5
+## How long the wind must blow that hard before the paper goes.
+@export_range(0.02, 2.0, 0.01, "suffix:s") var paper_tear_time: float = 0.3
+## How much wind a torn sail still catches, as a share of what it caught whole.
+@export_range(0.0, 1.0, 0.01) var tatter_share: float = 0.15
+## How much wind a parasol catches standing straight up, as a share of
+## what it catches when the wind gets right under it.
+@export_range(0.05, 1.0, 0.01) var parasol_side_share: float = 0.3
+## The wind that blows a parasol inside out. The kid's breath counts.
+@export_range(0.5, 15.0, 0.1, "suffix:m/s") var parasol_flip_wind: float = 2.8
+## How long it must blow that hard.
+@export_range(0.02, 2.0, 0.01, "suffix:s") var parasol_flip_time: float = 0.2
+## How much wind a parasol catches once it is inside out, as a share of what it caught side on.
+@export_range(0.05, 1.5, 0.05) var parasol_inside_out_catch: float = 0.45
+## How fast a parasol turns on its stick: turns a second for each metre a second of wind.
+@export_range(0.0, 3.0, 0.05) var parasol_spin: float = 0.4
+## How much a parasol shivers: radians for each metre a second of wind.
+@export_range(0.0, 0.1, 0.002) var parasol_shiver: float = 0.02
+## How much a feather trembles: radians for each metre a second of wind.
+@export_range(0.0, 0.2, 0.005) var feather_tremble: float = 0.03
+## How far the wind lifts the edge of a dry sheet of paper lying on the deck: radians for each metre a second.
+@export_range(0.0, 0.5, 0.01) var sheet_flutter: float = 0.08
+## How much of the box round a standing passenger the wind really has to push on.
+@export_range(0.05, 1.0, 0.05) var figure_wind_share: float = 0.5
+## A passenger whose lashing has worked loose is pushed over when the
+## wind's push on it is this many times what would topple it standing free.
+@export_range(0.2, 10.0, 0.1) var figure_loose_hold: float = 1.0
+## How long the wind must push that hard.
+@export_range(0.02, 2.0, 0.01, "suffix:s") var figure_tip_time: float = 0.2
+## How far over a passenger that has fallen lies.
+@export_range(30.0, 90.0, 1.0, "radians_as_degrees") var figure_fall: float = 1.4
+## The wind that lays a candle flame half over.
+@export_range(0.2, 10.0, 0.1, "suffix:m/s") var flame_lean_wind: float = 2.0
+## How fast a torn scrap of paper falls through the air.
+@export_range(0.05, 3.0, 0.05, "suffix:m/s") var scrap_fall: float = 0.45
+## How long a torn scrap lies about after it comes down.
+@export_range(1.0, 60.0, 1.0, "suffix:s") var scrap_life: float = 14.0
+
 @export_group("Candle light")
 ## How bright a candle flame is drawn. At 1 its heart is white hot.
 @export_range(0.0, 3.0, 0.05) var flame_brightness: float = 1.0
