@@ -1,0 +1,516 @@
+"""The way out, such as it is: the toilets that go on for ever, the hospital corridor
+that widens into an airport, the door with daylight round its edges, the beach,
+the trolley, and the school."""
+from lib import *      # noqa: F401,F403
+import materials       # noqa: F401
+from zones_a import person, yaw3
+from zones_b import SHORE, UP_Z, gate_seats, shell
+
+BX, BY = 9.0, 5.6
+
+
+def toilet(xc, s, back, v):
+    """A toilet against the wall at y = back, facing the aisle (s = +1: north-side stall).  v picks what is wrong with it."""
+    yb = back - s * 0.52
+    body = "porcelain_stain" if v in (1, 4, 5) else "porcelain"
+    if v == 5:      # gone: a capped pipe and a stain
+        props.cyl(xc, back - s * 0.12, 0, 0.16, 0.06, "rust", segs=8)
+        props.box(xc - 0.3, min(yb - 0.25, yb + 0.25), 0.004, xc + 0.3, max(yb - 0.25, yb + 0.25), 0.006, "grime", skip="z-x-x+y-y+")
+        return
+    props.lathe(xc, yb, [(0.11, 0.0), (0.13, 0.14), (0.19, 0.32), (0.205, 0.40), (0.19, 0.41), (0.15, 0.36), (0.06, 0.22), (0.0, 0.2)], body, segs=14, sx=0.86, sy=1.16)
+    props.lathe(xc, yb, [(0.0, 0.3), (0.14, 0.3)], "grime" if v == 4 else "glass_dark", segs=12, sx=0.86, sy=1.16)
+    if v != 2:
+        props.lathe(xc, yb, [(0.13, 0.412), (0.21, 0.418), (0.21, 0.435), (0.13, 0.43)], "white" if v != 1 else "dark", segs=14, sx=0.88, sy=1.18)
+    if v != 3:
+        y0, y1 = sorted((back - s * 0.02, back - s * 0.2))
+        props.box(xc - 0.2, y0, 0.4, xc + 0.2, y1, 0.78, body, skip="z-")
+        if v != 1:
+            props.box(xc - 0.21, y0 - 0.01, 0.78, xc + 0.21, y1 + 0.01, 0.81, body)
+        props.box(xc + 0.12, min(back - s * 0.2, back - s * 0.22), 0.66, xc + 0.17, max(back - s * 0.2, back - s * 0.22), 0.69, "chrome")
+    else:
+        props.cyl(xc, back - s * 0.08, 0.2, 0.62, 0.035, "rust", segs=8)
+    y0, y1 = sorted((back, back - s * 0.75))
+    collide(xc - 0.22, y0, xc + 0.22, y1)
+
+
+def build_bath():
+    z = Zone("bath", atlas="D", kind="cell", period=(BX, BY), repeat=2, bake_at=(-300, 300, 0), density=1.5, cluster="bath")
+    H, hx, hy, A, SD = 2.7, BX / 2, BY / 2, 1.1, 1.5
+    XA = -hx + 1.2
+    N = 6
+    w = (hx - XA) / N
+    baked.rect_up(-hx, -hy, hx, hy, 0, "bath_floor")
+    baked.rect_down(-hx, -hy, hx, hy, H, "ceiling_plain")
+    blockers.box(-hx, -hy, H + 0.02, hx, hy, H + 0.4, "dark")
+    for s in (-1, 1):
+        back = s * (A + SD)
+        baked.box(XA, min(back, s * hy), 0, hx, max(back, s * hy), H, "bath_wall", skip="z-z+" + ("y+" if s > 0 else "y-"), solid=True)
+        ylo, yhi = sorted((s * A, back))
+        props.box(XA, s * A - 0.02, 1.95, hx, s * A + 0.02, 2.0, "metal")
+        for i in range(N + 1):
+            x = XA + i * w
+            props.box(x - 0.016, ylo, 0.2, x + 0.016, yhi, 1.95, "partition")
+            collide(x - 0.04, ylo, x + 0.04, yhi)
+        for i in range(N):
+            x0, x1 = XA + i * w, XA + (i + 1) * w
+            for (a, b) in ((x0, x0 + 0.3), (x1 - 0.3, x1)):
+                props.box(a, s * A - 0.016, 0.2, b, s * A + 0.016, 1.95, "partition")
+                collide(a, s * A - 0.04, b, s * A + 0.04)
+            toilet((x0 + x1) / 2, s, back, (i * 7 + (3 if s > 0 else 0) + i // 2) % 6)
+            if (i + (s > 0)) % 3 == 0:
+                props.box(x0 + 0.02, back - s * 0.9 - 0.06, 0.62, x0 + 0.1, back - s * 0.9 + 0.06, 0.74, "paper")
+    for k, x in enumerate((-2.6, 0.5, 3.4)):
+        emit.rect_down(x - 0.6, -0.09, x + 0.6, 0.09, H - 0.03, "light_cool" if k != 1 else "light_dim")
+        props.box(x - 0.64, -0.13, H - 0.03, x + 0.64, 0.13, H, "white", skip="z+z-")
+    emit.rect_down(-hx + 0.3, 1.6, -hx + 0.9, 1.78, H - 0.03, "light_green")
+    props.cyl(-0.9, 0.0, 0.0, 0.006, 0.09, "metal_dark", segs=10)
+    wet = Zone.cur.g["glass"]
+    wet.lathe(1.7, 0.35, [(0.0, 0.004), (0.5, 0.004)], "water", segs=14, sx=1.5, sy=0.7)
+    wet.lathe(-3.9, -1.9, [(0.0, 0.004), (0.4, 0.004)], "water", segs=12, sx=0.9, sy=1.3)
+    for (px, py, r) in ((0.2, -0.6, 0.3), (3.1, 0.7, 1.1), (-2.2, 0.5, 2.0), (-3.8, 1.2, 0.5)):
+        c, sn = math.cos(r) * 0.07, math.sin(r) * 0.07
+        props.poly([(px - c, py - sn, 0.005), (px + sn, py - c, 0.005), (px + c, py + sn, 0.005), (px - sn, py + c, 0.005)], "paper")
+    z.set_probe(0.6, 0, 1.5, box=(-13.5, -A, 0, 13.5, A, H))
+    g = door_leaf("stall_door", w - 0.6, 1.75, m="door_stall", bar=False, t=0.03)
+    extra(g)
+    return {"period": [BX, BY], "aisle": A, "x0": XA, "w": w, "n": N, "h": H, "door_stall": 2}
+
+
+# ------------------------------------------------------------------ hospital corridor -> airport
+def build_hospital():
+    off = (-300, -200, 0)
+    info = {}
+    z = Zone("hosp", atlas="D", off=off, cluster="hosp")
+    H, W, L1, L2 = 2.6, 1.25, 34.0, 64.0
+    room(-W, 0.15, W, L1, H, "floor_vct_green", roof=True)
+    wall_x(0.0, -W, W, mats=("wall_ext", "wall_hosp"), gaps=[(-0.45, 0.45, 2.08)], top=H + 0.3)
+    wall_y(-W, 0.15, L1, mats=("wall_ext", "wall_hosp"), top=H + 0.3, ext=(False, False))
+    wall_y(W, 0.15, L1, mats=("wall_hosp", "wall_ext"), top=H + 0.3, ext=(False, False))
+    blockers.box(-1.6, -3, -0.2, 1.6, -0.16, 3.2, "dark")
+    for sx in (-1, 1):
+        xi = sx * (W - T / 2)
+        props.box(min(xi, xi - sx * 0.07), 0.8, 0.86, max(xi, xi - sx * 0.07), L1, 0.93, "wood")
+        props.box(min(xi, xi - sx * 0.02), 0.3, 0.25, max(xi, xi - sx * 0.02), L1, 0.45, "trim")
+        for y in (5, 11, 17, 23, 29):
+            y0 = y + (0.0 if sx < 0 else 2.6)
+            baked.box(min(xi, xi - sx * 0.04), y0, 0, max(xi, xi - sx * 0.04), y0 + 1.1, 2.08, "door_wood", skip="z-" + ("x-" if sx < 0 else "x+"))
+            for yy in (y0 - 0.06, y0 + 1.1):
+                props.box(min(xi, xi - sx * 0.06), yy, 0, max(xi, xi - sx * 0.06), yy + 0.06, 2.14, "metal", skip="z-")
+            props.box(min(xi, xi - sx * 0.06), y0 - 0.06, 2.08, max(xi, xi - sx * 0.06), y0 + 1.16, 2.14, "metal")
+            props.box(min(xi - sx * 0.04, xi - sx * 0.05), y0 + 0.35, 1.35, max(xi - sx * 0.04, xi - sx * 0.05), y0 + 0.75, 1.75, "glass_dark")
+            props.box(min(xi - sx * 0.04, xi - sx * 0.1), y0 + 0.92, 0.98, max(xi - sx * 0.04, xi - sx * 0.1), y0 + 1.02, 1.02, "chrome")
+    for y in range(2, 34, 4):
+        troffer(0, y, H, 1.2, 0.6, m="light_cool", along="y")
+    model("1970s/Waiting_Chairs_70s", W - 0.5, 8.6, 0, a=-math.pi / 2, solid=True)
+    model("1970s/Waiting_Chairs_70s", -W + 0.5, 20.6, 0, a=math.pi / 2, solid=True)
+    model("1970s/Wall_Clock_70s", -W + T / 2, 14.5, 2.0, a=math.pi / 2, s=1.3)
+    model("1970s/Fire_Extinguisher", W - T / 2, 26.2, 0.7, a=-math.pi / 2)
+    model("1970s/Exit_Sign_70s_Hanging", 0, 31.5, H, remap={"exit_face": "exit_glow"})
+    # a gurney left against the wall
+    gx, gy = -0.62, 14.2
+    props.box(gx - 0.33, gy, 0.62, gx + 0.33, gy + 1.9, 0.74, "white"); props.box(gx - 0.31, gy + 1.45, 0.74, gx + 0.31, gy + 1.85, 0.82, "paper")
+    props.box(gx - 0.35, gy - 0.02, 0.56, gx + 0.35, gy + 1.92, 0.62, "metal")
+    for (a, b) in ((-0.3, 0.1), (0.3, 0.1), (-0.3, 1.8), (0.3, 1.8)):
+        props.box(gx + a - 0.02, gy + b - 0.02, 0.1, gx + a + 0.02, gy + b + 0.02, 0.56, "metal", skip="z-z+")
+        props.limb((gx + a - 0.02, gy + b, 0.06), (gx + a + 0.02, gy + b, 0.06), 0.06, 0.06, "dark", segs=8)
+    collide(gx - 0.35, gy, gx + 0.35, gy + 1.9)
+    z.set_probe(0, 12, 1.5, box=(-W, 0.15, 0, W, 70, H))
+
+    # the corridor forgets how wide it is
+    wf = lambda y: W + (20 - W) * ((y - L1) / (L2 - L1)) ** 2
+    hf = lambda y: H + (8.0 - H) * ((y - L1) / (L2 - L1)) ** 1.5
+    NS = 6
+    for k in range(NS):
+        ya, yb = L1 + (L2 - L1) * k / NS, L1 + (L2 - L1) * (k + 1) / NS
+        wa, wb, ha, hb = wf(ya), wf(yb), hf(ya), hf(yb)
+        fl = "floor_vct_green" if k < 2 else "carpet_airport"
+        wm = "wall_hosp" if k < 2 else "wall_air"
+        baked.poly([(-wa, ya, 0), (wa, ya, 0), (wb, yb, 0), (-wb, yb, 0)], fl)
+        baked.poly([(-wa, ya, ha), (-wb, yb, hb), (wb, yb, hb), (wa, ya, ha)], "ceiling")
+        baked.poly([(-wa, ya, 0), (-wb, yb, 0), (-wb, yb, hb), (-wa, ya, ha)], wm)
+        baked.poly([(wb, yb, 0), (wa, ya, 0), (wa, ya, ha), (wb, yb, hb)], wm)
+        blockers.box(-wb - 0.4, ya, hb + 0.3, wb + 0.4, yb, hb + 0.6, "dark")
+        for j in range(8):
+            y0, y1 = ya + (yb - ya) * j / 8, ya + (yb - ya) * (j + 1) / 8
+            collide(-wf(y1) - 0.6, y0, -wf(y0), y1); collide(wf(y0), y0, wf(y1) + 0.6, y1)
+        for xx in ([0.0] if wa < 4 else [-wa * 0.5, 0.0, wa * 0.5]):
+            troffer(xx, ya + 1.3, ha, 1.2, 0.6, m="light_cool" if k < 2 else "light_panel", along="y")
+    hp = z.P(-0.45, 0.0)
+    info["entry"] = z.P(0, 0)
+    info["door"] = {"hinge": [hp[0], hp[2]], "w": 0.9}
+    info["flare"] = [z.P(0, L1)[2], z.P(0, L2)[2]]
+    extra(door_leaf("hosp_door", 0.9, 2.08, m="door_wood", bar=False, window=True))
+
+    # ---- the airport: a flight to catch -----------------------------------------------------------
+    z = Zone("airport", atlas="D", off=off, cluster="hosp")
+    AH, Y0, Y1 = 8.0, L2, L2 + 52.0
+    baked.rect_up(-20, Y0, 20, Y1, 0, "carpet_airport"); baked.rect_down(-20, Y0, 20, Y1, AH, "ceiling")
+    blockers.box(-20.4, Y0, AH + 0.02, 20.4, Y1 + 0.3, AH + 0.4, "dark")
+    wall_y(-20, Y0, Y1, mats=("wall_ext", "wall_air"), gaps=[(Y0 + 4, Y1 - 4, 6.0)], top=AH + 0.4, ext=(False, False))
+    baked.box(-20.15, Y0 + 4, 0, -19.85, Y1 - 4, 0.5, "wall_air", skip="z-x-y-y+")
+    glass.poly([(-20, Y0 + 4, 0.5), (-20, Y1 - 4, 0.5), (-20, Y1 - 4, 6.0), (-20, Y0 + 4, 6.0)], "glass", two_sided=True)
+    for k in range(12):
+        yy = Y0 + 4 + (Y1 - Y0 - 8) * k / 11
+        props.box(-20.08, yy - 0.06, 0.5, -19.92, yy + 0.06, 6.0, "metal_dark", skip="z-z+")
+    props.box(-20.08, Y0 + 4, 3.2, -19.92, Y1 - 4, 3.3, "metal_dark")
+    emit.poly([(-22.5, Y0 + 4, 0), (-22.5, Y1 - 4, 0), (-22.5, Y1 - 4, 6.2), (-22.5, Y0 + 4, 6.2)], "daylight_soft")
+    baked.rect_up(-22.5, Y0 + 4, -20.15, Y1 - 4, 0, "wall_ext")
+    blockers.box(-23, Y0 + 3.4, -0.2, -22.6, Y1 - 3.4, 6.6, "dark"); blockers.box(-23, Y0 + 3.4, 6.22, -20.2, Y1 - 3.4, 6.6, "dark")
+    blockers.box(-23, Y0 + 3.4, -0.2, -20.2, Y0 + 3.9, 6.6, "dark"); blockers.box(-23, Y1 - 3.9, -0.2, -20.2, Y1 - 3.4, 6.6, "dark")
+    collide(-20.2, Y0, -19.8, Y1)
+    wall_y(20, Y0, Y1, mats=("wall_air", "wall_ext"), top=AH + 0.4, ext=(False, False))
+    wall_x(Y1, -20, 20, mats=("wall_air", "wall_ext"), gaps=[(-0.5, 0.5, 2.1)], top=AH + 0.4)
+    xi = 20 - T / 2
+    seats = []
+    for gi, gy in enumerate((Y0 + 9, Y0 + 24, Y0 + 39)):
+        baked.box(xi - 0.05, gy - 1.0, 0, xi, gy + 1.0, 2.2, "door_paint", skip="z-x+")
+        props.box(xi - 0.07, gy - 0.02, 0, xi - 0.05, gy + 0.02, 2.2, "dark"); props.box(xi - 0.09, gy - 1.08, 0, xi, gy - 1.0, 2.28, "metal", skip="z-")
+        props.box(xi - 0.09, gy + 1.0, 0, xi, gy + 1.08, 2.28, "metal", skip="z-"); props.box(xi - 0.09, gy - 1.08, 2.2, xi, gy + 1.08, 2.28, "metal")
+        sign(xi - 0.02, gy, 3.1, 2.4, 0.62, "w", (1.0, 0.8, 0.3), glow=2.5, kind="small")
+        baked.box(16.6, gy - 2.9, 0, 17.4, gy - 1.5, 1.08, "counter", skip="z-", mats={"z+": "laminate"}, solid=True)
+        for gx in (5.5, 9.0, 12.5):
+            seats += gate_seats(gx, gy - 2.2, 8, +1 if gx != 9.0 else -1)
+    for gx in (-15.5, -12.0):
+        for gy in (Y0 + 8, Y0 + 22, Y0 + 36):
+            seats += gate_seats(gx, gy, 8, -1 if gx < -13 else +1, m="seat_blue")
+    for cy in (Y0 + 12, Y0 + 28, Y0 + 44):
+        for cx in (-6.5, 6.5):
+            baked.box(cx - 0.4, cy - 0.4, 0, cx + 0.4, cy + 0.4, AH, "wall_air", skip="z-z+", solid=True)
+    for by in (Y0 + 17, Y0 + 35):
+        props.box(-2.7, by, 3.5, 2.7, by + 0.22, 5.9, "dark")
+        for bx in (-2.2, 2.2):
+            props.box(bx - 0.03, by + 0.08, 5.9, bx + 0.03, by + 0.14, AH, "metal_dark", skip="z-z+")
+        sign(0, by - 0.02, 4.7, 5.0, 2.2, "s", (1.0, 0.74, 0.3), glow=2.0, kind="board")
+    panels(-18, Y0 + 2, 18, Y1 - 2, AH, sx=6, sy=6.5, w=1.2, d=1.2)
+    for (px, py) in ((-18.3, Y0 + 2.2), (18.3, Y0 + 16.5), (-18.3, Y1 - 2.2), (18.3, Y1 - 2.0)):
+        planter(px, py, 0.7, tall=True)
+    bin_(4.0, Y0 + 14); bin_(-9.5, Y0 + 30); bin_(4.0, Y0 + 45)
+    # the door at the far end: plain, and daylight all round its edges
+    emit.poly([(-0.5, Y1 + 0.1, 0), (0.5, Y1 + 0.1, 0), (0.5, Y1 + 0.1, 2.1), (-0.5, Y1 + 0.1, 2.1)], "daylight")
+    blockers.box(-0.8, Y1 + 0.16, -0.2, 0.8, Y1 + 0.5, 2.5, "dark")
+    props.box(-0.56, Y1 - 0.17, 0, -0.5, Y1 - 0.13, 2.16, "metal", skip="z-"); props.box(0.5, Y1 - 0.17, 0, 0.56, Y1 - 0.13, 2.16, "metal", skip="z-")
+    props.box(-0.56, Y1 - 0.17, 2.1, 0.56, Y1 - 0.13, 2.16, "metal")
+    z.set_probe(0, Y0 + 24, 1.6, box=(-20, Y0 - 12, 0, 20, Y1, AH))
+    rr = random.Random(11)
+    who = ["man_a", "woman_a", "man_b", "woman_b", "girl", "boy"]
+    for k in rr.sample(range(len(seats)), 9):
+        sx_, sy_, a = seats[k]
+        person("sit", who[k % 6], sx_, sy_, a)
+    person("idle", "man_a", -1.2, Y0 + 13.5, math.pi / 2); person("idle", "woman_b", 1.6, Y0 + 14.2, math.pi / 2)
+    for wk, path in (("woman_a", [(-3, Y0 + 3), (-3, Y1 - 5), (2.5, Y1 - 5), (2.5, Y0 + 3)]), ("man_b", [(15, Y0 + 3), (15, Y1 - 4), (-9, Y1 - 4), (-9, Y0 + 3)]),
+                     ("boy", [(-17.5, Y0 + 5), (-17.5, Y1 - 6), (-10, Y1 - 6), (-10, Y0 + 5)])):
+        person("walk", wk, path=path)
+    hp = z.P(-0.47, Y1 - 0.08)
+    info["day_door"] = {"hinge": [hp[0], hp[2]], "w": 0.94, "p": z.P(0, Y1 - 0.3)}
+    info["boards"] = [z.P(0, Y0 + 17, 4.7), z.P(0, Y0 + 35, 4.7)]
+    info["airport"] = z.R([-20, Y0, 20, Y1])
+    extra(door_leaf("day_door", 0.94, 2.07, m="door_paint", bar=True))
+    return info
+
+
+# ------------------------------------------------------------------ the beach
+SEA_Y0, SEA_LEVEL = -44.0, 0.045       # where the sand starts to fall away; how far the water lies below the beach
+
+
+def seabed(s):
+    """Depth of the sand, s metres out from SEA_Y0."""
+    return 0.035 * s + 0.0006 * s * s
+
+
+def flag(x, y, z0, z1, length, m, nu=10, nv=4):
+    """A flag flying east from a pole: thin cloth, the light comes through it. u runs from the pole to the free edge."""
+    for i in range(nu):
+        for j in range(nv):
+            u0, u1, v0, v1 = i / nu, (i + 1) / nu, j / nv, (j + 1) / nv
+            props.poly([(x + u0 * length, y, z0 + v0 * (z1 - z0)), (x + u1 * length, y, z0 + v0 * (z1 - z0)),
+                        (x + u1 * length, y, z0 + v1 * (z1 - z0)), (x + u0 * length, y, z0 + v1 * (z1 - z0))], m,
+                       uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], two_sided=True, smooth=True)
+
+
+def parasol(x, y, m0, m1, r=1.35, z=2.05, rise=0.38, segs=12):
+    """An open beach umbrella: striped cloth you can see the sun through from underneath."""
+    props.cyl(x, y, 0, z + rise + 0.06, 0.022, "pole", segs=6)
+    for k in range(segs):
+        a0, a1 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
+        props.poly([(x + r * math.cos(a0), y + r * math.sin(a0), z), (x + r * math.cos(a1), y + r * math.sin(a1), z), (x, y, z + rise)],
+                   m0 if k % 2 else m1, uvs=[(0, 0), (0, 1), (0, 0.5)], two_sided=True)
+
+
+def build_shore():
+    ox, oy = SHORE
+    off = (ox, oy, 0)
+    info = {}
+    sea = Zone("sea", atlas="E", off=off, cluster="shore")
+    unlit.rect_up(-2600, SEA_Y0, 2600, 500, 0, "sand", chunk=9000)
+    # the sand goes on under the water, getting deeper (the game's water shader knows the same curve)
+    steps = (0, 2, 5, 9, 14, 22, 34, 50, 75, 116)
+    for a, c in zip(steps, steps[1:]):
+        for xa in range(-2600, 2600, 650):
+            unlit.poly([(xa, SEA_Y0 - c, -seabed(c)), (xa + 650, SEA_Y0 - c, -seabed(c)), (xa + 650, SEA_Y0 - a, -seabed(a)), (xa, SEA_Y0 - a, -seabed(a))], "sand", smooth=True)
+    unlit.rect_up(-4500, -4500, 4500, SEA_Y0 + 0.5, -SEA_LEVEL, "ocean", chunk=20000)
+    prof = [(0, -640), (40, -668), (110, -700), (200, -722), (290, -716), (360, -690), (410, -650), (432, -612), (424, -592)]      # (height, y)
+    NW = 20
+    for i in range(NW):
+        xa, xb = -3600 + 7200 * i / NW, -3600 + 7200 * (i + 1) / NW
+        ca, cb = 0.00003 * xa * xa, 0.00003 * xb * xb
+        for k in range(len(prof) - 1):
+            (z0, y0), (z1, y1) = prof[k], prof[k + 1]
+            v0, v1 = k / (len(prof) - 1), (k + 1) / (len(prof) - 1)
+            unlit.poly([(xa, y0 + ca, z0), (xb, y0 + cb, z0), (xb, y1 + cb, z1), (xa, y1 + ca, z1)], "wave",
+                       uvs=[(i * 0.5, v0), ((i + 1) * 0.5, v0), ((i + 1) * 0.5, v1), (i * 0.5, v1)], smooth=True)
+    sea.set_probe(0, -22, 2.5)
+
+    b = Zone("beach", atlas="E", off=off, cluster="shore")
+    b.set_probe(0, 0, 0, share="sea")
+    BH = 13.9
+    F = "facade"
+    props.poly([(-50, 0, 0), (-0.55, 0, 0), (-0.55, 0, BH), (-50, 0, BH)], F)
+    props.poly([(0.55, 0, 0), (50, 0, 0), (50, 0, BH), (0.55, 0, BH)], F)
+    props.poly([(-0.55, 0, 2.15), (0.55, 0, 2.15), (0.55, 0, BH), (-0.55, 0, BH)], F)
+    props.poly([(-0.55, 0.12, 0), (0.55, 0.12, 0), (0.55, 0.12, 2.15), (-0.55, 0.12, 2.15)], "door_paint")
+    props.box(-0.61, -0.03, 0, -0.55, 0.12, 2.2, "metal", skip="z-"); props.box(0.55, -0.03, 0, 0.61, 0.12, 2.2, "metal", skip="z-")
+    props.box(-0.61, -0.03, 2.15, 0.61, 0.12, 2.21, "metal")
+    emit.box(-0.2, -0.1, 2.45, 0.2, -0.02, 2.57, "exit_glow")
+    props.poly([(-50, 80, 0), (-50, 0, 0), (-50, 0, BH), (-50, 80, BH)], F)
+    props.poly([(50, 80, 0), (-50, 80, 0), (-50, 80, BH), (50, 80, BH)], F)
+    props.poly([(50, 0, 0), (50, 43.7, 0), (50, 43.7, BH), (50, 0, BH)], F)
+    props.poly([(50, 46.3, 0), (50, 80, 0), (50, 80, BH), (50, 46.3, BH)], F)
+    props.poly([(50, 43.7, 2.5), (50, 46.3, 2.5), (50, 46.3, BH), (50, 43.7, BH)], F)
+    blockers.box(-50, 0, BH, 50, 80, BH + 0.3, "dark")
+    collide(-50, 0, 50, 0.3)
+    # the school door, round the side: brick, a canopy, both leaves standing open
+    props.box(50, 39, 0, 50.25, 43.7, 5.2, "brick", skip="x-z-"); props.box(50, 46.3, 0, 50.25, 51, 5.2, "brick", skip="x-z-")
+    props.box(50, 43.7, 2.5, 50.25, 46.3, 5.2, "brick", skip="x-")
+    props.box(50.25, 42.6, 2.62, 52.6, 47.4, 2.8, "trim")
+    for yy in (42.8, 47.2):
+        props.cyl(52.4, yy, 0, 2.62, 0.05, "pole", segs=8)
+    for yy, y2 in ((43.64, 43.7), (46.3, 46.36)):
+        props.box(50.25, yy, 0.02, 51.5, y2, 2.45, "door_paint")
+        props.box(50.5, yy - 0.004, 1.2, 51.2, y2 + 0.004, 2.1, "glass_dark")
+    for wy in (40.2, 48.4):
+        props.box(50.25, wy, 1.0, 50.28, wy + 1.6, 2.3, "glass_dark"); props.box(50.25, wy - 0.06, 0.94, 50.3, wy + 1.66, 1.0, "trim")
+    sign(50.25 + 0.02, 45.0, 3.7, 4.2, 0.62, "e", (0.92, 0.88, 0.74), glow=0.5)
+    props.cyl(55.0, 39.5, 0, 9.5, 0.05, "pole", segs=8)
+    props.rect_up(52.8, 0.3, 54.6, 60, 0.03, "stone", chunk=200)
+    # the road the trolley runs on
+    props.rect_up(-140, -12.6, 61, -5.4, 0.02, "asphalt", chunk=400); props.rect_up(54.6, -5.4, 61, 96, 0.02, "asphalt", chunk=400)
+    for dy in (-0.72, 0.72):
+        props.box(-140, -9 + dy - 0.035, 0.02, 46, -9 + dy + 0.035, 0.05, "metal")
+        props.box(57.8 + dy - 0.035, 2, 0.02, 57.8 + dy + 0.035, 96, 0.05, "metal")
+    # fences at both ends of the sand, and from the building's corners
+    def fence(x0, y0, x1, y1):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 3))
+        for k in range(n + 1):
+            px, py = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+            props.cyl(px, py, 0, 1.9, 0.035, "pole", segs=6)
+        e = 0.02
+        for zz in (0.5, 1.2, 1.85):
+            props.box(min(x0, x1) - e, min(y0, y1) - e, zz, max(x0, x1) + e, max(y0, y1) + e, zz + 0.04, "pole")
+        collide(min(x0, x1) - 0.15, min(y0, y1) - 0.15, max(x0, x1) + 0.15, max(y0, y1) + 0.15)
+    fence(100, -47, 100, 2); fence(62, 0.4, 100, 0.4); fence(-102, 0.4, -50, 0.4); fence(-102, -47, -102, -38)
+    collide(50, 0.25, 62, 0.55)      # where the road goes through: only the trolley does
+    collide(-112, -54, 112, -53.4); collide(100, -54, 100.4, -47); collide(-102.4, -54, -102, -47)
+    # the hotel on the shore: somebody is having a party on the top floor
+    hx0, hy0, hx1, hy1, HT = -128, -36, -104, -12, 54.0
+    props.box(hx0, hy0, 0, hx1, hy1, HT, "hotel", skip="z-")
+    for q in ([(hx1 + 0.06, hy0, HT - 3.4), (hx1 + 0.06, hy1, HT - 3.4), (hx1 + 0.06, hy1, HT - 0.4), (hx1 + 0.06, hy0, HT - 0.4)],
+              [(hx0, hy0 - 0.06, HT - 3.4), (hx1, hy0 - 0.06, HT - 3.4), (hx1, hy0 - 0.06, HT - 0.4), (hx0, hy0 - 0.06, HT - 0.4)],
+              [(hx1, hy1 + 0.06, HT - 3.4), (hx0, hy1 + 0.06, HT - 3.4), (hx0, hy1 + 0.06, HT - 0.4), (hx1, hy1 + 0.06, HT - 0.4)]):
+        emit.poly(q, "hotel_top", uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    props.box(hx1, -27, 3.0, hx1 + 4.5, -21, 3.25, "trim"); props.box(hx1 + 0.02, -25.6, 0, hx1 + 0.06, -22.4, 2.5, "glass_dark")
+    for yy in (-26.6, -21.4):
+        props.cyl(hx1 + 4.2, yy, 0, 3.0, 0.07, "pole", segs=8)
+    collide(hx0, hy0, hx1 + 0.3, hy1)
+    # the amusement park past the fence: running, with nobody at the controls and pieces of track missing
+    cx, cy = 150.0, -18.0
+    NP = 96
+    pts = []
+    for k in range(NP):
+        t = 2 * math.pi * k / NP
+        pts.append((cx + 36 * math.cos(t), cy + 14 * math.sin(t) + 6 * math.sin(2 * t), 13 + 6 * math.sin(3 * t + 0.6) + 3 * math.cos(2 * t)))
+    gaps = set(range(20, 27)) | set(range(60, 64))
+    for k in range(NP):
+        a, c = Vector(pts[k]), Vector(pts[(k + 1) % NP])
+        d = (c - a); side = Vector((-d.y, d.x, 0)).normalized() * 0.5
+        if k not in gaps:
+            for sg in (-1, 1):
+                props.limb(a + side * sg, c + side * sg, 0.07, 0.07, "coaster_red", segs=5, caps=False)
+            props.limb(a - side, a + side, 0.04, 0.04, "coaster", segs=4, caps=False)
+        if k % 4 == 0:
+            props.cyl(a.x, a.y, 0, a.z - 0.15, 0.1, "coaster", segs=6)
+            if k % 8 == 0 and a.z > 8:
+                props.limb((a.x + 3, a.y, 0), (a.x, a.y, a.z * 0.7), 0.06, 0.06, "coaster", segs=4, caps=False)
+    wx, wy, wz, wr = 178.0, 6.0, 16.0, 13.0
+    for yy in (wy - 0.6, wy + 0.6):
+        ring = [(wx + wr * math.cos(2 * math.pi * k / 36), yy, wz + wr * math.sin(2 * math.pi * k / 36)) for k in range(37)]
+        props.tube(ring, 0.1, "coaster", segs=5)
+        for k in range(0, 36, 3):
+            props.limb((wx, yy, wz), ring[k], 0.04, 0.04, "coaster", segs=4, caps=False)
+        props.limb((wx - 6, yy, 0), (wx, yy, wz), 0.14, 0.1, "coaster", segs=6); props.limb((wx + 6, yy, 0), (wx, yy, wz), 0.14, 0.1, "coaster", segs=6)
+    for k in range(0, 36, 3):
+        a = 2 * math.pi * k / 36
+        gx_, gz_ = wx + wr * math.cos(a), wz + wr * math.sin(a)
+        props.box(gx_ - 0.6, wy - 0.5, gz_ - 1.5, gx_ + 0.6, wy + 0.5, gz_ - 0.4, "coaster_red" if k % 2 else "trolley_cream")
+    props.box(103.5, -15, 0, 106.5, -12, 2.6, "trolley_cream", skip="z-"); props.box(103.2, -15.3, 2.6, 106.8, -11.7, 2.75, "trolley_red")
+    emit.poly([(103.48, -12.4, 1.1), (103.48, -14.6, 1.1), (103.48, -14.6, 2.1), (103.48, -12.4, 2.1)], "light_warm")
+    for yy in (-24, -16):
+        props.cyl(100, yy, 0, 4.2, 0.09, "pole", segs=8)
+    props.box(99.9, -24, 3.6, 100.1, -16, 4.3, "trolley_red")
+    sign(100 - 0.12, -20, 3.95, 6.5, 0.6, "w", (1.0, 0.85, 0.4), glow=1.0)
+    # things left on the sand
+    rr = random.Random(5)
+    for k in range(7):
+        ux, uy = -70 + k * 22 + rr.uniform(-4, 4), -27 + rr.uniform(-5, 5)
+        props.cyl(ux, uy, 0, 2.1, 0.025, "pole", segs=6)
+        props.cyl(ux, uy, 1.2, 2.15, 0.16, "cloth_%d" % rr.randrange(8), segs=8, r_top=0.03)
+        for dx in (-1.1, 1.0):
+            m = "cloth_%d" % rr.randrange(8)
+            props.box(ux + dx - 0.3, uy - 0.9, 0.24, ux + dx + 0.3, uy + 0.5, 0.28, m)
+            props.poly([(ux + dx - 0.3, uy + 0.5, 0.28), (ux + dx + 0.3, uy + 0.5, 0.28), (ux + dx + 0.3, uy + 0.95, 0.8), (ux + dx - 0.3, uy + 0.95, 0.8)], m, two_sided=True)
+            for (a, c) in ((-0.28, -0.85), (0.28, -0.85), (-0.28, 0.45), (0.28, 0.45)):
+                props.box(ux + dx + a - 0.015, uy + c - 0.015, 0, ux + dx + a + 0.015, uy + c + 0.015, 0.24, "wood_pale", skip="z-z+")
+            collide(ux + dx - 0.3, uy - 0.9, ux + dx + 0.3, uy + 0.9)
+    for k, (ux, uy) in enumerate(((-58.0, -33.5), (-11.5, -36.0), (30.5, -32.0), (71.0, -35.5))):
+        parasol(ux, uy, "flag_%d" % (k % 2 * 3), "flag_2")
+        collide(ux - 0.06, uy - 0.06, ux + 0.06, uy + 0.06)
+    # a row of flags along the top of the beach
+    for k, fx in enumerate((-86, -62, -38, -14, 14, 38, 62, 86)):
+        props.cyl(fx, -14.0, 0, 5.4, 0.04, "pole", segs=6)
+        flag(fx + 0.04, -14.0, 4.05, 5.3, 1.9, "flag_%d" % (k % 4))
+        collide(fx - 0.08, -14.08, fx + 0.08, -13.92)
+    props.cyl(4.0, -5.0, 0, 2.6, 0.04, "pole", segs=8); props.box(3.7, -5.03, 2.1, 4.3, -4.97, 2.6, "dark")
+    sign(4.0, -5.03 - 0.02, 2.35, 0.5, 0.4, "s", (1.0, 0.9, 0.5), glow=0.5, kind="small")
+    sp = b.P(0, -1.6)
+    info["spawn"] = [sp[0], 0, sp[2], math.pi]
+    info["water"] = b.P(0, SEA_Y0)[2]
+    info["sea"] = {"z0": b.P(0, SEA_Y0)[2], "level": -SEA_LEVEL, "a": 0.035, "b": 0.0006}
+    info["route"] = [[b.P(x, y)[0], b.P(x, y)[2]] for (x, y) in ((-150, -9), (-90, -9), (-40, -9), (0, -9), (40, -9), (51, -8), (56.6, -3), (57.8, 6), (57.8, 25), (57.8, 45))]
+    info["hotel"] = b.P(-116, -24, HT - 2)
+    info["park"] = b.P(cx, cy, 10)
+    info["coaster"] = {"pts": [b.P(*p) for p in pts], "gaps": sorted(gaps)}
+    info["school_door"] = b.P(50.6, 45.0)
+
+    # ---- the trolley -------------------------------------------------------------------------------
+    t = Zone("trolley", atlas="E", kind="object", bake_at=(ox + 20, oy - 9, 0), cluster="shore")
+    t.set_probe(0, 0, 0, share="sea")
+    L, Wd, FZ = 8.4, 2.3, 0.55
+    props.box(-L / 2, -Wd / 2, FZ - 0.14, L / 2, Wd / 2, FZ, "trolley_floor")
+    props.box(-L / 2 + 0.6, -0.8, 0.22, L / 2 - 0.6, 0.8, FZ - 0.14, "dark")
+    for wx_ in (-2.7, 2.7):
+        for wy_ in (-0.72, 0.72):
+            props.limb((wx_, wy_ - 0.06, 0.36), (wx_, wy_ + 0.06, 0.36), 0.36, 0.36, "dark", segs=14)
+    for s in (-1, 1):
+        ya, yb = sorted((s * Wd / 2, s * (Wd / 2 - 0.05)))
+        spans = ((-L / 2, -0.65), (0.65, L / 2))         # open in the middle on both sides
+        for (a, c) in spans:
+            props.box(a, ya, FZ, c, yb, FZ + 0.6, "trolley_red"); props.box(a, ya, FZ + 0.6, c, yb, FZ + 0.74, "trolley_cream")
+            collide(a, ya - 0.1, c, yb + 0.1)
+        for px in (-4.15, -2.5, -0.68, 0.68, 2.5, 4.15):
+            props.box(px - 0.035, ya, FZ + 0.74 if abs(px) != 0.68 else FZ, px + 0.035, yb, 2.75, "trolley_cream", skip="z-z+")
+    props.box(-L / 2 - 0.25, -Wd / 2 - 0.14, 2.75, L / 2 + 0.25, Wd / 2 + 0.14, 2.86, "trolley_cream")
+    props.box(-L / 2 + 0.5, -0.6, 2.86, L / 2 - 0.5, 0.6, 3.1, "trolley_red"); props.box(-L / 2 + 0.3, -0.75, 3.1, L / 2 - 0.3, 0.75, 3.16, "trolley_cream")
+    for lx in (-2.4, 0, 2.4):
+        emit.box(lx - 0.12, -0.12, 2.69, lx + 0.12, 0.12, 2.75, "trolley_window", skip="z+")
+    for e in (-1, 1):
+        xa, xb = sorted((e * L / 2, e * (L / 2 - 0.06)))
+        props.box(xa, -Wd / 2, FZ, xb, Wd / 2, FZ + 1.05, "trolley_red")
+        emit.box(e * L / 2 - 0.02, -0.14, FZ + 0.45, e * L / 2 + 0.03, 0.14, FZ + 0.73, "trolley_window")
+        props.box(e * (L / 2 + 0.02), -0.9, 0.18, e * (L / 2 + 0.3), 0.9, 0.3, "metal_dark")
+        collide(min(e * L / 2, e * (L / 2 - 0.15)), -Wd / 2, max(e * L / 2, e * (L / 2 - 0.15)), Wd / 2)
+    seats = []
+    for bx in (-3.5, -2.35, -1.2, 1.45):
+        for (y0, y1) in ((-1.05, -0.2), (0.2, 1.05)):
+            props.box(bx - 0.22, y0, FZ + 0.4, bx + 0.22, y1, FZ + 0.45, "wood_slat")
+            props.poly([(bx - 0.22, y0, FZ + 0.45), (bx - 0.22, y1, FZ + 0.45), (bx - 0.3, y1, FZ + 0.95), (bx - 0.3, y0, FZ + 0.95)], "wood_slat", two_sided=True)
+            for yy in (y0 + 0.04, y1 - 0.04):
+                props.box(bx - 0.2, yy - 0.02, FZ, bx + 0.2, yy + 0.02, FZ + 0.4, "metal_dark", skip="z-z+")
+            seats.append((bx + 0.02, (y0 + y1) / 2))
+    props.box(3.55, -0.2, FZ, 3.85, 0.2, FZ + 1.0, "metal_dark", skip="z-"); props.limb((3.7, 0.1, FZ + 1.0), (3.62, 0.22, FZ + 1.25), 0.02, 0.02, "brass", segs=6)
+    who = ["woman_a", "man_a", "girl", "woman_b", "man_b", "boy", "man_a"]
+    for k, (sx_, sy_) in enumerate(seats[:7]):
+        person("applaud", who[k], sx_, sy_, 0.0, h=FZ, seat=1)
+    person("drive", "man_b", 3.15, 0.0, 0.0, h=FZ)
+    t.meta["trolley"] = {"deck": FZ, "seat": [seats[7][0], seats[7][1]], "len": L, "wide": Wd}
+    return info
+
+
+# ------------------------------------------------------------------ the school
+def build_school():
+    ox, oy = SHORE
+    off = (ox, oy, 0.12)
+    info = {"floor": 0.12}
+    z = Zone("school", atlas="E", off=off, cluster="school")
+    HH = 3.0
+    room(26, 43.5, 49.85, 46.5, HH, "floor_school")
+    wall_x(46.5, 26, 49.85, mats=("blocks", "wall_ext"), top=HH + 0.3, ext=(True, False))
+    wall_x(43.5, 26, 49.85, mats=("blocks", "blocks"), gaps=[(35.5, 36.6, 2.1)], top=HH + 0.3, ext=(True, False))
+    wall_y(26, 43.5, 46.5, mats=("wall_ext", "blocks"), top=HH + 0.3, ext=(False, False))
+    wall_y(49.85, 43.5, 46.5, mats=("blocks", "wall_ext"), gaps=[(43.7, 46.3, 2.38)], top=HH + 0.3, ext=(False, False), t=0.2)
+    lock = ["acc_teal", "acc_sage", "acc_butter"]
+    x = 27.2
+    k = 0
+    while x < 47.2:
+        if not (40.0 < x < 41.3):
+            props.box(x, 46.0, 0.08, x + 0.36, 46.35, 1.86, lock[(k // 4) % 3], skip="y+")
+            props.box(x + 0.27, 45.985, 1.0, x + 0.31, 46.0, 1.12, "metal")
+            props.box(x + 0.06, 45.993, 1.55, x + 0.3, 46.0, 1.66, "dark")
+        x += 0.38; k += 1
+    collide(27.2, 46.0, 47.3, 46.5)
+    props.box(40.3, 46.05, 0.5, 40.95, 46.35, 0.78, "porcelain"); props.box(40.5, 46.1, 0.78, 40.62, 46.2, 0.86, "chrome")
+    rr = random.Random(3)
+    for bx in (28.0, 31.4, 38.2, 44.0):
+        props.box(bx, 43.65, 1.0, bx + 2.4, 43.69, 2.05, "wood_pale")
+        for j in range(9):
+            px, pz = bx + 0.12 + (j % 5) * 0.45 + rr.uniform(-0.03, 0.03), 1.1 + (j // 5) * 0.46 + rr.uniform(-0.03, 0.03)
+            props.box(px, 43.69, pz, px + 0.3, 43.695, pz + 0.38, "paper_%d" % rr.randrange(5), skip="y-")
+    model("1970s/Wall_Clock_70s", 37.4, 43.65, 2.25, a=math.pi, s=1.4)
+    xw = 26 + T / 2 + 0.01
+    emit.poly([(xw, 44.0, 0.1), (xw, 46.0, 0.1), (xw, 46.0, 2.25), (xw, 44.0, 2.25)], "daylight_soft")
+    for yy in (43.95, 44.97, 46.0):
+        props.box(xw, yy - 0.04, 0, xw + 0.06, yy + 0.04, 2.3, "metal_dark", skip="z-")
+    props.box(xw, 43.95, 2.25, xw + 0.06, 46.04, 2.33, "metal_dark"); props.box(xw, 43.95, 1.0, xw + 0.05, 46.04, 1.06, "metal_dark")
+    collide(26, 43.5, 26.3, 46.5)
+    for xx in (29, 34, 39, 44, 48):
+        troffer(xx, 45, HH, 1.2, 0.6)
+    z.set_probe(38, 45, 1.4, box=(26, 43.5, 0, 50, 46.5, HH))
+
+    c = Zone("classroom", atlas="E", off=off, cluster="school", density=1.2)
+    Y0, Y1 = 35.5, 43.35
+    room(30, Y0, 42, Y1, HH, "floor_vct")
+    wall_y(30, Y0, Y1, mats=("wall_ext", "blocks"), top=HH + 0.3, ext=(True, False))
+    wall_y(42, Y0, Y1, mats=("blocks", "wall_ext"), top=HH + 0.3, ext=(True, False))
+    wall_x(Y0, 30, 42, mats=("wall_ext", "blocks"), top=HH + 0.3, ext=(False, False))
+    yy = Y0 + T / 2 + 0.01
+    for wx in (31.2, 34.8, 38.4):
+        emit.poly([(wx + 2.4, yy, 1.0), (wx, yy, 1.0), (wx, yy, 2.4), (wx + 2.4, yy, 2.4)], "daylight_soft")
+        for xx in (wx, wx + 1.2, wx + 2.4):
+            props.box(xx - 0.03, yy, 1.0, xx + 0.03, yy + 0.05, 2.4, "white", skip="z-z+")
+        for zz in (0.97, 1.7, 2.4):
+            props.box(wx - 0.03, yy, zz, wx + 2.43, yy + 0.05, zz + 0.05, "white")
+        for j in range(14):
+            props.box(wx + 0.02, yy + 0.06, 1.72 + j * 0.05, wx + 2.38, yy + 0.09, 1.735 + j * 0.05, "paper")
+    props.box(35.5, Y1 - 1.05, 0.02, 35.55, Y1, 2.08, "door_wood")
+    if not model("1970s/Blackboard_70s", 30 + T / 2, 39.4, 0.8, a=math.pi / 2, s=1.7, remap={"chalk_notes": "glass_dark"}):
+        props.box(30.15, 37.6, 0.9, 30.2, 41.2, 2.1, "glass_dark"); props.box(30.15, 37.55, 0.84, 30.26, 41.25, 0.9, "wood")
+    model("1970s/Wall_Clock_70s", 30 + T / 2, 41.9, 2.3, a=math.pi / 2, s=1.3)
+    props.box(31.4, 38.6, 0.7, 32.2, 40.2, 0.75, "wood"); collide(31.4, 38.6, 32.2, 40.2)
+    for (a, b) in ((31.45, 38.65), (32.15, 38.65), (31.45, 40.15), (32.15, 40.15)):
+        props.box(a - 0.025, b - 0.025, 0, a + 0.025, b + 0.025, 0.7, "metal", skip="z-z+")
+    chair(31.0, 39.4, 0.0)
+    for i, cx in enumerate((34.4, 36.2, 38.0, 39.8)):
+        for j, cy in enumerate((36.9, 38.5, 40.1, 41.7)):
+            props.box(cx - 0.3, cy - 0.23, 0.56, cx + 0.3, cy + 0.23, 0.59, "wood_pale")
+            for (a, b) in ((-0.26, -0.19), (0.26, -0.19), (-0.26, 0.19), (0.26, 0.19)):
+                props.box(cx + a - 0.012, cy + b - 0.012, 0, cx + a + 0.012, cy + b + 0.012, 0.56, "metal", skip="z-z+")
+            chair(cx + 0.5, cy, math.pi, m="seat_blue" if (i + j) % 3 else "seat_plastic", seat_h=0.34)
+            collide(cx - 0.3, cy - 0.23, cx + 0.3, cy + 0.23)
+    dx, dy = 36.2, 40.1
+    props.box(dx - 0.12, dy - 0.1, 0.59, dx + 0.1, dy + 0.18, 0.593, "paper_1"); props.limb((dx + 0.14, dy - 0.1, 0.596), (dx + 0.2, dy + 0.06, 0.596), 0.006, 0.006, "brass", segs=5)
+    shelves_y(36.6, 42.6, 42 - T / 2, -1, m="shelf_books", h=1.1)
+    model("1970s/Coat_Hooks_70s", 38.5, Y1 + 0.0, 1.25, a=0.0, s=1.2)
+    troffer(34, 39.5, HH, m="light_dim"); troffer(38.5, 39.5, HH, m="light_dim")
+    c.set_probe(36, 39.5, 1.3, box=(30, Y0, 0, 42, Y1, HH))
+    info["class"] = c.R([30.2, Y0 + 0.2, 41.8, Y1 - 0.1])
+    info["desk"] = c.P(dx + 0.5, dy)
+    info["hall"] = z.R([26, 43.5, 50, 46.5])
+    return info

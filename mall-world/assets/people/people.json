@@ -1,0 +1,344 @@
+{
+ "man_a": {
+  "height": 1.779,
+  "walkSpeed": 0.997,
+  "seatHeight": 0.439,
+  "tris": 8725,
+  "standUpAdvance": 0.355,
+  "tableHeight": 0.732,
+  "headHeight": 1.707,
+  "clips": {
+   "idle": 4.0,
+   "walk": 1.1,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.78,
+    0.59,
+    0.48
+   ],
+   "hair": [
+    0.11,
+    0.08,
+    0.06
+   ],
+   "top": [
+    0.8,
+    0.84,
+    0.9
+   ],
+   "bottom": [
+    0.33,
+    0.3,
+    0.25
+   ],
+   "shoes": [
+    0.14,
+    0.09,
+    0.06
+   ]
+  },
+  "bytes": 406008
+ },
+ "man_b": {
+  "height": 1.718,
+  "walkSpeed": 0.958,
+  "seatHeight": 0.432,
+  "tris": 8934,
+  "standUpAdvance": 0.329,
+  "tableHeight": 0.719,
+  "headHeight": 1.656,
+  "clips": {
+   "idle": 4.0,
+   "walk": 1.1,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.74,
+    0.55,
+    0.45
+   ],
+   "hair": [
+    0.34,
+    0.32,
+    0.3
+   ],
+   "top": [
+    0.42,
+    0.16,
+    0.14
+   ],
+   "bottom": [
+    0.2,
+    0.27,
+    0.4
+   ],
+   "shoes": [
+    0.75,
+    0.74,
+    0.7
+   ]
+  },
+  "bytes": 415792
+ },
+ "woman_a": {
+  "height": 1.648,
+  "walkSpeed": 0.875,
+  "seatHeight": 0.374,
+  "tris": 8707,
+  "standUpAdvance": 0.315,
+  "tableHeight": 0.644,
+  "headHeight": 1.568,
+  "clips": {
+   "idle": 4.0,
+   "walk": 1.1,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.8,
+    0.62,
+    0.52
+   ],
+   "hair": [
+    0.2,
+    0.11,
+    0.06
+   ],
+   "top": [
+    0.86,
+    0.8,
+    0.66
+   ],
+   "bottom": [
+    0.22,
+    0.22,
+    0.3
+   ],
+   "shoes": [
+    0.1,
+    0.08,
+    0.08
+   ]
+  },
+  "bytes": 405284
+ },
+ "woman_b": {
+  "height": 1.591,
+  "walkSpeed": 0.829,
+  "seatHeight": 0.346,
+  "tris": 8158,
+  "standUpAdvance": 0.299,
+  "tableHeight": 0.618,
+  "headHeight": 1.493,
+  "clips": {
+   "idle": 4.0,
+   "walk": 1.1,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.79,
+    0.62,
+    0.54
+   ],
+   "hair": [
+    0.55,
+    0.52,
+    0.5
+   ],
+   "top": [
+    0.45,
+    0.5,
+    0.42
+   ],
+   "bottom": [
+    0.36,
+    0.25,
+    0.22
+   ],
+   "shoes": [
+    0.16,
+    0.13,
+    0.11
+   ]
+  },
+  "bytes": 389048
+ },
+ "boy": {
+  "height": 1.328,
+  "walkSpeed": 0.832,
+  "seatHeight": 0.305,
+  "tris": 8185,
+  "standUpAdvance": 0.255,
+  "tableHeight": 0.531,
+  "headHeight": 1.24,
+  "clips": {
+   "idle": 4.0,
+   "walk": 0.95,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.8,
+    0.61,
+    0.5
+   ],
+   "hair": [
+    0.25,
+    0.16,
+    0.09
+   ],
+   "top": [
+    0.72,
+    0.2,
+    0.16
+   ],
+   "bottom": [
+    0.22,
+    0.28,
+    0.42
+   ],
+   "shoes": [
+    0.8,
+    0.8,
+    0.78
+   ]
+  },
+  "bytes": 388848
+ },
+ "girl": {
+  "height": 1.339,
+  "walkSpeed": 0.838,
+  "seatHeight": 0.296,
+  "tris": 8876,
+  "standUpAdvance": 0.271,
+  "tableHeight": 0.522,
+  "headHeight": 1.258,
+  "clips": {
+   "idle": 4.0,
+   "walk": 0.95,
+   "browse": 6.0,
+   "sit": 4.0,
+   "eat": 3.0,
+   "stand_up": 1.2,
+   "applaud": 0.5,
+   "drive": 3.0
+  },
+  "loops": {
+   "idle": true,
+   "walk": true,
+   "browse": true,
+   "sit": true,
+   "eat": true,
+   "stand_up": false,
+   "applaud": true,
+   "drive": true
+  },
+  "colors": {
+   "skin": [
+    0.81,
+    0.63,
+    0.53
+   ],
+   "hair": [
+    0.42,
+    0.28,
+    0.13
+   ],
+   "top": [
+    0.86,
+    0.72,
+    0.3
+   ],
+   "bottom": [
+    0.5,
+    0.33,
+    0.46
+   ],
+   "shoes": [
+    0.82,
+    0.8,
+    0.8
+   ]
+  },
+  "bytes": 411484
+ }
+}

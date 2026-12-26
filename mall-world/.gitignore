@@ -1,2 +1,5 @@
+# build by-products
 blender/cache/
+blender/__pycache__/
 *.blend1
+__pycache__/

@@ -4,88 +4,129 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>The Mall World</title>
-<meta name="claude:search" content="The Mall World is a small first-person liminal space game set in an empty 1980s shopping mall from a shared dream. You walk the concourse, fountain, food court, arcade and department store, collect five glowing test cards while mannequins move only when you are not looking, then find the door with daylight around its edges and reach the beach. 3D walking simulator, dreamcore, backrooms-style dead mall, built with Blender and three.js.">
+<meta name="claude:search" content="The Mall World is a first-person liminal space walking game through a shared dream of an empty 1980s shopping mall: clothing store, fountain, food court with a family that freezes, a glass lift that drops fifty floors, an endless hall of storefronts, an escalator that gets steeper, a wall of windows on a frozen wave, a cinema, a department store, endless toilets, a hospital corridor that becomes an airport, a beach, a trolley and a school. Realistic people with no faces. Built with Blender and three.js.">
 <style>
-  :root { --ink: #f3efe6; --dim: rgba(243, 239, 230, .55); --pink: #ff5aa8; --teal: #39e0d2; }
+  /* Early-web / mall-directory look: system fonts, grey bevels, blue links. */
+  :root { --face: #c0c0c0; --hi: #ffffff; --lo: #808080; --dk: #000000; --navy: #000080; --link: #0000ee; --sys: Arial, Helvetica, 'Segoe UI', Tahoma, sans-serif; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #0b0a10; color: var(--ink); overflow: hidden;
-    font-family: Georgia, 'Times New Roman', serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: #000; color: #000; overflow: hidden; font: 13px/1.35 var(--sys); touch-action: none; user-select: none; -webkit-user-select: none; }
   canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 
-  .layer { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; transition: opacity .9s ease; }
+  .layer { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; transition: opacity .6s linear; }
   .hidden { opacity: 0; pointer-events: none; }
+  #title { z-index: 5; background: rgba(0, 40, 48, .55); }
+  #pause { z-index: 4; background: rgba(0, 0, 0, .35); cursor: pointer; }
+  #end { z-index: 6; background: #ffffff; }
 
-  #title { background: radial-gradient(130% 95% at 50% 45%, rgba(22, 12, 38, .6), rgba(8, 7, 14, .94) 75%); z-index: 5; }
-  #title h1 { margin: 0; font: 300 clamp(30px, 7.4vw, 84px)/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    letter-spacing: .34em; text-indent: .34em; text-transform: uppercase; color: #fff;
-    text-shadow: 0 0 18px rgba(255, 90, 168, .75), 0 0 60px rgba(57, 224, 210, .45); }
-  #title h1 small { display: block; font-size: .26em; letter-spacing: .9em; text-indent: .9em; margin-bottom: 1.4em; color: var(--teal);
-    text-shadow: 0 0 12px rgba(57, 224, 210, .8); }
-  #title p.tag { margin: 30px 0 34px; font-style: italic; font-size: clamp(15px, 2.2vw, 20px); color: var(--dim); min-height: 1.4em; }
-  button { font: 400 15px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .32em; text-indent: .32em; text-transform: uppercase;
-    color: #fff; background: transparent; border: 1px solid rgba(255, 255, 255, .55); padding: 16px 34px; cursor: pointer;
-    transition: background .25s, box-shadow .25s, border-color .25s; }
-  button:hover, button:focus-visible { background: rgba(255, 90, 168, .16); border-color: var(--pink); box-shadow: 0 0 24px rgba(255, 90, 168, .45); outline: none; }
-  button[disabled] { opacity: .45; cursor: default; box-shadow: none; background: transparent; border-color: rgba(255, 255, 255, .3); }
-  #title .keys { margin-top: 34px; font: 12px/1.9 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
-  #bar { width: min(260px, 60vw); height: 1px; background: rgba(255, 255, 255, .15); margin: 0 0 26px; }
-  #bar i { display: block; height: 100%; width: 0; background: var(--teal); box-shadow: 0 0 8px var(--teal); transition: width .3s; }
+  /* a window */
+  .win { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--face); border: 2px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+    box-shadow: inset -1px -1px 0 var(--lo), inset 1px 1px 0 #dfdfdf, 4px 4px 0 rgba(0, 0, 0, .35); padding: 3px; }
+  .win.small { width: min(340px, 100%); }
+  .tb { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 4px 3px 6px; color: #fff; font: bold 13px var(--sys);
+    background: linear-gradient(90deg, var(--navy), #1084d0); }
+  .tb span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tb .ctl { display: flex; gap: 2px; }
+  .tb .ctl b { display: block; width: 16px; height: 14px; background: var(--face); color: #000; font: bold 10px/12px var(--sys); text-align: center;
+    border: 1px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi); }
+  .menubar { padding: 2px 6px 3px; font-size: 12px; word-spacing: 9px; }
+  .addr { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px; font-size: 12px; }
+  .addr div { flex: 1; background: #fff; padding: 2px 5px; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page { background: #fff; overflow: auto; padding: 14px 18px 16px; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); text-align: center; }
+  .status { display: flex; gap: 3px; margin-top: 3px; font-size: 11px; }
+  .status span { flex: 1; padding: 2px 6px; border: 1px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status span:last-child { flex: 0 0 auto; }
 
-  #vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(115% 100% at 50% 50%, rgba(0,0,0,0) 55%, rgba(12, 6, 20, .42) 100%); }
-  #fade { background: #000; z-index: 3; transition: opacity 1.4s ease, background-color .2s; pointer-events: none; }
-  #msg { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 4; text-align: center; padding: 0 22px;
-    font-style: italic; font-size: clamp(17px, 2.5vw, 24px); line-height: 1.4; color: #fff; pointer-events: none;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 18px rgba(0, 0, 0, .8); opacity: 0; transition: opacity .8s ease; }
-  #msg.on { opacity: 1; }
-  #cards { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2; display: flex; gap: 12px;
-    opacity: 0; transition: opacity 1s; pointer-events: none; }
-  #cards.on { opacity: 1; }
-  #cards svg { width: 34px; height: 46px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 3px; background: rgba(10, 10, 16, .35);
-    stroke: rgba(255, 255, 255, .28); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: all .6s; }
-  #cards svg.got { stroke: #1a1a1e; background: #f6f1e4; border-color: #fff; box-shadow: 0 0 16px rgba(255, 244, 200, .8); }
+  h1 { margin: 2px 0 2px; font: bold clamp(26px, 6.2vw, 40px)/1.05 Arial, Helvetica, sans-serif; color: var(--navy); letter-spacing: -.01em; }
+  .sub { margin: 0 0 8px; font-size: 13px; color: #333; }
+  hr { border: 0; border-top: 1px solid var(--lo); border-bottom: 1px solid var(--hi); margin: 9px 0; }
+  table.dir { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; margin: 0 0 4px; }
+  table.dir caption { font: bold 12px var(--sys); text-align: left; padding: 0 0 4px; color: #000; }
+  table.dir th, table.dir td { border: 1px solid #999; padding: 3px 6px; vertical-align: top; }
+  table.dir th { background: var(--navy); color: #fff; font-weight: bold; white-space: nowrap; }
+  table.dir tr:nth-child(even) td { background: #eef; }
+  table.dir u { color: var(--link); cursor: default; }
+  .here { color: #c00000; font-weight: bold; white-space: nowrap; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { visibility: hidden; } }
+  #bar { height: 18px; margin: 10px auto 10px; width: min(300px, 100%); background: #fff; padding: 2px; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+  #bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--navy) 0 9px, #fff 9px 11px); }
+  button { font: 13px var(--sys); color: #000; background: var(--face); padding: 6px 22px; min-width: 118px; cursor: pointer; border: 2px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+    box-shadow: inset -1px -1px 0 var(--lo), inset 1px 1px 0 #dfdfdf; }
+  button:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+  button:active:not([disabled]) { border-color: var(--dk) var(--hi) var(--hi) var(--dk); box-shadow: inset 1px 1px 0 var(--lo); padding: 7px 21px 5px 23px; }
+  button[disabled] { color: var(--lo); text-shadow: 1px 1px 0 var(--hi); cursor: default; }
+  .keys { margin: 12px 0 0; font-size: 11px; color: #444; }
+  .fine { margin: 8px 0 0; font-size: 10px; color: #777; }
+  .dlg { background: var(--face); padding: 14px 16px 12px; text-align: center; font-size: 13px; }
+  .dlg p { margin: 0 0 6px; }
+  .dlg p.small { color: #444; font-size: 11px; margin: 8px 0 12px; }
 
-  #pause { z-index: 4; background: rgba(8, 7, 14, .55); font: 13px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .3em; text-transform: uppercase; cursor: pointer; }
-  #end { z-index: 6; background: #f4f1ea; color: #1d1b20; }
-  #end p { margin: 0 0 12px; font-style: italic; font-size: clamp(18px, 3vw, 28px); max-width: 30em; }
-  #end p.small { font-size: clamp(13px, 1.7vw, 16px); color: rgba(29, 27, 32, .6); margin: 18px 0 34px; font-style: normal; letter-spacing: .04em; }
-  #end button { color: #1d1b20; border-color: rgba(29, 27, 32, .5); }
-  #end button:hover { background: rgba(57, 224, 210, .2); border-color: #1d1b20; box-shadow: none; }
-
-  #stick { position: fixed; z-index: 2; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35);
-    pointer-events: none; display: none; }
+  /* in the dream: plain captions, like subtitles on an old video player */
+  #msg, #voice { position: fixed; left: 0; right: 0; z-index: 4; text-align: center; padding: 0 16px; pointer-events: none; color: #fff; font-family: var(--sys);
+    text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000, 0 2px 6px rgba(0, 0, 0, .7); opacity: 0; transition: opacity .5s linear; }
+  #msg { bottom: calc(54px + env(safe-area-inset-bottom, 0px)); font-size: clamp(15px, 2.1vw, 20px); line-height: 1.35; }
+  #voice { top: 28%; font-size: clamp(15px, 2vw, 19px); font-weight: bold; color: #ffff66; transition: opacity .2s linear; }
+  #msg.on, #voice.on { opacity: 1; }
+  #prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); z-index: 4; padding: 5px 16px; font: 12px var(--sys); color: #000; background: var(--face); cursor: pointer;
+    border: 2px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi); box-shadow: inset -1px -1px 0 var(--lo), inset 1px 1px 0 #dfdfdf, 2px 2px 0 rgba(0, 0, 0, .4);
+    opacity: 0; pointer-events: none; white-space: nowrap; }
+  #prompt.on { opacity: 1; pointer-events: auto; }
+  #stick { position: fixed; z-index: 2; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .45); pointer-events: none; display: none; }
   #stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .35); }
+  @media (max-height: 520px) { table.dir { display: none; } .page { padding: 8px 14px 10px; } }
+  @media (prefers-reduced-motion: reduce) { .here { animation: none; } }
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
 
-<div id="vignette"></div>
-<div id="cards" aria-label="cards found">
-  <svg viewBox="0 0 34 46" data-k="circle"><circle cx="17" cy="23" r="8.5"/></svg>
-  <svg viewBox="0 0 34 46" data-k="cross"><path d="M17 13v20M7 23h20"/></svg>
-  <svg viewBox="0 0 34 46" data-k="waves"><path d="M10 13c4 6-4 14 0 20M17 13c4 6-4 14 0 20M24 13c4 6-4 14 0 20"/></svg>
-  <svg viewBox="0 0 34 46" data-k="square"><rect x="9" y="15" width="16" height="16"/></svg>
-  <svg viewBox="0 0 34 46" data-k="star"><path d="M17 12l3.2 7 7.6.8-5.7 5.1 1.6 7.5L17 28.6l-6.7 3.8 1.6-7.5-5.7-5.1 7.6-.8z"/></svg>
-</div>
 <div id="msg" role="status" aria-live="polite"></div>
+<div id="voice" aria-live="polite"></div>
+<div id="prompt" role="button"></div>
 <div id="stick"><i></i></div>
-<div id="fade" class="layer"></div>
-<div id="pause" class="layer hidden">click to keep dreaming</div>
+<div id="pause" class="layer hidden">
+  <div class="win small" role="dialog" aria-label="Paused">
+    <div class="tb"><span>Mall World</span><span class="ctl"><b>&times;</b></span></div>
+    <div class="dlg"><p>You have stopped walking.</p><p class="small">Click anywhere to keep dreaming.</p><button type="button">OK</button></div>
+  </div>
+</div>
 
 <div id="title" class="layer">
-  <h1><small>the</small>Mall World</h1>
-  <p class="tag" id="tag">you don't remember falling asleep.</p>
-  <div id="bar"><i></i></div>
-  <button id="enter" disabled>loading</button>
-  <div class="keys" id="keys">W A S D to walk &nbsp;·&nbsp; mouse to look &nbsp;·&nbsp; shift to hurry<br>find the five cards. don't turn your back on the mannequins.</div>
+  <div class="win" role="dialog" aria-label="The Mall World">
+    <div class="tb"><span>The Mall World - Store Directory</span><span class="ctl"><b>_</b><b>&#9633;</b><b>&times;</b></span></div>
+    <div class="menubar"><u>F</u>ile <u>E</u>dit <u>V</u>iew <u>G</u>o <u>F</u>avorites <u>H</u>elp</div>
+    <div class="addr"><span>Address</span><div>http://www.the-mall-world/directory/index.htm</div></div>
+    <div class="page">
+      <h1>The Mall World</h1>
+      <p class="sub" id="tag">Welcome back, shopper. You have never been here.</p>
+      <hr>
+      <table class="dir">
+        <caption>Store directory</caption>
+        <tr><th>Level 1</th><td><u>Clothing</u> &middot; <u>Books</u> &middot; <u>Candles</u> &middot; <u>Fountain</u> &middot; <u>Food Court</u> <span class="here">&#9679; YOU ARE HERE</span></td></tr>
+        <tr><th>Lift</th><td>Glass. Serves all floors, and some that are not floors.</td></tr>
+        <tr><th>Concourse</th><td>Stores 100 and up. Please allow extra time.</td></tr>
+        <tr><th>Upper level</th><td><u>Cinema</u> (1 screen) &middot; <u>Department Store</u> &middot; Ocean view</td></tr>
+        <tr><th>Restrooms</th><td>Yes.</td></tr>
+        <tr><th>Exits</th><td>Please ask a member of staff.</td></tr>
+      </table>
+      <div id="bar" role="progressbar" aria-label="Loading"><i></i></div>
+      <button id="enter" type="button" disabled>Loading...</button>
+      <p class="keys" id="keys">W A S D = walk &nbsp;|&nbsp; mouse = look &nbsp;|&nbsp; Shift = hurry &nbsp;|&nbsp; E = use</p>
+      <p class="fine">Best viewed with your eyes closed. Page last updated: never.</p>
+    </div>
+    <div class="status"><span>Done</span><span>Visitors today: 0000001</span></div>
+  </div>
 </div>
 
 <div id="end" class="layer hidden">
-  <p>you made it outside.</p>
-  <p>you didn't make it out.</p>
-  <p class="small" id="endstat"></p>
-  <button id="again">dream again</button>
+  <div class="win small" role="dialog" aria-label="The Mall World">
+    <div class="tb"><span>Mall World</span><span class="ctl"><b>&times;</b></span></div>
+    <div class="dlg">
+      <p><b>It was never a dream.</b></p>
+      <p>It is something you remember.</p>
+      <p class="small" id="endstat"></p>
+      <button id="again" type="button">Dream again</button>
+    </div>
+  </div>
 </div>
 
 <script>

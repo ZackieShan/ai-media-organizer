@@ -1,11 +1,13 @@
-// All sound is synthesised: no audio files.
-// Mall air-handling hum, a PA system playing something you almost recognise,
-// the ocean behind the glass, and two slightly different tones, one per ear.
+// Most of the sound is synthesised: the PA system playing something you almost
+// recognise, the ocean, two slightly different tones (one per ear), applause.
+// A few short room-tone loops (fluorescent hum, air handling, lift motor, an
+// easy-listening radio, a split-flap board) are samples from Fio (MIT, see README).
 
 export function createAudio() {
   let ctx = null, master = null, noiseBuf = null;
   const bus = {};
-  const target = { ocean: 0, indoor: 1, arcade: 0, tones: 0.22 };
+  const target = { ocean: 0, indoor: 1, arcade: 0, tones: 0.22, hum: 0, air: 0, lift: 0, radio: 0, clock: 0, party: 0, muzak: 0.5 };
+  const samples = {};
   let scrapeGain = null, muzakTimer = null, alive = false;
 
   function noise(seconds = 2) {
@@ -75,9 +77,27 @@ export function createAudio() {
     tl.connect(merger, 0, 0); tr.connect(merger, 0, 1);
     tone(200, 'sine', tl); tone(204, 'sine', tr);
 
-    // --- mannequins
-    scrapeGain = gain(0);
-    loopNoise(scrapeGain, 'bandpass', 1400, 2.5);
+    // --- room tone samples (looped), each on its own fader
+    const wet = ctx.createBiquadFilter(); wet.type = 'bandpass'; wet.frequency.value = 1100; wet.Q.value = 0.45; wet.connect(delay); wet.connect(master);
+    const loops = { hum: ['fluorescent_hum', 0.5], air: ['aircon_whoosh', 0.35], lift: ['lift_hum', 0.8], clock: ['clock_tick', 0.6], radio: ['radio_easy', 0.5] };
+    for (const k in loops) bus[k] = gain(0, k === 'radio' ? wet : master);
+    const all = ['fluorescent_hum', 'aircon_whoosh', 'lift_hum', 'clock_tick', 'radio_easy', 'vending_hum', 'splitflap_many_1', 'splitflap_few_2', 'door_swing_open', 'door_slide'];
+    all.forEach((n) => fetch(`./assets/audio/${n}.wav`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+      samples[n] = buf;
+      for (const k in loops) if (loops[k][0] === n) { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain(loops[k][1], bus[k])); src.start(); }
+    }).catch(() => {}));
+
+    // --- a party a long way up: bass through a wall, and a crowd that is not there
+    bus.party = gain(0);
+    const thump = gain(0, bus.party); tone(52, 'sine', thump);
+    const beat = ctx.createOscillator(); beat.type = 'square'; beat.frequency.value = 2.05; const bd = ctx.createGain(); bd.gain.value = 0.12; beat.connect(bd).connect(thump.gain); beat.start();
+    loopNoise(gain(0.05, bus.party), 'bandpass', 700, 0.6);
+  }
+  function play(name, vol = 0.5, rate = 1) {
+    if (!ctx || !samples[name]) return false;
+    const src = ctx.createBufferSource(); src.buffer = samples[name]; src.playbackRate.value = rate;
+    src.connect(gain(vol)); src.start();
+    return true;
   }
 
   // slow, wrong, half-remembered music
@@ -131,7 +151,14 @@ export function createAudio() {
       const n = Math.round(160 * amount);
       for (let i = 0; i < n; i++) burst({ freq: 1100 + Math.random() * 1700, q: 1.4, vol: 0.05 + Math.random() * 0.05, dur: 0.035, when: Math.random() * 3.2 * (0.5 + amount / 2) + Math.random() * 0.4 });
     },
-    scrape(v) { if (scrapeGain) scrapeGain.gain.setTargetAtTime(v * 0.11, ctx.currentTime, 0.12); },
+    play,
+    flap(n = 6) { for (let i = 0; i < n; i++) setTimeout(() => play(Math.random() < 0.5 ? 'splitflap_many_1' : 'splitflap_few_2', 0.35, 0.9 + Math.random() * 0.25), i * 90 + Math.random() * 60); },
+    slide() { if (!play('door_slide', 0.5)) burst({ type: 'bandpass', freq: 500, q: 0.7, vol: 0.2, dur: 0.9 }); },
+    swing() { if (!play('door_swing_open', 0.6)) burst({ type: 'lowpass', freq: 300, vol: 0.3, dur: 0.4 }); },
+    ding() { ping(1046.5, 0, 1.8, 0.09); ping(784, 0.28, 2.2, 0.08); },
+    rumble(v) { if (ctx && bus.lift) bus.lift.gain.setTargetAtTime(v, ctx.currentTime, 0.3); },
+    knock() { burst({ type: 'lowpass', freq: 160, vol: 0.5, dur: 0.12 }); burst({ type: 'lowpass', freq: 160, vol: 0.4, dur: 0.12, when: 0.22 }); },
+    murmur(n = 3) { for (let i = 0; i < n; i++) burst({ type: 'bandpass', freq: 320 + Math.random() * 260, q: 3, vol: 0.16, dur: 0.16 + Math.random() * 0.1, when: i * 0.19 }); },
     mix(m) {
       if (!ctx) return;
       for (const k in m) if (bus[k] && Math.abs(target[k] - m[k]) > 0.001) { target[k] = m[k]; bus[k].gain.setTargetAtTime(m[k], ctx.currentTime, 0.8); }
