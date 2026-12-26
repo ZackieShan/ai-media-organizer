@@ -545,6 +545,7 @@ func _fill_tray() -> void:
 	_tray_row.clear()
 	_tray.clear()
 	var group: ButtonGroup = ButtonGroup.new()
+	var hidden: int = 0
 	if _tool != null and not Pocket.has(_tool):
 		_tool = null
 	for id: StringName in tuning.parts:
@@ -563,11 +564,20 @@ func _fill_tray() -> void:
 				_tool = kind
 			pick.button_pressed = kind == _tool
 		else:
-			pick.text = "Not found yet"
-			pick.caption = "Look in the gutters"
-			pick.disabled = true
+			# Kinds not won or found yet share one button at the end.
+			pick.free()
+			hidden += 1
+			continue
 		_canvas.add_child(pick)
 		_tray_row.append(pick)
+	if hidden > 0:
+		var more: UiButton = UiButton.new("%d more to find" % hidden)
+		more.tall = Style.CONTROL_HEIGHT * 1.45
+		more.font_size = Style.T_BODY
+		more.caption = "Win them or spot them in the gutters"
+		more.disabled = true
+		_canvas.add_child(more)
+		_tray_row.append(more)
 	_canvas.tray = _tray_row
 	_canvas.lay_out()
 
@@ -689,16 +699,25 @@ class BenchCanvas:
 		var label_high: float = Style.T_LABEL * 1.6
 		_labels.clear()
 		# The tray along the bottom.
-		var tray_high: float = Style.CONTROL_HEIGHT * 1.45 + pad * 2.0
-		_bottom = Rect2(MARGIN, size.y - MARGIN - tray_high, size.x - MARGIN * 2.0, tray_high)
-		var wide: float = 0.0
+		# The parts wrap onto a second row once there are too many kinds for one.
+		var tray_wide: float = size.x - MARGIN * 2.0
+		var rows: Array[Array] = [[]]
+		var row_wides: Array[float] = [0.0]
 		for pick: UiButton in tray:
 			pick.size = pick.get_combined_minimum_size()
-			wide += pick.size.x + Style.CHIP_GAP
-		var pen: float = _bottom.position.x + maxf((_bottom.size.x - wide + Style.CHIP_GAP) * 0.5, pad)
-		for pick: UiButton in tray:
-			pick.position = Vector2(pen, _bottom.position.y + pad)
-			pen += pick.size.x + Style.CHIP_GAP
+			if row_wides[-1] + pick.size.x > tray_wide - pad * 2.0 and not rows[-1].is_empty():
+				rows.append([])
+				row_wides.append(0.0)
+			rows[-1].append(pick)
+			row_wides[-1] += pick.size.x + Style.CHIP_GAP
+		var row_high: float = Style.CONTROL_HEIGHT * 1.45
+		var tray_high: float = row_high * float(rows.size()) + Style.CHIP_GAP * float(rows.size() - 1) + pad * 2.0
+		_bottom = Rect2(MARGIN, size.y - MARGIN - tray_high, tray_wide, tray_high)
+		for row: int in rows.size():
+			var pen: float = _bottom.position.x + maxf((tray_wide - row_wides[row] + Style.CHIP_GAP) * 0.5, pad)
+			for pick: UiButton in rows[row]:
+				pick.position = Vector2(pen, _bottom.position.y + pad + float(row) * (row_high + Style.CHIP_GAP))
+				pen += pick.size.x + Style.CHIP_GAP
 		# The top bar.
 		var club: UiButton = _parts[&"club"]
 		club.size = club.get_combined_minimum_size()

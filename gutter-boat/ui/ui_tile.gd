@@ -178,11 +178,14 @@ func _draw_card(face: Rect2, _lift_now: float) -> void:
 	var pad: float = Style.SHEET_PAD * 1.3
 	var title: Font = Style.display(25.0)
 	var at: Vector2 = face.position + Vector2(pad, pad + title.get_ascent(Style.T_CARD))
-	draw_string(title, at, heading, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - pad * 2.0, Style.T_CARD, Style.ink())
+	# A long name is set a little smaller so that it fits.
+	var named: float = title.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CARD).x
+	var title_size: int = int(float(Style.T_CARD) * minf((face.size.x - pad * 2.0) / maxf(named, 1.0), 1.0))
+	draw_string(title, at, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, Style.ink())
 	var body: Font = Style.sans()
 	draw_multiline_string(
 		body, at + Vector2(0.0, Style.T_CAPTION * 1.9), line, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - pad * 2.0,
-		Style.T_CAPTION + 4, 5, Style.muted(),
+		Style.T_CAPTION + 2, 6, Style.muted(),
 	)
 	# Tags along the bottom, in the card's pastel.
 	var caption: Font = Style.sans(600.0)

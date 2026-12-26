@@ -27,6 +27,8 @@ const BAR_TOP: float = 22.0 * Style.U
 var tuning: Tuning
 ## The kid's own gutter, if one has been made.
 var own_gutter: Gutter = null
+## The path a gutter follows when it does not bring its own: the one drawn in the street scene.
+var home_path: Curve3D = null
 
 var _page: Page = Page.HOME
 var _gutter_index: int = 0
@@ -152,11 +154,10 @@ func _build_cards() -> void:
 		else:
 			card.status = "Shut. Reach the drain in the one before."
 			card.disabled = true
-		if gutter.path != null:
-			var long: float = gutter.path.get_baked_length()
-			var drop: float = gutter.path.get_point_position(0).y - gutter.path.get_point_position(
-				gutter.path.point_count - 1
-			).y
+		var path: Curve3D = gutter.path if gutter.path != null else home_path
+		if path != null:
+			var long: float = path.get_baked_length()
+			var drop: float = path.get_point_position(0).y - path.get_point_position(path.point_count - 1).y
 			card.tags = PackedStringArray(["%d m" % int(round(long)), "%.1f%% steep" % (drop / maxf(long, 1.0) * 100.0)])
 		var prize: BoatPart = tuning.parts.get(gutter.prize) as BoatPart
 		if prize != null:
@@ -216,7 +217,7 @@ class TitleCanvas:
 
 	const TILES_TOP: float = 960.0
 	const HEAD_TOP: float = 150.0 * Style.U
-	const HEAD_HIGH: float = 150.0 * Style.U
+	const HEAD_HIGH: float = 104.0 * Style.U
 
 	var page: TitlePage = null
 	var shown: TitlePage.Page = TitlePage.Page.HOME
@@ -332,10 +333,10 @@ class TitleCanvas:
 		var tint: int = 3
 		Style.draw_box(self, block, Style.pale(tint), Style.RADIUS_BLOCK)
 		var title: Font = Style.display(54.0)
-		var at: Vector2 = block.position + Vector2(Style.BLOCK_PAD * 1.2, Style.BLOCK_PAD + title.get_ascent(Style.T_PAGE) * 0.9)
+		var at: Vector2 = block.position + Vector2(Style.BLOCK_PAD * 1.2, block.size.y * 0.5 + Style.T_PAGE * 0.12)
 		draw_string(title, at, "Gutters", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
 		draw_string(
-			Style.sans(), at + Vector2(0.0, 30.0 * Style.U), "Every street runs its own way. Reach the drain to open the next.",
+			Style.sans(), at + Vector2(0.0, 25.0 * Style.U), "Every street runs its own way. Reach the drain to open the next.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * Style.U), Style.soft(tint),
 		)
 		var across: float = block.size.y - Style.BLOCK_PAD

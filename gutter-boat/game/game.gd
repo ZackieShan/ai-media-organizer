@@ -29,6 +29,8 @@ static var _title_seen: bool = false
 static var own_gutter: Gutter = null
 ## Set before the scene is loaded again, to put the boat straight in the water.
 static var _sail_at_once: bool = false
+## The path drawn in the street scene, which the first gutter follows.
+static var _home_path: Curve3D = null
 
 ## The boat the kid is working on, as laid out on the bench.
 var _design: BoatDesign = null
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_title.gutter_picked.connect(_on_title_gutter)
 	_title.design_requested.connect(_on_title_design)
 	_title.own_gutter = own_gutter
+	_title.home_path = _home_path
 	add_child(_title)
 	_maker = GutterMaker.new()
 	_maker.tuning = tuning
@@ -239,6 +242,8 @@ func _become_gutter() -> void:
 			crack.free()
 	if here == null:
 		return
+	if _home_path == null:
+		_home_path = (get_node(^"Street/GutterPath") as Path3D).curve
 	if here.path != null:
 		(get_node(^"Street/GutterPath") as Path3D).curve = here.path
 	for absent: StringName in here.without:
