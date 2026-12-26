@@ -314,7 +314,7 @@ extends Resource
 
 @export_group("Leaf dam")
 ## Distance along the gutter where the leaf dam sits.
-@export_range(0.0, 60.0, 0.1, "suffix:m") var leaf_dam_distance: float = 12.0
+@export_range(0.0, 200.0, 0.1, "suffix:m") var leaf_dam_distance: float = 12.0
 ## How far out from the curb the dam reaches.
 @export_range(0.3, 3.0, 0.05, "suffix:m") var leaf_dam_width: float = 1.3
 ## Height of the heap of leaves.
@@ -328,7 +328,7 @@ extends Resource
 
 @export_group("Tire")
 ## Distance along the gutter where the tire stands.
-@export_range(0.0, 60.0, 0.1, "suffix:m") var tire_distance: float = 21.0
+@export_range(0.0, 200.0, 0.1, "suffix:m") var tire_distance: float = 21.0
 ## Gap between the curb and the tire, where the chute runs.
 @export_range(0.15, 1.0, 0.01, "suffix:m") var tire_gap: float = 0.36
 ## Width of the tire.
@@ -338,7 +338,7 @@ extends Resource
 
 @export_group("Driveway dip")
 ## Distance along the gutter where the bed drops away.
-@export_range(0.0, 60.0, 0.1, "suffix:m") var dip_distance: float = 30.0
+@export_range(0.0, 200.0, 0.1, "suffix:m") var dip_distance: float = 30.0
 ## Height of the drop.
 @export_range(0.0, 0.3, 0.005, "suffix:m") var dip_drop: float = 0.06
 ## Length of the ramp the water runs down.
@@ -347,6 +347,23 @@ extends Resource
 @export_range(0.5, 15.0, 0.1, "suffix:m") var dip_approach_length: float = 5.0
 ## Width of the driveway that crosses the sidewalk above the drop.
 @export_range(1.0, 8.0, 0.1, "suffix:m") var driveway_width: float = 3.4
+## More drops like the driveway's, for a street that goes down in steps:
+## where each one breaks, and how high each is.
+@export var step_distances: PackedFloat32Array = PackedFloat32Array()
+@export_range(0.0, 0.3, 0.005, "suffix:m") var step_drop: float = 0.07
+## How far upstream of each step its hump begins.
+@export_range(0.5, 15.0, 0.1, "suffix:m") var step_approach_length: float = 3.0
+
+@export_group("Culvert")
+## Where the gutter goes under a side street, and for how far. No length, no culvert.
+@export_range(0.0, 120.0, 0.1, "suffix:m") var culvert_distance: float = 14.0
+@export_range(0.0, 20.0, 0.1, "suffix:m") var culvert_length: float = 0.0
+## How wide the box is inside, out from the curb, and how high its roof is above the gutter line.
+@export_range(0.2, 1.5, 0.01, "suffix:m") var culvert_width: float = 0.5
+@export_range(0.08, 0.6, 0.005, "suffix:m") var culvert_height: float = 0.2
+## The view from behind the boat inside it: how far behind, and how wide the lens.
+@export_range(0.1, 3.0, 0.01, "suffix:m") var culvert_trail: float = 0.55
+@export_range(20.0, 100.0, 0.5, "suffix:deg") var culvert_fov: float = 62.0
 
 @export_group("Gravel")
 ## Distance along the gutter to the middle of the gravel bar.
@@ -410,7 +427,7 @@ extends Resource
 
 @export_group("Grate")
 ## Distance along the gutter of the broken drain grate.
-@export_range(0.0, 60.0, 0.1, "suffix:m") var grate_distance: float = 33.5
+@export_range(0.0, 200.0, 0.1, "suffix:m") var grate_distance: float = 33.5
 ## How far out from the curb it lies.
 @export_range(0.0, 2.0, 0.01, "suffix:m") var grate_offset: float = 0.3
 ## Half its width.
@@ -473,7 +490,9 @@ extends Resource
 @export var cred_ranks: Array[String] = [
 	"Puddle jumper", "Deck hand", "Bosun", "Skipper", "Captain", "Commodore", "Admiral of the gutter",
 ]
-@export var cred_rank_at: PackedInt32Array = PackedInt32Array([0, 40, 110, 220, 400, 650, 1000])
+@export var cred_rank_at: PackedInt32Array = PackedInt32Array([0, 30, 70, 120, 190, 280, 400])
+## What each rank lets the kid raid the kitchen for, by its name in the parts. Empty for nothing.
+@export var cred_rank_gifts: Array[StringName] = [&"", &"tissue", &"ice_cube", &"sugar_cube", &"sponge", &"soap", &"foil_dish"]
 ## How likely a kid from the street is to hand over a part after a boat reaches the drain.
 @export_range(0.0, 1.0, 0.05) var gift_chance: float = 0.6
 ## How many boats the hall of fame has room for.
@@ -527,6 +546,7 @@ extends Resource
 ## flurry, ball, duck, hydrant. 0 takes one off a street.
 @export var happening_chances: Dictionary[StringName, float] = {
 	&"car": 3.0, &"wave": 2.5, &"cloudburst": 2.0, &"flurry": 2.0, &"ball": 1.5, &"duck": 1.0, &"hydrant": 1.0,
+	&"rival": 1.5, &"leaves": 2.0, &"thunder": 1.2, &"bottle": 1.5, &"hail": 1.0, &"flip_flop": 1.0, &"sun": 1.2,
 }
 ## A wave: someone upstream empties a bucket. How much water.
 @export_range(0.0, 60.0, 0.5, "suffix:L") var wave_water: float = 14.0
@@ -552,6 +572,33 @@ extends Resource
 @export_range(0.5, 20.0, 0.5, "suffix:m") var ball_ahead: float = 3.0
 @export_range(0.2, 3.0, 0.05, "suffix:m") var ball_from: float = 1.0
 @export_range(0.0, 5.0, 0.1, "suffix:m/s") var ball_speed: float = 1.2
+## Somebody else's paper boat: how far behind your boat it is let go.
+@export_range(0.0, 5.0, 0.1, "suffix:m") var rival_behind: float = 0.7
+## Leaves coming down off a tree: how many, and over how long a stretch ahead of the boat.
+@export_range(0, 20, 1) var leaf_fall_count: int = 7
+@export_range(0.5, 10.0, 0.1, "suffix:m") var leaf_fall_reach: float = 3.0
+## Thunder: how long after the flash the gust arrives, how hard it blows
+## against what the storm can manage, and how much harder it rains after, for how long.
+@export_range(0.0, 5.0, 0.1, "suffix:s") var thunder_delay: float = 1.1
+@export_range(0.5, 3.0, 0.05) var thunder_gust: float = 1.8
+@export_range(0.0, 1.0, 0.01) var thunder_gain: float = 0.25
+@export_range(1.0, 60.0, 0.5, "suffix:s") var thunder_time: float = 7.0
+## How bright the lightning is.
+@export_range(0.0, 16.0, 0.1) var lightning_energy: float = 5.0
+## Hail: how long it lasts, how many stones a second land near the boat,
+## how far from it at most, how hard one knocks the boat (as newton
+## seconds) and how much water one throws up.
+@export_range(0.5, 30.0, 0.5, "suffix:s") var hail_time: float = 5.0
+@export_range(0.0, 120.0, 1.0, "suffix:/s") var hail_rate: float = 30.0
+@export_range(0.05, 3.0, 0.05, "suffix:m") var hail_reach: float = 0.45
+@export_range(0.0, 0.02, 0.0001, "suffix:N s") var hail_knock: float = 0.0005
+@export_range(0.0, 0.02, 0.0005, "suffix:m") var hail_splash: float = 0.003
+## A bottle: how far behind the boat it drops in, and how much faster than the water it is going.
+@export_range(0.5, 10.0, 0.1, "suffix:m") var bottle_behind: float = 2.2
+@export_range(0.0, 3.0, 0.05, "suffix:m/s") var bottle_speed: float = 0.5
+## A break in the clouds: how much the rain eases, and for how long.
+@export_range(0.0, 1.0, 0.01) var sun_ease: float = 0.4
+@export_range(1.0, 60.0, 0.5, "suffix:s") var sun_time: float = 12.0
 
 @export_group("Finds")
 ## How many boat parts are caught in a gutter at the start of a run.
@@ -589,6 +636,9 @@ extends Resource
 @export_range(0.1, 2.0, 0.01, "suffix:m") var drain_catch_width: float = 0.5
 ## How long a boat takes to slip down the drain.
 @export_range(0.1, 3.0, 0.05, "suffix:s") var drain_swallow_time: float = 0.6
+## Inside the drain: how long the boat takes to drop into the catch basin, and to be carried along it to the pipe.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var drain_fall_time: float = 0.45
+@export_range(0.1, 6.0, 0.05, "suffix:s") var drain_drift_time: float = 2.0
 
 @export_group("Kid")
 ## How tall the mouse pointer is, as a share of the screen's height. Big, so it is hard to lose.
@@ -633,6 +683,12 @@ extends Resource
 @export_range(0.0, 50.0, 0.5) var splash_soak_boost: float = 4.5
 ## How many times faster a hull soaks when water is pouring over every side.
 @export_range(0.0, 50.0, 0.5) var swamp_soak_boost: float = 12.0
+## How fast paper tied to something wet soaks, against paper sitting in the water.
+@export_range(0.0, 1.0, 0.01) var wick_from_touch: float = 0.35
+## How fast the rain alone soaks paper, against paper sitting in the water.
+@export_range(0.0, 1.0, 0.01) var rain_soak: float = 0.1
+## How much faster ice melts and sugar dissolves in water tearing past at a metre a second.
+@export_range(0.0, 10.0, 0.1) var melt_stir: float = 1.5
 ## How long a hull must be too soggy to float before it counts as sunk.
 @export_range(0.0, 10.0, 0.1, "suffix:s") var sink_delay: float = 1.5
 
@@ -829,6 +885,14 @@ extends Resource
 @export var paper_cup: BoatMaterial
 ## A rubber duck. Bobs upright whatever happens to it.
 @export var rubber_duck: BoatMaterial
+## An empty plastic bottle with its cap on. Rides high and rolls.
+@export var plastic_bottle: BoatMaterial
+## A big fallen leaf. Nearly weightless.
+@export var big_leaf: BoatMaterial
+## A foam flip flop. Flat, wide and unsinkable.
+@export var flip_flop: BoatMaterial
+## An empty juice carton.
+@export var juice_carton: BoatMaterial
 
 ## How much the sun is out at this storm strength, from 0 (gone) to 1 (a sun shower).
 ## The part kind with this name, or null.

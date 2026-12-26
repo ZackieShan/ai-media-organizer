@@ -73,6 +73,8 @@ var _happenings: Happenings = null
 var _run: int = 0
 ## Street cred won by the run that is ending, for the report.
 var _cred_won: int = 0
+## True once the boat has been swallowed by the storm drain, until the next run.
+var _going_down: bool = false
 var _chance: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The line of numbers for tuning by. F3 shows it.
 var _numbers_shown: bool = false
@@ -343,6 +345,10 @@ func _become_gutter() -> void:
 		if crack != null and crack.index >= tuning.crack_distances.size():
 			remove_child(crack)
 			crack.free()
+	var culvert: Node = get_node_or_null(^"Culvert")
+	if culvert != null and tuning.culvert_length <= 0.0:
+		remove_child(culvert)
+		culvert.free()
 	if here == null:
 		return
 	if _home_path == null:
@@ -432,6 +438,13 @@ func launch_design(design: BoatDesign) -> void:
 	boat.broke.connect(_on_piece_broke)
 	boat.loosened.connect(func(member: int) -> void: _hud.say("%s is coming loose." % _a_part(design, member)))
 	boat.swamped_part.connect(func(member: int) -> void: _hud.say("%s filled with water." % _a_part(design, member)))
+	boat.melted_away.connect(func(member: int) -> void:
+		var kind: BoatPart = design.kinds[member]
+		_hud.say("The %s %s." % [kind.display_name.to_lower(), kind.melt_word], 4.5)
+	)
+	boat.clumped_part.connect(func(member: int) -> void:
+		_hud.say("The %s fell into a soggy clump." % design.kinds[member].display_name.to_lower(), 4.5)
+	)
 	_put_in(boat)
 
 
@@ -504,6 +517,7 @@ func _put_in(boat: FloatingBody) -> void:
 	_boat.sank.connect(_on_boat_sank)
 	_boat.stranded.connect(_on_boat_stranded)
 	_outcome = ""
+	_going_down = false
 
 	var water: FlowSample = _water.sample_course(tuning.launch_distance, tuning.channel_offset)
 	var drop_point: Vector3 = _street.to_world(tuning.launch_distance, tuning.channel_offset)
@@ -641,9 +655,25 @@ func _on_drain_swallowed(body: Node3D) -> void:
 		return
 	if body != _boat or not _outcome.is_empty():
 		return
+	if _going_down:
+		return
+	_going_down = true
 	_boats_down_drain += 1
-	_boat.go_down_drain(_drain.throat())
+	_boat.go_down_drain(_drain.throat(), _drain.way_down())
 	_news = " ".join(_reward_voyage())
+	keep_player()
+	# Watch it go from inside the catch basin, then say how the run went.
+	_kid.active = false
+	_let_go_of_handle()
+	_hud.say("Down the storm drain, and off to the creek.", 4.0)
+	var run: int = _run
+	await get_tree().create_timer(tuning.drain_swallow_time * 0.7, false).timeout
+	if run != _run:
+		return
+	_drain.look_inside()
+	await get_tree().create_timer(tuning.drain_swallow_time * 0.3 + tuning.drain_fall_time + tuning.drain_drift_time, false).timeout
+	if run != _run:
+		return
 	_end_run("Your boat went down the storm drain.")
 
 
@@ -665,7 +695,7 @@ func _reward_voyage() -> PackedStringArray:
 		_cred_won = maxi(int(round(cred)) - ship.nudges * tuning.cred_nudge_cost, 1)
 		if first_time:
 			_cred_won += tuning.cred_first_clear
-		var rank_before: String = player.rank(tuning)
+		var rank_before: int = Profile.rank_index(player.cred, tuning)
 		player.cred += _cred_won
 		ship.design.drains += 1
 		ship.design.cred += _cred_won
@@ -684,12 +714,13 @@ func _reward_voyage() -> PackedStringArray:
 			if gift != null:
 				Pocket.give(gift)
 				told.append("A kid from the street gave you %s." % Pocket.some(gift, 1))
-		if player.rank(tuning) != rank_before:
-			told.append("You are %s %s now." % [Pocket.a(player.rank(tuning)), _lower_first(player.rank(tuning))])
-			var rare: BoatPart = Pocket.lucky(tuning, BoatPart.Rarity.RARE)
-			if rare != null:
-				Pocket.give(rare)
-				told.append("Here is %s to go with it." % Pocket.some(rare, 1))
+		for rank: int in range(rank_before + 1, Profile.rank_index(player.cred, tuning) + 1):
+			told.append("You are %s %s now." % [Pocket.a(tuning.cred_ranks[rank]), _lower_first(tuning.cred_ranks[rank])])
+			# Each rank lets the kid raid the kitchen for something new to try.
+			var raid: BoatPart = tuning.parts.get(tuning.cred_rank_gifts[rank]) as BoatPart if rank < tuning.cred_rank_gifts.size() else null
+			if raid != null:
+				Pocket.give(raid)
+				told.append("You may raid the kitchen for %s now." % Pocket.some(raid, 2).trim_prefix("2 "))
 	if first_time and built != null:
 		player.cleared[gutter_index] = true
 		if player.cleared_count(tuning.gutters.size()) >= tuning.gutters.size():

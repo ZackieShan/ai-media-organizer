@@ -84,14 +84,14 @@ func _spawn(distance: float, offset: float, chosen: int = -1) -> Debris:
 		piece.kind = chosen as Debris.Kind
 	elif roll < tuning.duck_share:
 		piece.kind = Debris.Kind.DUCK
-	elif roll < 0.4:
-		piece.kind = Debris.Kind.TWIG
-	elif roll < 0.6:
-		piece.kind = Debris.Kind.BALL
-	elif roll < 0.8:
-		piece.kind = Debris.Kind.CAN
 	else:
-		piece.kind = Debris.Kind.CUP
+		# What mostly comes down a gutter is what fell off the trees. The rest is what people dropped.
+		var pool: Array[Debris.Kind] = [
+			Debris.Kind.TWIG, Debris.Kind.TWIG, Debris.Kind.TWIG, Debris.Kind.LEAF, Debris.Kind.LEAF, Debris.Kind.LEAF,
+			Debris.Kind.BALL, Debris.Kind.CAN, Debris.Kind.CAN, Debris.Kind.CUP, Debris.Kind.CUP,
+			Debris.Kind.BOTTLE, Debris.Kind.BOTTLE, Debris.Kind.CARTON, Debris.Kind.FLIP_FLOP,
+		]
+		piece.kind = pool[_random.randi() % pool.size()]
 	_made += 1
 	piece.variety = _made
 	piece.tuning = tuning

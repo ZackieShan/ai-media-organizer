@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://bench/build_bench.gd" id="24_bench"]
 [ext_resource type="Script" path="res://game/run_report.gd" id="25_report"]
 [ext_resource type="Script" path="res://storm/wind.gd" id="26_wind"]
+[ext_resource type="Script" path="res://obstacles/culvert.gd" id="40_culvert"]
 [ext_resource type="Script" path="res://obstacles/hydrant.gd" id="27_hydrant"]
 [ext_resource type="Script" path="res://obstacles/burst_main.gd" id="28_main"]
 
@@ -127,6 +128,11 @@ street = NodePath("../Street")
 kind = 1
 storm = NodePath("../Storm")
 flow = NodePath("../Water")
+
+[node name="Culvert" type="Node3D" parent="." node_paths=PackedStringArray("street")]
+script = ExtResource("40_culvert")
+tuning = ExtResource("2_tuning")
+street = NodePath("../Street")
 
 [node name="Grate" parent="." node_paths=PackedStringArray("street") instance=ExtResource("18_grate")]
 street = NodePath("../Street")

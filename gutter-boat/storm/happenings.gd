@@ -3,7 +3,9 @@ extends Node
 ## The things that just happen on a wet street while a boat is out: a car
 ## goes by, somebody empties a bucket upstream, the rain comes down in a
 ## sheet, a gust throws twigs into the gutter, a ball gets away from
-## someone, a duck turns up, the hydrant lets go. Which one, and when, is
+## someone, a duck turns up, the hydrant lets go, somebody else's paper
+## boat comes alongside, a tree drops its leaves, thunder, hail, a bottle,
+## a lost flip flop, the sun coming out. Which one, and when, is
 ## down to chance, so no two runs are the same. How often, and how likely
 ## each is, are in the tuning resource, and a street can have its own.
 ##
@@ -32,6 +34,13 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 ## A wave on its way: how long it has left to pour, and where.
 var _wave_left: float = 0.0
 var _wave_at: Vector2 = Vector2.ZERO
+## Hail: how long it has left, and how much of a stone is owed.
+var _hail_left: float = 0.0
+var _hail_owed: float = 0.0
+var _hailstones: GPUParticles3D = null
+## Lightning, and the gust on its way behind the thunder.
+var _lightning: DirectionalLight3D = null
+var _gust_in: float = 0.0
 
 
 func _ready() -> void:
@@ -47,6 +56,10 @@ func _ready() -> void:
 func restart() -> void:
 	_wait = tuning.happening_first_wait
 	_wave_left = 0.0
+	_hail_left = 0.0
+	_gust_in = 0.0
+	if _hailstones != null:
+		_hailstones.emitting = false
 
 
 func _physics_process(delta: float) -> void:
@@ -56,6 +69,11 @@ func _physics_process(delta: float) -> void:
 		var patch: Vector2 = Vector2(tuning.wave_reach, tuning.wave_reach * 0.6)
 		var rate: float = tuning.wave_water * 0.001 / tuning.wave_time / (patch.x * patch.y * 4.0)
 		flow.disturb(_wave_at, patch, rate, Vector2(tuning.wave_speed, 0.0), tuning.wave_shove)
+	if _gust_in > 0.0:
+		_gust_in -= delta
+		if _gust_in <= 0.0 and wind != null:
+			wind.gust(_random.randf() * TAU, tuning.thunder_gust)
+	_hail(delta)
 	if target == null or not is_instance_valid(target) or target.finished or tuning.happening_gap_max <= 0.0:
 		return
 	_wait -= delta
@@ -106,7 +124,94 @@ func start(what: StringName) -> bool:
 		&"hydrant":
 			# The hydrant says so itself.
 			hydrant.open(tuning.hydrant_burst_length * 0.5)
+		&"rival":
+			# Let go a little way behind, in the quick water, so it comes up alongside.
+			var behind: float = maxf(along - tuning.rival_behind, 0.5)
+			debris.drop(Debris.Kind.PAPER_BOAT, behind, tuning.channel_offset + 0.16)
+			happened.emit("Somebody let a paper boat go. Race it.")
+		&"leaves":
+			for index: int in tuning.leaf_fall_count:
+				var ahead: float = along + _random.randf_range(0.4, tuning.leaf_fall_reach)
+				if ahead < street.drain_start() - 1.0:
+					debris.drop(Debris.Kind.LEAF, ahead, tuning.channel_offset + _random.randf_range(-0.05, 0.45))
+			happened.emit("Leaves are coming down.")
+		&"thunder":
+			_flash()
+			_gust_in = tuning.thunder_delay
+			storm.surge(tuning.thunder_gain, tuning.thunder_time)
+			happened.emit("Thunder. Here comes the wind.")
+		&"bottle":
+			var behind: float = maxf(along - tuning.bottle_behind, 0.5)
+			debris.drop(
+				Debris.Kind.BOTTLE, behind, tuning.channel_offset + 0.12, street.tangent_at(behind) * tuning.bottle_speed
+			)
+			happened.emit("A bottle is coming down behind you.")
+		&"hail":
+			_hail_left = tuning.hail_time
+			happened.emit("Hail. Look at it bounce.")
+		&"flip_flop":
+			var ahead: float = minf(along + tuning.ball_ahead, street.drain_start() - 1.5)
+			var slide: Vector3 = -street.road_dir_at(ahead) * tuning.ball_speed * 0.5
+			debris.drop(Debris.Kind.FLIP_FLOP, ahead, tuning.ball_from * 0.7, slide)
+			happened.emit("Somebody lost a flip flop.")
+		&"sun":
+			storm.surge(-tuning.sun_ease, tuning.sun_time)
+			happened.emit("The sun is out. Look for the rainbow.")
 	return true
+
+
+## Hailstones come down round the boat: each throws up a little water, and
+## the ones that land on the boat knock it.
+func _hail(delta: float) -> void:
+	if _hail_left <= 0.0:
+		return
+	_hail_left -= delta
+	if target == null or not is_instance_valid(target) or target.finished:
+		_hail_left = 0.0
+	if _hailstones == null:
+		_hailstones = Spray.drops(160, 0.42, 0.009)
+		var fall: ParticleProcessMaterial = Spray.flight(_hailstones)
+		fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		fall.direction = Vector3.DOWN
+		fall.spread = 4.0
+		fall.initial_velocity_min = 2.5
+		fall.initial_velocity_max = 3.5
+		_hailstones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_hailstones)
+	if _hail_left <= 0.0:
+		_hailstones.emitting = false
+		return
+	var fall_from: ParticleProcessMaterial = Spray.flight(_hailstones)
+	fall_from.emission_box_extents = Vector3(tuning.hail_reach, 0.05, tuning.hail_reach)
+	_hailstones.global_position = target.global_position + Vector3.UP * 1.1
+	_hailstones.emitting = true
+	_hail_owed += tuning.hail_rate * delta
+	while _hail_owed >= 1.0:
+		_hail_owed -= 1.0
+		var away: Vector3 = Vector3(
+			_random.randf_range(-1.0, 1.0), 0.0, _random.randf_range(-1.0, 1.0)
+		) * tuning.hail_reach
+		flow.splash(target.global_position + away, 0.025, tuning.hail_splash)
+		# One in a few lands on the boat itself.
+		if away.length() < tuning.hail_reach * 0.35:
+			target.apply_impulse(Vector3.DOWN * tuning.hail_knock, away * 0.3)
+
+
+## Lightning: the whole street goes white for a blink, twice.
+func _flash() -> void:
+	if _lightning == null:
+		_lightning = DirectionalLight3D.new()
+		_lightning.light_color = Color(0.85, 0.9, 1.0)
+		_lightning.shadow_enabled = false
+		_lightning.light_energy = 0.0
+		_lightning.rotation = Vector3(-1.0, 0.6, 0.0)
+		add_child(_lightning)
+	var blink: Tween = create_tween()
+	blink.tween_property(_lightning, ^"light_energy", tuning.lightning_energy, 0.04)
+	blink.tween_property(_lightning, ^"light_energy", 0.0, 0.1)
+	blink.tween_interval(0.09)
+	blink.tween_property(_lightning, ^"light_energy", tuning.lightning_energy * 0.6, 0.03)
+	blink.tween_property(_lightning, ^"light_energy", 0.0, 0.3)
 
 
 ## Picks what happens next by its chances, among what can happen here and
@@ -134,8 +239,16 @@ func _can(what: StringName) -> bool:
 			return storm.auto and not storm.is_over()
 		&"flurry":
 			return wind != null and debris != null
-		&"ball", &"duck":
+		&"ball", &"duck", &"bottle", &"flip_flop", &"rival":
 			return debris != null and debris.count() < tuning.debris_limit + 2
+		&"leaves":
+			return debris != null and debris.count() < tuning.debris_limit + 4
+		&"thunder":
+			return storm.intensity > 0.45 and _gust_in <= 0.0
+		&"hail":
+			return storm.intensity > 0.4 and _hail_left <= 0.0
+		&"sun":
+			return storm.auto and not storm.is_over() and storm.intensity > 0.3
 		&"hydrant":
 			return hydrant != null and not hydrant.is_open
 	return false

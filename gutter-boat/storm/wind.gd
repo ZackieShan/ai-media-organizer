@@ -27,6 +27,11 @@ const HEAD_HEIGHT: float = 2.0
 ## What the flurry noise has to be multiplied by to give it a spread of one.
 const FLURRY_GAIN: float = 3.4
 
+## A stretch of gutter the wind cannot get at, set by whatever covers it:
+## where it starts and ends along the gutter, and how far out from the curb
+## it reaches. All zero for none.
+static var shelter: Vector3 = Vector3.ZERO
+
 @export var tuning: Tuning
 @export var flow: FlowField
 @export var storm: Storm
@@ -128,6 +133,9 @@ func overhead(spot: Vector3) -> Vector3:
 ## The wind at a spot: [param distance] along the gutter, [param offset]
 ## out from the curb, [param height] above the ground or the water there.
 func at(spot: Vector3, distance: float, offset: float, height: float) -> Vector3:
+	if shelter.y > shelter.x and distance > shelter.x and distance < shelter.y and offset < shelter.z:
+		# Under a street. What is left is the draught through the tunnel.
+		return street.tangent_at(distance) * overhead(spot).dot(street.tangent_at(distance)) * 0.15
 	var blowing: Vector3 = overhead(spot) * low_down(height)
 	# The curb. Only the wind across the street is stopped by it.
 	var outward: Vector3 = street.road_dir_at(distance)

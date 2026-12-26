@@ -4,6 +4,12 @@ extends Camera3D
 ## the way a kid would chase a boat down the gutter. It has a top speed, so
 ## a boat in a flash flood pulls ahead.
 
+## A tunnel on this street, set by whatever built it: where it starts and
+## ends along the gutter, how far out from the curb its middle is, and how
+## high to look from. While the boat is in it the camera follows from
+## behind, down the tunnel. All zero for no tunnel.
+static var tunnel: Vector4 = Vector4.ZERO
+
 @export var tuning: Tuning
 @export var street: Street
 
@@ -69,11 +75,30 @@ func _aim_point(target_position: Vector3) -> Vector3:
 
 
 func _place() -> void:
+	if _in_tunnel():
+		# Low in the middle of the tunnel, behind the boat, looking at the way out.
+		var boat: Vector3 = _target.get_global_transform_interpolated().origin
+		var along: float = street.to_course(boat).x
+		var eye_inside: Vector3 = street.to_world(along - tuning.culvert_trail, tunnel.z, tunnel.w)
+		var ahead: Vector3 = street.to_world(along + 0.6, tunnel.z, tunnel.w * 0.5)
+		fov = tuning.culvert_fov
+		near = 0.02
+		look_at_from_position(eye_inside, boat.lerp(ahead, 0.5), Vector3.UP)
+		return
 	fov = tuning.camera_fov
+	near = 0.05
 	var eye: Vector3 = street.to_world(
 		_run_distance, tuning.camera_side_distance, tuning.camera_height
 	)
 	look_at_from_position(eye, _aim, Vector3.UP)
+
+
+## True while the boat being followed is in a tunnel, or about to be.
+func _in_tunnel() -> bool:
+	if tunnel.y <= tunnel.x or not is_instance_valid(_target):
+		return false
+	var along: float = street.to_course(_target.get_global_transform_interpolated().origin).x
+	return along > tunnel.x - 0.25 and along < tunnel.y + tuning.culvert_trail * 0.8
 
 
 ## A real lens this close to something this small cannot hold the far end

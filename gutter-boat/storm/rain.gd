@@ -2,6 +2,9 @@ class_name Rain
 extends GPUParticles3D
 ## Rain streaks falling around the camera. How many fall follows the storm.
 
+## A camera in this group is somewhere the rain does not reach.
+const UNDER_COVER: StringName = &"under_cover"
+
 @export var tuning: Tuning
 @export var storm: Storm
 
@@ -48,6 +51,11 @@ func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	# No rain falls on a camera that is under cover, as inside the storm drain.
+	visible = not camera.is_in_group(UNDER_COVER)
+	for cover: Node in get_tree().get_nodes_in_group(Culvert.RAIN_COVER):
+		if (cover as Culvert).covers(camera.global_position):
+			visible = false
 	# Keep the rain box over the patch of street the camera is looking at.
 	var ahead: Vector3 = -camera.global_basis.z
 	ahead.y = 0.0

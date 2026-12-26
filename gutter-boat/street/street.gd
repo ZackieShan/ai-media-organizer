@@ -118,6 +118,13 @@ func drain_end() -> float:
 ## and the rise that closes off the gutter past the storm drain.
 func bed_offset(distance: float) -> float:
 	var end_rise: float = tuning.drain_end_rise * smoothstep(drain_end(), drain_end() + 0.3, distance)
+	# A street that goes down in steps has more drops like the driveway's.
+	for step: float in tuning.step_distances:
+		var to_step: float = step - distance
+		if to_step >= 0.0:
+			end_rise += tuning.step_drop * (1.0 - smoothstep(0.0, tuning.step_approach_length, to_step))
+		else:
+			end_rise += tuning.step_drop * maxf(1.0 + to_step / tuning.dip_ramp_length, 0.0)
 	var before: float = tuning.dip_distance - distance
 	if before >= 0.0:
 		return end_rise + tuning.dip_drop * (1.0 - smoothstep(0.0, tuning.dip_approach_length, before))
@@ -220,6 +227,8 @@ func _build_mesh() -> void:
 			var d: Vector3 = to_local_space * to_world(end, near.x, near.y - sunk[3])
 			var across: float = (near.x + far.x) * 0.5
 			var color: Color = road_color
+			# The mouth of the storm drain is a real opening: the drain builds what is behind it.
+			var open_mouth: bool = false
 			if across < -0.16:
 				color = driveway_color if on_driveway else sidewalk_color
 			elif across <= 0.0:
@@ -230,6 +239,7 @@ func _build_mesh() -> void:
 				)
 				if at_drain and in_mouth:
 					color = drain_color / shade
+					open_mouth = true
 			elif across < tuning.pan_width:
 				color = gutter_color
 			elif across > tuning.road_width + 0.01:
@@ -242,7 +252,9 @@ func _build_mesh() -> void:
 				# Broken asphalt: darker the deeper it goes, in uneven chips.
 				var chip: float = 0.8 + 0.4 * absf(sin(across * 91.0 + middle * 57.0))
 				color = color.lerp(pothole_color * chip, clampf(hole * 1.6, 0.0, 1.0))
-			if hole > 0.0:
+			if open_mouth:
+				pass
+			elif hole > 0.0:
 				# Broken ground stays sharp.
 				_add_triangle(surface, a, c, d, color)
 				_add_triangle(surface, a, b, c, color)
@@ -347,10 +359,14 @@ func _slab_joints() -> PackedFloat32Array:
 	var joints: Array[float] = []
 	for slab: int in slabs + 1:
 		joints.append(length * float(slab) / float(slabs))
-	for extra: float in [
+	var extras: Array[float] = [
 		tuning.dip_distance, tuning.dip_distance + tuning.dip_ramp_length,
 		drain_start(), drain_end(), drain_end() + 0.3,
-	]:
+	]
+	for step: float in tuning.step_distances:
+		extras.append(step)
+		extras.append(step + tuning.dip_ramp_length)
+	for extra: float in extras:
 		if extra > 0.0 and extra < length:
 			joints.append(extra)
 	# Fine slices through the pothole.

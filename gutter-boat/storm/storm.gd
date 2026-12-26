@@ -42,7 +42,7 @@ func _physics_process(delta: float) -> void:
 	_surge_left = maxf(_surge_left - delta, 0.0)
 	# A cloudburst comes on fast and eases off.
 	var burst: float = _surge * sin(PI * pow(1.0 - _surge_left / _surge_time, 0.6)) if _surge_left > 0.0 else 0.0
-	intensity = _strength_at(elapsed) + burst
+	intensity = maxf(_strength_at(elapsed) + burst, 0.0)
 	if elapsed >= tuning.storm_length:
 		_over = true
 		ended.emit()
@@ -63,7 +63,7 @@ func is_over() -> bool:
 
 
 ## A cloudburst: the rain comes down this much harder for a while, on top
-## of whatever the storm is doing.
+## of whatever the storm is doing. A minus amount is a break in the clouds.
 func surge(amount: float, seconds: float) -> void:
 	_surge = amount
 	_surge_time = maxf(seconds, 0.1)
