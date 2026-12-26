@@ -697,7 +697,8 @@ func upper_update(dt: float, t: float, _moved: float) -> void:
 			for m in movie:
 				m.set_shader_parameter("use_tex", true)
 				m.set_shader_parameter("tex", memories[U.frame].get_texture())
-		var fl := (1.5 if U.has("showing") else 0.35) * (0.9 + 0.12 * sin(t * 33.0) * sin(t * 7.3)) * (0.25 if U.film < 0.12 else 1.0)
+		# the picture was taken at the light of the place it shows; this room is exposed for the dark
+		var fl := (0.62 if U.has("showing") else 0.35) * (0.9 + 0.12 * sin(t * 33.0) * sin(t * 7.3)) * (0.25 if U.film < 0.12 else 1.0)
 		for m in movie:
 			m.set_shader_parameter("color", Vector3(fl, fl, fl))
 	if region == "cinema":
@@ -1534,3 +1535,16 @@ func debug(what: String) -> void:
 		"block": U["block"] = true
 		"remember": remember()
 		"trolley": BE["now"] = true
+		"stall":
+			# open the nearest stall door that has one, and stand in front of it
+			if not stalls_live.is_empty():
+				var best: Stall = stalls_live[0]
+				for d in stalls_live:
+					if dist(g.player.x, g.player.z, d.x, d.z) < dist(g.player.x, g.player.z, best.x, best.z):
+						best = d
+				bath.tries = 5
+				try_stall(best)
+				g.player.x = best.x + 0.35
+				g.player.z = best.z + 1.7
+				g.player.yaw = 0.0
+				g.player.pitch = 0.0

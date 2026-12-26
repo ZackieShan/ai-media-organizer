@@ -686,4 +686,6 @@ func _run_shots() -> void:
 		get_viewport().get_texture().get_image().save_png(out)
 		print("shot ", out, " at ", Time.get_ticks_msec() - t0, " ms  player ", [player.x, player.y, player.z, player.yaw], " stage ", stage_name,
 			"  sky light ", world.env.ambient_light_energy, " sun ", world.sun.visible)
+	if args.has("orphans"):
+		Node.print_orphan_nodes()
 	get_tree().quit()

@@ -675,7 +675,6 @@ func make_lamps(list: Array, cab := false, floor_y := 0.0) -> Node3D:
 		var c := (lo + hi) * 0.5
 		var light: Light3D = null
 		if m.begins_with("light_") or m.begins_with("daylight") or m == "heat_lamp":
-			var al := AreaLight3D.new()
 			var ext := hi - lo
 			var size := Vector2(ext.x, ext.z) if absf(n.y) > 0.5 else (Vector2(ext.z, ext.y) if absf(n.x) > 0.5 else Vector2(ext.x, ext.y))
 			if minf(ext.x, minf(ext.y, ext.z)) > 0.2 and ext.x >= 0.9:
@@ -685,6 +684,7 @@ func make_lamps(list: Array, cab := false, floor_y := 0.0) -> Node3D:
 				area = size.x * size.y
 			if area < 0.1:
 				continue
+			var al := AreaLight3D.new()
 			al.area_size = Vector2(maxf(size.x, 0.1), maxf(size.y, 0.1))
 			# far enough to light the floor below it, however high the ceiling
 			al.area_range = maxf(4.0 + sqrt(area) * 5.0, (c.y - floor_y) * 2.4 + sqrt(area) * 2.0) if not cab else 3.5
