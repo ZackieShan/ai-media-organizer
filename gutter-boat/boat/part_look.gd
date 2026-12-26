@@ -60,6 +60,9 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 			_blob(root, Vector3(kind.width, kind.height * 0.96, kind.length * 0.94), rubber)
 			_limb(root, Vector3(0.0, 0.0, kind.length * 0.46), Vector3(0.0, 0.0, kind.length * 0.53), 0.004, rubber, 0.0015)
 			_blob(root, Vector3(0.005, 0.005, 0.003), rubber, Vector3(0.0, 0.0, kind.length * 0.535))
+		BoatPart.Shape.FIGURE when Props.has_generated(kind.look):
+			# A generated model, fitted to this part's size and facing down -Z.
+			_add(root, Props.mesh(kind.look))
 		BoatPart.Shape.FIGURE:
 			match kind.look:
 				&"candle":

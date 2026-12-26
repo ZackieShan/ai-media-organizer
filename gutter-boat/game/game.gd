@@ -101,6 +101,11 @@ func _notification(what: int) -> void:
 			keep_player()
 
 
+func _enter_tree() -> void:
+	# Before anything under this node fetches a model.
+	Props.use_generated = tuning.generated_models
+
+
 func _ready() -> void:
 	_drain.swallowed.connect(_on_drain_swallowed)
 	_bench.launch_requested.connect(launch_design)

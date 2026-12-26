@@ -934,6 +934,18 @@ water surface is drawn straight from the simulation: its height, its slope,
 ripples that ride the real current, a cross-hatch of standing waves where it
 is shooting, and white water where it is breaking.
 
+### Generated models
+
+The fire hydrant, the four rocks the kid sets down, the park bench, the
+rubber duck and four passengers (army man, dinosaur, snail, ladybird)
+are models made from a written description by Tripo's generator and
+fitted in Blender to the size, pivot and facing of the ones they stand
+in for. They are in `art/models/tripo/`, and `art/tripo/README.md` says
+how each was made, with the descriptions and the fitting script. The
+physics is untouched: only what is drawn changed. `generated_models` in
+the tuning resource (Street scenery) turns them off, which shows the
+plainer Blender and code-built ones and is lighter to draw.
+
 ### Photographed surfaces
 
 The road, the sidewalk, curb and gutter, the lawns, the culvert's
@@ -1152,4 +1164,5 @@ After milestone one:
 - [x] Sails, parasols, feathers and passengers moved, flipped, torn and tipped by the wind
 - [x] Leaves and litter that flutter, skitter and fly in the same wind, and trees and grass that sway
 - [x] The pothole as a real broken hole, one shape for the water, the ground and the picture
+- [x] Generated models for the hydrant, rocks, bench, duck and passengers
 - [ ] Pockets turned out once a day, swaps with other kids, more kinds of paper

@@ -8,6 +8,15 @@ extends RefCounted
 ## is first fetched (see PhotoSurface).
 
 const FOLDER: String = "res://art/models/props/"
+## Models made from a description by a model generator (see
+## art/models/tripo/README.md), each fitted in Blender to the size, pivot
+## and facing of the one it stands in for. Where there is one with a
+## prop's name it is used in place of the Blender one.
+const GENERATED: String = "res://art/models/tripo/"
+
+## False to show only the models built in Blender (Tuning.generated_models).
+## Read as each model is first fetched, so set it before anything is drawn.
+static var use_generated: bool = true
 
 ## The models that grow, and so move in the wind (see Sway).
 const SWAYS: Dictionary[StringName, Sway.Plant] = {
@@ -21,7 +30,7 @@ static var _meshes: Dictionary[StringName, Mesh] = {}
 ## The mesh of the prop called [param prop]. Shared: do not change it.
 static func mesh(prop: StringName) -> Mesh:
 	if not _meshes.has(prop):
-		var scene: PackedScene = load(FOLDER + String(prop) + ".glb") as PackedScene
+		var scene: PackedScene = load(_path(prop)) as PackedScene
 		var root: Node = scene.instantiate()
 		var found: MeshInstance3D = _first_mesh(root)
 		_meshes[prop] = found.mesh
@@ -42,6 +51,15 @@ static func mesh(prop: StringName) -> Mesh:
 				else:
 					shared.surface_set_material(index, Sway.swaying(given, plant, height))
 	return _meshes[prop]
+
+
+## True if there is a generated model called [param prop], and they are in use.
+static func has_generated(prop: StringName) -> bool:
+	return use_generated and ResourceLoader.exists(GENERATED + String(prop) + ".glb")
+
+
+static func _path(prop: StringName) -> String:
+	return (GENERATED if has_generated(prop) else FOLDER) + String(prop) + ".glb"
 
 
 ## A new node showing the prop called [param prop].

@@ -185,6 +185,12 @@ extends Resource
 ## How often the lamp with the bad bulb dips, in dips per second. 0 keeps it steady.
 @export_range(0.0, 5.0, 0.05) var lamp_flicker: float = 0.5
 
+## Use the generated models (art/models/tripo) where there is one: the
+## hydrant, the rocks, the bench, the rubber duck and the passengers. Off
+## shows the plainer ones built in Blender and in code, which are far
+## lighter to draw. Read when the game starts.
+@export var generated_models: bool = true
+
 @export_group("Frogs")
 ## Distance along the gutter where each frog sits on the curb. The scene has one frog for each of the first three entries.
 @export var frog_distances: PackedFloat32Array = PackedFloat32Array([7.5, 19.5, 28.0])
