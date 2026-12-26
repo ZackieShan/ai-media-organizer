@@ -48,6 +48,11 @@ enum Shape {
 @export var color: Color = Color(0.5, 0.36, 0.22)
 ## How many of these the kid has in a pocket at the start of a day.
 @export_range(0, 60, 1) var pocket: int = 10
+## In the pocket from the first day. If not, it has to be earned by getting
+## a boat to the end of a gutter, or found floating in one.
+@export var from_the_start: bool = true
+## How likely one of these is to turn up floating in a gutter, against the others.
+@export_range(0.0, 10.0, 0.1) var find_chance: float = 1.0
 
 
 ## Volume of water it pushes aside right now, in cubic metres.

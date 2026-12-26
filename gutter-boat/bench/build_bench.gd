@@ -1,13 +1,19 @@
 class_name BuildBench
 extends Node3D
-## Where the kid builds a boat: a sheet of cardboard on the sidewalk, seen
-## from straight above, and a pocketful of small things to build with.
+## Where the kid builds a boat: a sheet of cardboard on the sidewalk and a
+## pocketful of small things to build with. It is made for someone who
+## cannot read much yet.
 ##
-## Pick a kind of part, press on the cardboard to set one down, drag parts
-## about, click one to turn it, and drag it off the cardboard to put it
-## back in the pocket. Parts that touch are lashed together. Parts set down
-## later lie on top of the ones they cross. The bow points up the screen,
-## which is down the street.
+## Pick a part from the pictures along the bottom. A ghost of it follows
+## the pointer over the cardboard: click to put it down. Drag a part to
+## move it. The part last touched is the one in hand: the Turn buttons,
+## the mouse wheel and Q and E turn it, and Put it back (or dragging it
+## off the cardboard) returns it to the pocket. Parts that touch are tied
+## together. Parts set down later lie on top of the ones they cross.
+##
+## The cardboard sits on a turntable: the Look buttons and the arrow keys
+## turn it, and it can be seen from above or from the side. An arrow on
+## the cardboard marks the front of the boat.
 ##
 ## After a run it shows what came back: parts that were lost are faint red
 ## outlines to click and replace, and parts whose lashings were knocked
@@ -17,13 +23,17 @@ extends Node3D
 signal launch_requested(design: BoatDesign)
 ## The kid would rather fold a paper boat.
 signal paper_boat_requested
-## The kid wants to sail the next gutter along (1) or the one before (-1).
-signal gutter_requested(step: int)
+## The kid wants the club's front page.
+signal club_requested
 
 const CARDBOARD: Color = Color(0.72, 0.58, 0.4)
 const LOST_TINT: Color = Color(1.0, 0.15, 0.1)
 const LOOSE_TINT: Color = Color(1.0, 0.75, 0.1)
 const CAMERA_FOV: float = 32.0
+## How far over the camera leans for the view from the side.
+const SIDE_TILT: float = 62.0
+## How far one press of a Look button turns the cardboard.
+const VIEW_STEP: float = 45.0
 
 @export var tuning: Tuning
 @export var street: Street
@@ -41,18 +51,29 @@ var _tool: BoatPart = null
 var _tool_turn: float = 0.0
 ## What parts set down or picked up are tied on with.
 var _tie: Binder = null
-var _tie_tray: Dictionary[Binder, Button] = {}
+var _tie_tray: Dictionary[Binder, UiButton] = {}
 var _held: int = -1
+## The part in hand: the one the Turn buttons turn.
+var _picked: int = -1
 var _grab: Vector2 = Vector2.ZERO
 var _moved: bool = false
 var _camera: Camera3D = null
 var _parts: Node3D = null
+var _ghost: Node3D = null
+var _ghost_of: BoatPart = null
+## Where the turntable is turned to, and where it is heading.
+var _view_turn: float = 0.0
+var _view_turn_to: float = 0.0
+var _view_tilt: float = 0.0
+var _view_tilt_to: float = 0.0
+var _distance: float = 1.0
 var _layer: CanvasLayer = null
-var _stats: Label = null
-var _where: Label = null
-var _earlier: Button = null
-var _later: Button = null
-var _tray: Dictionary[BoatPart, Button] = {}
+var _canvas: BenchCanvas = null
+var _tray: Dictionary[BoatPart, UiButton] = {}
+var _tray_row: Array[UiButton] = []
+var _part_buttons: Array[UiButton] = []
+var _side: UiButton = null
+var _launch: UiButton = null
 
 
 func _ready() -> void:
@@ -74,15 +95,14 @@ func _ready() -> void:
 	mat.mesh = sheet
 	mat.position = Vector3(0.0, -0.01, 0.0)
 	add_child(mat)
+	_build_front_mark()
 	_parts = Node3D.new()
 	add_child(_parts)
 
 	_camera = Camera3D.new()
 	_camera.fov = CAMERA_FOV
 	_camera.near = 0.02
-	var height: float = tuning.bench_length * 0.78 / tan(deg_to_rad(CAMERA_FOV) * 0.5)
 	add_child(_camera)
-	_camera.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0.0, height, 0.0))
 
 	_build_tray()
 	pointer.pressed.connect(_on_pointer_pressed)
@@ -105,9 +125,14 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 		spent[kind] = spent.get(kind, 0) + 1
 	_is_open = true
 	_held = -1
+	_picked = -1
 	visible = true
 	_layer.visible = true
 	_camera.current = true
+	_fill_tray()
+	var told: PackedStringArray = Pocket.take_news()
+	if not told.is_empty():
+		_canvas.cheer(" ".join(told))
 	_refresh()
 
 
@@ -118,15 +143,15 @@ func close() -> void:
 	_camera.current = false
 
 
-## Says which gutter the boat is being built for, and which others are open.
+## Says which gutter the boat is being built for.
 func show_gutter(gutter: Gutter, index: int, open_count: int) -> void:
 	if gutter == null:
-		_where.text = ""
+		_canvas.where = ""
 	else:
-		_where.text = "Gutter %d of %d open: %s\n%s" % [index + 1, open_count, gutter.display_name, gutter.blurb]
-	_earlier.disabled = index <= 0
-	_later.disabled = index >= open_count - 1
-	_later.text = "Next gutter" if not _later.disabled or tuning.gutters.size() <= open_count else "Next gutter (reach the drain first)"
+		_canvas.where = "Gutter %d of %d: %s" % [index + 1, open_count, gutter.display_name]
+		if index >= open_count:
+			_canvas.where = gutter.display_name
+	_canvas.queue_redraw()
 
 
 ## A new day: the pocket is full again.
@@ -136,12 +161,50 @@ func refill() -> void:
 
 ## How many of a kind are left in the pocket.
 func left(kind: BoatPart) -> int:
-	return kind.pocket - design.used(kind) - spent.get(kind, 0)
+	return Pocket.holds(kind) - design.used(kind) - spent.get(kind, 0)
 
 
 func request_launch() -> void:
 	if design.count() > 0:
 		launch_requested.emit(design.copy())
+
+
+func _process(delta: float) -> void:
+	if not _is_open:
+		return
+	# The turntable eases round to where it was sent.
+	var ease: float = 1.0 - exp(-delta * 9.0)
+	_view_turn = lerp_angle(_view_turn, _view_turn_to, ease)
+	_view_tilt = lerpf(_view_tilt, _view_tilt_to, ease)
+	_place_camera()
+	_move_ghost()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _is_open:
+		return
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button != null and button.pressed:
+		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_turn_part(1.0)
+		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_turn_part(-1.0)
+		return
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed:
+		return
+	match key.keycode:
+		KEY_E:
+			_turn_part(1.0)
+		KEY_Q:
+			_turn_part(-1.0)
+		KEY_LEFT:
+			_turn_view(-1.0)
+		KEY_RIGHT:
+			_turn_view(1.0)
+		KEY_DELETE, KEY_BACKSPACE:
+			if not key.echo:
+				_put_back()
 
 
 ## Where on the cardboard a point on the screen is, in the design's own measure.
@@ -175,7 +238,7 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 		var place: Transform2D = Transform2D(-(_lost[index][2] as float), _lost[index][1] as Vector2)
 		if Geometry2D.is_point_in_polygon(place.affine_inverse() * spot, outline):
 			if left(kind) > 0:
-				design.add(kind, _lost[index][1], _lost[index][2], _tie)
+				_picked = design.add(kind, _lost[index][1], _lost[index][2], _tie)
 				_lost.remove_at(index)
 				_refresh()
 			return
@@ -183,11 +246,15 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 	if under >= 0:
 		_grab = design.spots[under] - spot
 		_held = design.bring_to_top(under, _tie)
+		_picked = _held
 		_moved = false
 	elif _tool != null and _on_cardboard(spot) and left(_tool) > 0:
 		_grab = Vector2.ZERO
 		_held = design.add(_tool, _snapped(spot), _tool_turn, _tie)
+		_picked = _held
 		_moved = true
+	else:
+		_picked = -1
 	_refresh()
 
 
@@ -208,15 +275,88 @@ func _on_pointer_released(_screen_position: Vector2) -> void:
 	if not _on_cardboard(design.spots[_held]):
 		# Dragged off the cardboard: back in the pocket.
 		design.remove(_held)
-	elif not _moved:
-		# A click turns it.
-		var kind: BoatPart = design.kinds[_held]
-		design.turns[_held] = fposmod(design.turns[_held] + deg_to_rad(tuning.bench_turn), PI)
-		design.settle()
-		if kind == _tool:
-			_tool_turn = design.turns[_held]
+		_picked = -1
 	_held = -1
 	_refresh()
+
+
+## Turns the part in hand one step, or the next part to be put down if none is.
+func _turn_part(steps: float) -> void:
+	var by: float = deg_to_rad(tuning.bench_turn) * steps
+	if _picked >= 0 and _picked < design.count():
+		design.turns[_picked] = fposmod(design.turns[_picked] + by, PI)
+		design.settle()
+		if design.kinds[_picked] == _tool:
+			_tool_turn = design.turns[_picked]
+		_refresh()
+	else:
+		_tool_turn = fposmod(_tool_turn + by, PI)
+
+
+## Puts the part in hand back in the pocket.
+func _put_back() -> void:
+	if _picked < 0 or _picked >= design.count():
+		return
+	design.remove(_picked)
+	_picked = -1
+	_held = -1
+	_refresh()
+
+
+## Turns the cardboard on its turntable.
+func _turn_view(steps: float) -> void:
+	_view_turn_to += deg_to_rad(VIEW_STEP) * steps
+
+
+func _toggle_side() -> void:
+	_view_tilt_to = deg_to_rad(SIDE_TILT) if _side.button_pressed else 0.0
+	_side.text = "From above" if _side.button_pressed else "From the side"
+	_canvas.lay_out()
+
+
+## Sets the camera over the cardboard, as far round and as far over as the
+## turntable is, and far enough back that the cardboard fills the room the
+## trays leave it.
+func _place_camera() -> void:
+	var room: Rect2 = _canvas.room()
+	var screen: Vector2 = _canvas.size
+	if screen.y <= 0.0 or room.size.y <= 0.0:
+		return
+	# The cardboard seen from above, with a little air round it.
+	var need: Vector2 = Vector2(tuning.bench_width, tuning.bench_length) * 1.12
+	var span: float = maxf(need.y / (room.size.y / screen.y), need.x / (room.size.x / screen.y))
+	_distance = span * 0.5 / tan(deg_to_rad(CAMERA_FOV) * 0.5)
+	var round_about: Basis = Basis(Vector3.UP, _view_turn)
+	var lean: Vector3 = round_about * Vector3(0.0, cos(_view_tilt), sin(_view_tilt))
+	var up: Vector3 = round_about * Vector3.FORWARD
+	_camera.transform = Transform3D(Basis.looking_at(-lean, up), lean * _distance)
+	# The room is not in the middle of the screen: shift the picture to it.
+	var per_pixel: float = span / screen.y
+	_camera.h_offset = (screen.x * 0.5 - room.get_center().x) * per_pixel
+	_camera.v_offset = (room.get_center().y - screen.y * 0.5) * per_pixel
+
+
+## A ghost of the part about to be put down, under the pointer.
+func _move_ghost() -> void:
+	var spot: Vector2 = _spot_under(pointer.screen_position)
+	var wanted: bool = (
+		_tool != null and _held < 0 and not pointer.is_down and spot.is_finite() and _on_cardboard(spot)
+		and left(_tool) > 0 and design.part_at(spot) < 0 and _canvas.room().has_point(pointer.screen_position)
+	)
+	if not wanted:
+		if _ghost != null:
+			_ghost.visible = false
+		return
+	if _ghost == null or _ghost_of != _tool:
+		if _ghost != null:
+			_ghost.queue_free()
+		_ghost = PartLook.build(_tool)
+		_ghost_of = _tool
+		PartLook.tint(_ghost, Color.WHITE, 0.55)
+		add_child(_ghost)
+	var at: Vector2 = _snapped(spot)
+	_ghost.visible = true
+	_ghost.transform = Transform3D(Basis(Vector3.UP, -_tool_turn), Vector3(at.x, _tool.height * 0.5 + 0.002, -at.y))
 
 
 ## Shows the design as it now stands.
@@ -230,6 +370,8 @@ func _refresh() -> void:
 		if index == _held:
 			look.position.y += 0.004
 			PartLook.tint(look, Color.WHITE, 0.35)
+		elif index == _picked:
+			PartLook.tint(look, Style.pale2(3), 0.4)
 		elif design.loose[index] != 0:
 			PartLook.tint(look, LOOSE_TINT, 0.65)
 		_parts.add_child(look)
@@ -247,158 +389,433 @@ func _refresh() -> void:
 		_parts.add_child(ghost)
 
 	for kind: BoatPart in _tray:
-		_tray[kind].text = "%s  x%d" % [kind.display_name, left(kind)]
+		_tray[kind].caption = "%d left" % left(kind)
 		_tray[kind].disabled = left(kind) <= 0 and kind != _tool
 	for tie: Binder in _tie_tray:
-		_tie_tray[tie].text = "%s  x%d" % [tie.display_name, tie.supply - design.used_tie(tie)]
+		_tie_tray[tie].caption = "%d left" % (tie.supply - design.used_tie(tie))
+	var in_hand: bool = _picked >= 0 and _picked < design.count()
+	for button: UiButton in _part_buttons:
+		button.disabled = not in_hand and button.text == "Put it back"
+		button.queue_redraw()
+	_launch.disabled = design.count() == 0
+
+	# What state it is in, in a word or two, and one line on what to do next.
 	var whole: PackedInt32Array = PackedInt32Array(range(design.count()))
 	var pieces: int = design.groups(whole, design.lashings).size()
-	var text: String = "%d parts, %d lashings, %.1f g. Afloat it can carry %.1f g." % [
+	_canvas.status_ok = false
+	if design.count() == 0:
+		_canvas.status = "Nothing built"
+	elif design.carries() < design.weight():
+		_canvas.status = "Too heavy. It will sink."
+	elif pieces > 1:
+		_canvas.status = "Not all tied together"
+	elif design.untied > 0:
+		_canvas.status = "Out of string"
+	else:
+		_canvas.status = "It floats"
+		_canvas.status_ok = true
+	_canvas.stats = "%d parts, %d ties, %.1f g. Afloat it can carry %.1f g." % [
 		design.count(), design.lashings.size(), design.weight() * 1000.0, design.carries() * 1000.0,
 	]
-	if design.carries() < design.weight():
-		text += "  Too heavy: it will sink."
-	if pieces == 2:
-		text += "  One bit is not tied to the rest and will float off alone."
-	elif pieces > 2:
-		text += "  %d bits are not tied to the rest and will float off alone." % (pieces - 1)
-	if design.untied > 0:
-		text += "  You have run out of what you were tying with: %d place%s not tied." % [
-			design.untied, "" if design.untied == 1 else "s",
-		]
 	if not _lost.is_empty():
-		text += "\n%d lost on the last run. Click a red outline to put a new one there." % _lost.size()
-	if design.loose.count(1) > 0:
-		text += "\n%d knocked loose (yellow). Pick one up and set it down to lash it afresh." % design.loose.count(1)
-	_stats.text = text
+		_canvas.hint = "%d lost on the last run. Click a red outline to put a new one there." % _lost.size()
+	elif design.loose.count(1) > 0:
+		_canvas.hint = "Yellow parts are loose. Pick one up and put it down to tie it again."
+	elif _held >= 0:
+		_canvas.hint = "Let go to put it down. Off the cardboard, it goes back in your pocket."
+	elif in_hand:
+		_canvas.hint = "Drag it to move it. Turn it with the Turn buttons or the mouse wheel."
+	elif design.count() == 0:
+		_canvas.hint = "Pick a part at the bottom. Then click on the cardboard."
+	elif _tool != null and left(_tool) > 0:
+		_canvas.hint = "Click on the cardboard to put a %s down." % _tool.display_name.to_lower()
+	else:
+		_canvas.hint = "Pick a part at the bottom."
+	_canvas.queue_redraw()
+
+
+## An arrow painted on the cardboard, and the word, to say which end is the front.
+func _build_front_mark() -> void:
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_color = CARDBOARD.darkened(0.28)
+	paint.roughness = 1.0
+	var stem: BoxMesh = BoxMesh.new()
+	stem.size = Vector3(0.008, 0.0004, 0.03)
+	stem.material = paint
+	var head: PrismMesh = PrismMesh.new()
+	head.size = Vector3(0.026, 0.02, 0.0004)
+	head.material = paint
+	var edge: float = -tuning.bench_length * 0.5
+	var stem_at: MeshInstance3D = MeshInstance3D.new()
+	stem_at.mesh = stem
+	stem_at.position = Vector3(tuning.bench_width * 0.5 - 0.03, 0.0003, edge + 0.045)
+	add_child(stem_at)
+	var head_at: MeshInstance3D = MeshInstance3D.new()
+	head_at.mesh = head
+	head_at.transform = Transform3D(
+		Basis(Vector3.RIGHT, -PI * 0.5), Vector3(tuning.bench_width * 0.5 - 0.03, 0.0003, edge + 0.022)
+	)
+	add_child(head_at)
+	var word: Label3D = Label3D.new()
+	word.text = "FRONT"
+	word.font = Style.sans(700.0)
+	word.font_size = 96
+	word.pixel_size = 0.00011
+	word.modulate = CARDBOARD.darkened(0.28)
+	word.outline_size = 0
+	word.shaded = true
+	word.transform = Transform3D(
+		Basis(Vector3.RIGHT, -PI * 0.5), Vector3(tuning.bench_width * 0.5 - 0.03, 0.0004, edge + 0.07)
+	)
+	add_child(word)
 
 
 func _build_tray() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
-	var title: Label = _label(84, "Build your boat")
-	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	title.offset_top = 40.0
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stats = _label(44, "")
-	_stats.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_stats.offset_top = 170.0
-	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var help: Label = _label(
-		40,
-		"Pick a part below, then press on the cardboard to set one down.\n"
-		+ "Drag a part to move it. Click it to turn it.\n"
-		+ "Drag it off the cardboard to put it back in your pocket.\n"
-		+ "Parts that touch are tied together with whatever is picked in the Tie with row. "
-		+ "Pick a part up and set it down to tie it afresh.\nThe bow is at the top.",
-	)
-	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	help.offset_left = 60.0
-	help.offset_top = 100.0
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.offset_right = 900.0
+	_canvas = BenchCanvas.new()
+	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_canvas)
 
-	var row: HBoxContainer = HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_top = -210.0
-	row.offset_bottom = -60.0
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", 24)
-	_layer.add_child(row)
-	var group: ButtonGroup = ButtonGroup.new()
-	for id: StringName in tuning.parts:
-		var kind: BoatPart = tuning.parts[id]
-		var pick: Button = _button(kind.display_name)
-		pick.toggle_mode = true
-		pick.button_group = group
-		pick.pressed.connect(_pick.bind(kind))
-		row.add_child(pick)
-		_tray[kind] = pick
-		if _tool == null:
-			_tool = kind
-			pick.button_pressed = true
+	var club: UiButton = UiButton.new("← Club")
+	club.pressed.connect(func() -> void: club_requested.emit())
+	_canvas.add_part(&"club", club)
 
-	# What to tie with, in a row above the parts.
-	var ties: HBoxContainer = HBoxContainer.new()
-	ties.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	ties.offset_top = -370.0
-	ties.offset_bottom = -240.0
-	ties.alignment = BoxContainer.ALIGNMENT_CENTER
-	ties.add_theme_constant_override(&"separation", 24)
-	_layer.add_child(ties)
-	var tie_label: Label = _label(44, "Tie with")
-	tie_label.reparent(ties)
+	# Left: the turntable, and the part in hand.
+	var turn_left: UiButton = _big("Turn left")
+	turn_left.pressed.connect(_turn_view.bind(-1.0))
+	_canvas.add_part(&"look_left", turn_left)
+	var turn_right: UiButton = _big("Turn right")
+	turn_right.pressed.connect(_turn_view.bind(1.0))
+	_canvas.add_part(&"look_right", turn_right)
+	_side = _big("From the side")
+	_side.toggle_mode = true
+	_side.tint = 3
+	_side.pressed.connect(_toggle_side)
+	_canvas.add_part(&"look_side", _side)
+	var turn_it: UiButton = _big("Turn it")
+	turn_it.pressed.connect(_turn_part.bind(1.0))
+	_canvas.add_part(&"part_turn", turn_it)
+	var turn_back: UiButton = _big("Turn it back")
+	turn_back.pressed.connect(_turn_part.bind(-1.0))
+	_canvas.add_part(&"part_back", turn_back)
+	var put_back: UiButton = _big("Put it back")
+	put_back.pressed.connect(_put_back)
+	_canvas.add_part(&"part_away", put_back)
+	_part_buttons = [turn_it, turn_back, put_back]
+
+	# Right: launch, what to tie with, and the rest.
+	_launch = UiButton.new("Launch", true)
+	_launch.tall = Style.CONTROL_HEIGHT * 1.5
+	_launch.font_size = Style.T_PANEL
+	_launch.tint = 2
+	_launch.pressed.connect(request_launch)
+	_canvas.add_part(&"launch", _launch)
 	var tie_group: ButtonGroup = ButtonGroup.new()
+	var tie_index: int = 0
 	for id: StringName in tuning.binders:
 		var tie: Binder = tuning.binders[id]
-		var pick: Button = _button(tie.display_name)
+		var pick: UiButton = UiButton.new(tie.display_name)
 		pick.toggle_mode = true
 		pick.button_group = tie_group
+		pick.tint = 4
+		pick.tall = Style.BUTTON_HEIGHT * 1.25
 		pick.pressed.connect(func() -> void: _tie = tie)
-		ties.add_child(pick)
+		_canvas.add_part(StringName("tie_%d" % tie_index), pick)
 		_tie_tray[tie] = pick
 		if _tie == null:
 			_tie = tie
 			pick.button_pressed = true
-
-	var side: VBoxContainer = VBoxContainer.new()
-	side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	side.offset_left = -820.0
-	side.offset_right = -60.0
-	side.offset_top = -400.0
-	side.add_theme_constant_override(&"separation", 24)
-	_layer.add_child(side)
-	var go: Button = _button("Launch  (Space)")
-	go.pressed.connect(request_launch)
-	side.add_child(go)
-	var sweep: Button = _button("Clear the bench")
-	sweep.pressed.connect(_clear)
-	side.add_child(sweep)
-	var paper: Button = _button("Paper boat  (P)")
+		tie_index += 1
+	_canvas.ties = tie_index
+	var paper: UiButton = _big("Paper boat")
 	paper.pressed.connect(func() -> void: paper_boat_requested.emit())
-	side.add_child(paper)
-	_later = _button("Next gutter")
-	_later.pressed.connect(func() -> void: gutter_requested.emit(1))
-	side.add_child(_later)
-	_earlier = _button("Gutter before")
-	_earlier.pressed.connect(func() -> void: gutter_requested.emit(-1))
-	side.add_child(_earlier)
+	_canvas.add_part(&"paper", paper)
+	var sweep: UiButton = _big("Start again")
+	sweep.pressed.connect(_clear)
+	_canvas.add_part(&"clear", sweep)
 
-	_where = _label(40, "")
-	_where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_where.position = Vector2(60.0, 330.0)
-	_where.size = Vector2(840.0, 500.0)
-	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+## The pictures along the bottom: one for each kind of part the kid has,
+## and a blank for each kind not found yet.
+func _fill_tray() -> void:
+	for pick: UiButton in _tray_row:
+		pick.queue_free()
+	_tray_row.clear()
+	_tray.clear()
+	var group: ButtonGroup = ButtonGroup.new()
+	if _tool != null and not Pocket.has(_tool):
+		_tool = null
+	for id: StringName in tuning.parts:
+		var kind: BoatPart = tuning.parts[id]
+		var pick: UiButton = UiButton.new(kind.display_name)
+		pick.tall = Style.CONTROL_HEIGHT * 1.45
+		pick.font_size = Style.T_BODY
+		pick.tint = 1
+		if Pocket.has(kind):
+			pick.toggle_mode = true
+			pick.button_group = group
+			pick.picture = _draw_part.bind(kind)
+			pick.pressed.connect(_pick.bind(kind))
+			_tray[kind] = pick
+			if _tool == null:
+				_tool = kind
+			pick.button_pressed = kind == _tool
+		else:
+			pick.text = "Not found yet"
+			pick.caption = "Look in the gutters"
+			pick.disabled = true
+		_canvas.add_child(pick)
+		_tray_row.append(pick)
+	_canvas.tray = _tray_row
+	_canvas.lay_out()
+
+
+## A flat picture of a kind of part, for its button: its shape seen from
+## above, or from the side for a sail.
+func _draw_part(canvas: CanvasItem, box: Rect2, ink: Color, kind: BoatPart) -> void:
+	var middle: Vector2 = box.get_center()
+	var reach: float = box.size.x * 0.5
+	match kind.shape:
+		BoatPart.Shape.CAP:
+			canvas.draw_circle(middle, reach * 0.8, ink)
+			canvas.draw_circle(middle, reach * 0.5, Style.paper() if ink != Style.muted() else Style.line())
+		BoatPart.Shape.SAIL:
+			canvas.draw_line(middle + Vector2(-reach * 0.3, reach * 0.9), middle + Vector2(-reach * 0.3, -reach * 0.9), ink, reach * 0.16)
+			canvas.draw_colored_polygon(PackedVector2Array([
+				middle + Vector2(-reach * 0.15, -reach * 0.85), middle + Vector2(reach * 0.85, reach * 0.45),
+				middle + Vector2(-reach * 0.15, reach * 0.45),
+			]), ink)
+		_:
+			# Something long, lying down: as thick for its length as it is, but never a hair.
+			var thick: float = clampf(kind.width / kind.length, 0.09, 0.62) * reach * 2.0
+			var long: float = reach * (1.9 if kind.length > 0.06 else 1.3)
+			Style.draw_box(canvas, Rect2(middle - Vector2(long, thick) * 0.5, Vector2(long, thick)), ink, thick * 0.5)
 
 
 func _pick(kind: BoatPart) -> void:
 	_tool = kind
 	_tool_turn = 0.0
+	_picked = -1
+	_refresh()
 
 
 func _clear() -> void:
 	design.clear()
 	_lost.clear()
+	_picked = -1
 	_refresh()
 
 
-func _label(size: int, text: String) -> Label:
-	var label: Label = Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override(&"font_size", size)
-	label.add_theme_color_override(&"font_color", Color(1.0, 0.98, 0.92))
-	label.add_theme_color_override(&"font_outline_color", Color(0.08, 0.1, 0.14))
-	label.add_theme_constant_override(&"outline_size", 14)
-	_layer.add_child(label)
-	return label
-
-
-func _button(text: String) -> Button:
-	var button: Button = Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0.0, 130.0)
-	button.add_theme_font_size_override(&"font_size", 48)
+func _big(words: String) -> UiButton:
+	var button: UiButton = UiButton.new(words)
+	button.tall = Style.BUTTON_HEIGHT * 1.25
 	return button
+
+
+## Everything flat on the bench's screen that is not a button: the sheets
+## the buttons sit on, the labels, the heading, how the boat stands and
+## what to do next. It also places the buttons.
+class BenchCanvas:
+	extends Control
+
+	const MARGIN: float = 22.0 * Style.U
+	const SIDE_WIDE: float = 215.0 * Style.U
+	const TOP_HIGH: float = 62.0 * Style.U
+	const ROW_GAP: float = 10.0 * Style.U
+
+	## A word or two on how the boat stands, and whether that is good.
+	var status: String = ""
+	var status_ok: bool = false
+	var stats: String = ""
+	var hint: String = ""
+	var where: String = ""
+	var ties: int = 0
+	var tray: Array[UiButton] = []
+
+	var _parts: Dictionary[StringName, UiButton] = {}
+	var _blocks: Array[Control] = []
+	var _left: Rect2 = Rect2()
+	var _right: Rect2 = Rect2()
+	var _bottom: Rect2 = Rect2()
+	var _labels: Dictionary[String, Vector2] = {}
+	var _cheer: String = ""
+	var _cheer_left: float = 0.0
+
+	func _ready() -> void:
+		add_to_group(Style.STYLED)
+		resized.connect(lay_out)
+		for index: int in 3:
+			var block: Control = Control.new()
+			block.mouse_filter = Control.MOUSE_FILTER_STOP
+			add_child(block)
+			move_child(block, 0)
+			_blocks.append(block)
+
+	func restyle() -> void:
+		queue_redraw()
+
+	func add_part(id: StringName, button: UiButton) -> void:
+		_parts[id] = button
+		add_child(button)
+
+	## Says something good for a few seconds.
+	func cheer(words: String) -> void:
+		_cheer = words
+		_cheer_left = 6.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _cheer_left > 0.0:
+			_cheer_left -= delta
+			if _cheer_left <= 0.0:
+				_cheer = ""
+				queue_redraw()
+
+	## The part of the screen the trays leave for the cardboard.
+	func room() -> Rect2:
+		var top: float = MARGIN + TOP_HIGH + Style.GRID_GAP
+		var bottom: float = _bottom.position.y - 70.0 * Style.U
+		return Rect2(
+			_left.end.x + Style.GRID_GAP, top, _right.position.x - _left.end.x - Style.GRID_GAP * 2.0, bottom - top
+		)
+
+	## Places every button, and works out where the sheets and labels go.
+	func lay_out() -> void:
+		if _parts.is_empty() or size.x <= 0.0:
+			return
+		var pad: float = Style.SHEET_PAD
+		var label_high: float = Style.T_LABEL * 1.6
+		_labels.clear()
+		# The tray along the bottom.
+		var tray_high: float = Style.CONTROL_HEIGHT * 1.45 + pad * 2.0
+		_bottom = Rect2(MARGIN, size.y - MARGIN - tray_high, size.x - MARGIN * 2.0, tray_high)
+		var wide: float = 0.0
+		for pick: UiButton in tray:
+			pick.size = pick.get_combined_minimum_size()
+			wide += pick.size.x + Style.CHIP_GAP
+		var pen: float = _bottom.position.x + maxf((_bottom.size.x - wide + Style.CHIP_GAP) * 0.5, pad)
+		for pick: UiButton in tray:
+			pick.position = Vector2(pen, _bottom.position.y + pad)
+			pen += pick.size.x + Style.CHIP_GAP
+		# The top bar.
+		var club: UiButton = _parts[&"club"]
+		club.size = club.get_combined_minimum_size()
+		club.position = Vector2(MARGIN, MARGIN + (TOP_HIGH - club.size.y) * 0.5)
+		# The left sheet: the turntable and the part in hand.
+		var top: float = MARGIN + TOP_HIGH + Style.GRID_GAP
+		var inner: float = SIDE_WIDE - pad * 2.0
+		var at: Vector2 = Vector2(MARGIN + pad, top + pad)
+		_labels["Look"] = at
+		at.y += label_high
+		at = _stack(at, inner, [&"look_left", &"look_right", &"look_side"])
+		at.y += ROW_GAP
+		_labels["This part"] = at
+		at.y += label_high
+		at = _stack(at, inner, [&"part_turn", &"part_back", &"part_away"])
+		_left = Rect2(MARGIN, top, SIDE_WIDE, at.y - top + pad - ROW_GAP)
+		# The right sheet: launch, what to tie with, and the rest.
+		var right: float = size.x - MARGIN - SIDE_WIDE
+		at = Vector2(right + pad, top + pad)
+		at = _stack(at, inner, [&"launch"])
+		at.y += ROW_GAP
+		_labels["Tie with"] = at
+		at.y += label_high
+		var tie_ids: Array[StringName] = []
+		for index: int in ties:
+			tie_ids.append(StringName("tie_%d" % index))
+		at = _stack(at, inner, tie_ids)
+		at.y += ROW_GAP
+		at = _stack(at, inner, [&"paper", &"clear"])
+		_right = Rect2(right, top, SIDE_WIDE, at.y - top + pad - ROW_GAP)
+		var sheets: Array[Rect2] = [_left, _right, _bottom]
+		for index: int in _blocks.size():
+			_blocks[index].position = sheets[index].position
+			_blocks[index].size = sheets[index].size
+		queue_redraw()
+
+	## Puts buttons one under the next, each the full width, and says where the next thing goes.
+	func _stack(from: Vector2, wide: float, ids: Array) -> Vector2:
+		var at: Vector2 = from
+		for id: StringName in ids:
+			var button: UiButton = _parts[id]
+			button.size = Vector2(wide, button.get_combined_minimum_size().y)
+			button.position = at
+			at.y += button.size.y + ROW_GAP
+		return at
+
+	func _draw() -> void:
+		for sheet: Rect2 in [_left, _right, _bottom]:
+			Style.draw_box(self, sheet, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
+		for words: String in _labels:
+			Style.draw_label(self, _labels[words] + Vector2(0.0, Style.T_LABEL), words, Style.muted())
+		# The heading, on a pastel block of its own so it reads over the street.
+		var club: UiButton = _parts[&"club"]
+		var title: Font = Style.display(27.0)
+		var heading: String = "Build your boat"
+		var heading_wide: float = title.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL).x
+		var caption: Font = Style.sans(600.0)
+		var status_wide: float = caption.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
+		var block: Rect2 = Rect2(
+			club.position.x + club.size.x + Style.GRID_GAP, MARGIN,
+			heading_wide + status_wide + Style.T_CAPTION * 3.2 + Style.SHEET_PAD * 2.6, TOP_HIGH,
+		)
+		Style.draw_box(self, block, Style.pale(1), TOP_HIGH * 0.5)
+		var pen: Vector2 = block.position + Vector2(Style.SHEET_PAD * 1.2, TOP_HIGH * 0.5 + Style.T_PANEL * 0.33)
+		draw_string(title, pen, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, Style.INK_ON_PASTEL)
+		# How it stands: a tag with a mark and a word.
+		var tag: Rect2 = Rect2(
+			pen.x + heading_wide + Style.SHEET_PAD * 0.7, block.position.y + (TOP_HIGH - Style.T_CAPTION * 1.9) * 0.5,
+			status_wide + Style.T_CAPTION * 2.4, Style.T_CAPTION * 1.9,
+		)
+		Style.draw_box(self, tag, Style.OK_SOFT if status_ok else Style.WAIT_SOFT, Style.RADIUS_TAG)
+		var mark: Vector2 = tag.position + Vector2(Style.T_CAPTION * 0.8, tag.size.y * 0.5)
+		var reach: float = Style.T_CAPTION * 0.3
+		if status_ok:
+			draw_circle(mark, reach, Style.OK_TEXT)
+		else:
+			draw_colored_polygon(PackedVector2Array([
+				mark + Vector2(0.0, -reach * 1.2), mark + Vector2(reach * 1.2, 0.0), mark + Vector2(0.0, reach * 1.2),
+				mark + Vector2(-reach * 1.2, 0.0),
+			]), Style.WAIT_TEXT)
+		draw_string(
+			caption, tag.position + Vector2(Style.T_CAPTION * 1.5, tag.size.y * 0.5 + Style.T_CAPTION * 0.36), status,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.OK_TEXT if status_ok else Style.WAIT_TEXT,
+		)
+		# Which gutter, and the numbers, at the right of the top bar.
+		_right_text(where, MARGIN + TOP_HIGH * 0.5 - Style.T_CAPTION * 0.25, true)
+		_right_text(stats, MARGIN + TOP_HIGH * 0.5 + Style.T_CAPTION * 1.05, false)
+		# What to do next, over the tray.
+		var say: String = _cheer if not _cheer.is_empty() else hint
+		if not say.is_empty():
+			_bubble(say, _bottom.position.y - 58.0 * Style.U - Style.GRID_GAP * 0.6, 1 if not _cheer.is_empty() else 3)
+
+	## A line of text on a paper tag, ending at the right margin.
+	func _right_text(words: String, middle: float, strong: bool) -> void:
+		if words.is_empty():
+			return
+		var font: Font = Style.sans(600.0 if strong else 400.0)
+		var wide: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
+		var box: Rect2 = Rect2(
+			size.x - MARGIN - wide - Style.T_CAPTION * 1.2, middle - Style.T_CAPTION * 0.75, wide + Style.T_CAPTION * 1.2,
+			Style.T_CAPTION * 1.5,
+		)
+		Style.draw_box(self, box, Style.paper(), Style.RADIUS_TAG)
+		draw_string(
+			font, box.position + Vector2(Style.T_CAPTION * 0.6, Style.T_CAPTION * 1.1), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			Style.T_CAPTION, Style.ink() if strong else Style.muted(),
+		)
+
+	## A pastel pill with a sentence in it, floating over the cardboard.
+	func _bubble(words: String, top: float, tint: int) -> void:
+		var font: Font = Style.sans(600.0)
+		var wide: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x
+		var high: float = 58.0 * Style.U
+		var box: Rect2 = Rect2((size.x - wide) * 0.5 - high * 0.5, top, wide + high, high)
+		Style.draw_box(self, Rect2(box.position + Style.SHADOW_LIFT, box.size), Style.ink(), high * 0.5)
+		Style.draw_box(self, box, Style.pale(tint), high * 0.5)
+		draw_string(
+			font, box.position + Vector2(high * 0.5, high * 0.5 + Style.T_LEDE * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			Style.T_LEDE, Style.INK_ON_PASTEL,
+		)

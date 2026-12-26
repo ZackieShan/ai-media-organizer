@@ -22,6 +22,9 @@ static var _tuning_kept: Tuning = null
 static var _own_numbers: Dictionary[StringName, Variant] = {}
 static var _design_kept: BoatDesign = null
 static var _spent_kept: Dictionary[BoatPart, int] = {}
+## True once the club's front page has been seen, so a change of gutter
+## goes straight back to the bench.
+static var _title_seen: bool = false
 
 ## The boat the kid is working on, as laid out on the bench.
 var _design: BoatDesign = null
@@ -58,6 +61,8 @@ var _boats_down_drain: int = 0
 var _hud: Hud = null
 ## The line of numbers for tuning by. F3 shows it.
 var _numbers_shown: bool = false
+## The club's front page.
+var _title: TitlePage = null
 
 
 func _notification(what: int) -> void:
@@ -70,7 +75,8 @@ func _ready() -> void:
 	_drain.swallowed.connect(_on_drain_swallowed)
 	_bench.launch_requested.connect(launch_design)
 	_bench.paper_boat_requested.connect(launch)
-	_bench.gutter_requested.connect(change_gutter)
+	_bench.club_requested.connect(show_title)
+	_report.bench_requested.connect(_open_bench)
 	_hud = Hud.new()
 	_hud.tuning = tuning
 	_hud.kid = _kid
@@ -79,10 +85,47 @@ func _ready() -> void:
 	_hud.wind = _wind
 	_hud_layer.add_child(_hud)
 	_hud_layer.move_child(_hud, 0)
-	add_child(PausePanel.new())
+	_message.visible = false
+	var rest: PausePanel = PausePanel.new()
+	rest.club_requested.connect(show_title)
+	add_child(rest)
+	_title = TitlePage.new()
+	_title.tuning = tuning
+	_title.sail_requested.connect(_on_title_sail)
+	_title.build_requested.connect(_title.close)
+	_title.gutter_picked.connect(_on_title_gutter)
+	_title.design_requested.connect(_on_title_design)
+	add_child(_title)
 	_design = _design_kept if _design_kept != null else BoatDesign.starter(tuning)
 	_bench.spent = _spent_kept
 	_open_bench()
+	# The front page comes first, once. TITLE=0 in the environment skips
+	# it, for the command line checks.
+	if not _title_seen and OS.get_environment("TITLE") != "0":
+		show_title()
+	_title_seen = true
+
+
+## Ends whatever is going on and puts the club's front page up.
+func show_title() -> void:
+	if not _bench.is_open():
+		_open_bench()
+	_title.open(gutter_index, mini(gutters_open, tuning.gutters.size()))
+
+
+func _on_title_sail() -> void:
+	_title.close()
+	_bench.request_launch()
+
+
+func _on_title_gutter(index: int) -> void:
+	_title.close()
+	if index != gutter_index:
+		change_gutter(index - gutter_index)
+
+
+func _on_title_design() -> void:
+	_title.close()
 
 
 ## The gutter being sailed, or null when the tuning lists none.
@@ -158,14 +201,13 @@ func _process(_delta: float) -> void:
 	_readout.visible = _numbers_shown and not _report.visible
 	if _readout.visible:
 		_readout.text = _readout_text()
-	_message.text = _message_text()
+	_hud.message = _message_text()
 	_hud.boat = _boat if _outcome.is_empty() else null
-	_hud.hints_allowed = _message.text.is_empty()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed:
+	if key == null or not key.pressed or _title.is_open():
 		return
 	match key.keycode:
 		KEY_N:
@@ -254,6 +296,7 @@ func _clear_boats() -> void:
 
 ## Sets a boat down in the top of the gutter and starts the run.
 func _put_in(boat: FloatingBody) -> void:
+	_title.close()
 	_bench.close()
 	_report.visible = false
 	_kid.active = true

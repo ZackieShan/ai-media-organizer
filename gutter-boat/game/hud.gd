@@ -1,25 +1,24 @@
 class_name Hud
 extends Control
 ## What the kid sees over the gutter during a run, made to be read by
-## someone who cannot read much yet: how much breath is left, the rocks in
-## hand, how far down the gutter the boat is, how fast it is going, which
-## way the wind blows, and what shape the boat is in. While the pointer is
-## held down it draws the breath as a big arrow. Until the kid has blown
-## once and set a rock down once, it says how in large letters.
+## someone who cannot read much yet, in the style guide's look: outlined
+## paper panels, small uppercase labels, pill meters and big figures.
+##
+## Top left: breath and rocks. Top middle: the gutter as a track with the
+## boat on it, and the wind. Top right: the clock, the speed, and what
+## shape the boat is in, part by part. While the pointer is held down it
+## draws the breath as an arrow. Until the kid has blown once and set a
+## rock down once, it says how. Along the bottom it says what has just
+## happened, when something has.
+##
+## It only redraws when something it shows has changed.
 
-const INK: Color = Color(0.07, 0.09, 0.13, 0.7)
-const PAPER: Color = Color(1.0, 0.98, 0.9)
-const SHADE: Color = Color(0.05, 0.06, 0.09)
-const BREATH: Color = Color(0.55, 0.88, 1.0)
-const STONE: Color = Color(0.72, 0.7, 0.66)
-const GOOD: Color = Color(0.45, 0.9, 0.4)
-const LOOSE: Color = Color(1.0, 0.78, 0.15)
-const GONE: Color = Color(1.0, 0.33, 0.25)
-const WET: Color = Color(0.35, 0.6, 1.0)
-const FAST: Color = Color(1.0, 0.72, 0.2)
-const MARGIN: float = 48.0
-const SMALL: int = 44
-const BIG: int = 96
+const MARGIN: float = 22.0 * Style.U
+const PANEL_WIDE: float = 330.0 * Style.U
+const ROW: float = 30.0 * Style.U
+const METER_HIGH: float = 16.0 * Style.U
+## Speed that fills the speed meter.
+const FAST: float = 2.0
 
 ## True once the kid has done each thing, so the hint for it stops. They
 ## outlast a change of gutter.
@@ -33,95 +32,150 @@ var street: Street
 var wind: Wind
 ## The boat on the water, or null at the bench.
 var boat: FloatingBody = null
-## False while a message fills the bottom of the screen, so hints keep out of its way.
-var hints_allowed: bool = true
+## What has just happened, for the bottom of the screen. Empty for nothing.
+var message: String = ""
+## Something good that has just happened, shown for a few seconds.
+var cheer: String = ""
 
 var _top_speed: float = 0.0
 var _followed: FloatingBody = null
-var _panel: StyleBoxFlat = StyleBoxFlat.new()
-var _bubble: StyleBoxFlat = StyleBoxFlat.new()
+var _shown: String = ""
+var _cheer_left: float = 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.bg_color = INK
-	_panel.set_corner_radius_all(36)
-	_bubble.bg_color = Color(1.0, 0.97, 0.86, 0.94)
-	_bubble.set_corner_radius_all(60)
-	_bubble.border_color = SHADE
-	_bubble.set_border_width_all(8)
+	add_to_group(Style.STYLED)
 	kid.blew.connect(func() -> void: has_blown = true)
 	kid.rock_set.connect(func() -> void: has_set_rock = true)
 
 
-func _process(_delta: float) -> void:
+func restyle() -> void:
+	queue_redraw()
+
+
+## Says something good across the middle of the screen for a few seconds.
+func say(words: String, seconds: float = 3.5) -> void:
+	cheer = words
+	_cheer_left = seconds
+
+
+func _process(delta: float) -> void:
 	if boat != _followed:
 		_followed = boat
 		_top_speed = 0.0
 	if boat != null:
 		_top_speed = maxf(_top_speed, boat.linear_velocity.length())
-	queue_redraw()
+	if _cheer_left > 0.0:
+		_cheer_left -= delta
+		if _cheer_left <= 0.0:
+			cheer = ""
+	# Nothing to redraw for when no frames are being drawn (the command line checks).
+	if not RenderingServer.render_loop_enabled:
+		return
+	var now: String = _what_shows()
+	if now != _shown:
+		_shown = now
+		queue_redraw()
+
+
+## Everything the HUD shows, rounded to what can be seen. When this has not
+## changed there is nothing to redraw.
+func _what_shows() -> String:
+	if boat == null or not kid.active:
+		return "%s|%s" % [message, cheer]
+	var parts: String = ""
+	var built: BuiltBoat = boat as BuiltBoat
+	var clock: int = 0
+	if built != null:
+		var ship: ShipLog = built.ship
+		parts = "%s%s%s%d%d" % [ship.gone, ship.loose, ship.flooded, int(ship.worst_knock * 10.0), int(_soaked() * 50.0)]
+		clock = int(ship.time)
+	var blowing: Vector2 = Vector2.ZERO
+	if wind != null:
+		blowing = Vector2(wind.velocity.x, wind.velocity.z).snappedf(0.25)
+	var drag: String = ""
+	if pointer.is_down:
+		drag = "%s%s" % [pointer.screen_position.snappedf(6.0), kid.is_blowing()]
+	return "%d|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s" % [
+		int(kid.lungs * 120.0), kid.rocks_in_hand, int(boat.course.x * 4.0), int(boat.linear_velocity.length() * 10.0),
+		int(_top_speed * 10.0), clock, parts, blowing, drag, has_blown, has_set_rock, message, cheer,
+	]
 
 
 func _draw() -> void:
-	if boat == null or not kid.active:
-		return
-	_draw_hands()
-	_draw_course()
-	_draw_boat()
-	_draw_breath_arrow()
-	_draw_hint()
+	if boat != null and kid.active:
+		_draw_hands()
+		_draw_course()
+		_draw_boat()
+		_draw_breath_arrow()
+		_draw_hint()
+	_draw_message()
 
 
 ## Top left: breath and rocks.
 func _draw_hands() -> void:
-	var box: Rect2 = Rect2(MARGIN, MARGIN, 900.0, 250.0)
-	draw_style_box(_panel, box)
-	_write("BREATH", box.position + Vector2(40.0, 82.0), SMALL, PAPER)
-	var bar: Rect2 = Rect2(box.position + Vector2(260.0, 40.0), Vector2(600.0, 56.0))
-	_bar(bar, kid.lungs, BREATH if kid.lungs > 0.25 else GONE)
-	_write("ROCKS", box.position + Vector2(40.0, 190.0), SMALL, PAPER)
+	var box: Rect2 = Rect2(MARGIN, MARGIN, PANEL_WIDE, Style.SHEET_PAD * 2.0 + ROW * 2.0)
+	_sheet(box)
+	var at: Vector2 = box.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD)
+	var label_wide: float = 86.0 * Style.U
+	var meter_wide: float = box.size.x - Style.SHEET_PAD * 2.0 - label_wide
+	_label("Breath", at, ROW)
+	var low: bool = kid.lungs < 0.25
+	Style.draw_meter(
+		self, Rect2(at + Vector2(label_wide, (ROW - METER_HIGH) * 0.5), Vector2(meter_wide, METER_HIGH)), kid.lungs,
+		Style.lit(2) if low else Style.lit(3),
+	)
+	at.y += ROW
+	_label("Rocks", at, ROW)
+	var reach: float = METER_HIGH * 0.55
 	for rock: int in tuning.rock_count:
-		var at: Vector2 = box.position + Vector2(288.0 + float(rock) * 49.0, 174.0)
+		var step: float = minf(reach * 2.5, (meter_wide - reach * 2.0) / float(maxi(tuning.rock_count - 1, 1)))
+		var middle: Vector2 = at + Vector2(label_wide + reach + float(rock) * step, ROW * 0.5)
 		if rock < kid.rocks_in_hand:
-			draw_circle(at, 21.0, SHADE)
-			draw_circle(at, 17.0, STONE)
-			draw_circle(at + Vector2(-5.0, -6.0), 6.0, STONE.lightened(0.35))
+			draw_circle(middle, reach, Style.ink())
+			draw_circle(middle, reach - Style.STROKE, Style.pale2(4))
 		else:
-			draw_arc(at, 17.0, 0.0, TAU, 20, Color(STONE, 0.4), 4.0)
+			# Set down already: an empty place, drawn quietly.
+			draw_circle(middle, reach, Style.line())
+			draw_circle(middle, reach - Style.STROKE, Style.paper())
 
 
-## Top middle: the gutter as a line, with the boat on it and the drain at the end.
+## Top middle: the gutter as a track, with the boat on it and the drain at the end.
 func _draw_course() -> void:
-	var wide: float = minf(size.x - 2.0 * (MARGIN + 960.0), 1700.0)
-	if wide < 500.0:
+	var wide: float = minf(size.x - 2.0 * (MARGIN + PANEL_WIDE + Style.GRID_GAP), 560.0 * Style.U)
+	if wide < 200.0 * Style.U:
 		return
-	var left: Vector2 = Vector2((size.x - wide) * 0.5, MARGIN + 60.0)
-	var right: Vector2 = left + Vector2(wide, 0.0)
-	draw_line(left, right, SHADE, 30.0)
-	draw_line(left, right, Color(0.45, 0.62, 0.8), 18.0)
+	var box: Rect2 = Rect2((size.x - wide) * 0.5, MARGIN, wide, Style.SHEET_PAD * 2.0 + ROW * 2.0)
+	_sheet(box)
+	var inside: float = wide - Style.SHEET_PAD * 2.0
+	var track: Rect2 = Rect2(
+		box.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD + (ROW - METER_HIGH) * 0.5),
+		Vector2(inside - METER_HIGH * 1.6, METER_HIGH),
+	)
 	var share: float = clampf(boat.course.x / maxf(street.drain_start(), 1.0), 0.0, 1.0)
-	draw_line(left, left.lerp(right, share), BREATH, 18.0)
-	# The drain: a dark slot.
-	draw_rect(Rect2(right + Vector2(-10.0, -40.0), Vector2(70.0, 80.0)), SHADE)
-	draw_rect(Rect2(right + Vector2(2.0, -22.0), Vector2(46.0, 44.0)), Color(0.02, 0.02, 0.03))
-	# The boat: a little hull and sail.
-	var at: Vector2 = left.lerp(right, share)
-	var hull: PackedVector2Array = PackedVector2Array([
-		at + Vector2(-44.0, -6.0), at + Vector2(44.0, -6.0), at + Vector2(26.0, 24.0), at + Vector2(-26.0, 24.0),
-	])
-	draw_colored_polygon(hull, Color(0.75, 0.5, 0.26))
-	draw_polyline(hull + PackedVector2Array([hull[0]]), SHADE, 6.0)
-	var sail: PackedVector2Array = PackedVector2Array([at + Vector2(-2.0, -62.0), at + Vector2(34.0, -12.0), at + Vector2(-2.0, -12.0)])
-	draw_colored_polygon(sail, PAPER)
-	draw_polyline(sail + PackedVector2Array([sail[0]]), SHADE, 6.0)
-	_write("%d of %d m" % [int(boat.course.x), int(street.drain_start())], left + Vector2(0.0, 104.0), SMALL, PAPER)
-	_draw_wind(right + Vector2(-150.0, 120.0))
+	Style.draw_meter(self, track, share, Style.lit(3))
+	# The drain: an ink block at the end of the track.
+	Style.draw_box(
+		self, Rect2(track.end + Vector2(METER_HIGH * 0.3, -METER_HIGH * 1.15), Vector2(METER_HIGH * 1.3, METER_HIGH * 1.3)),
+		Style.ink(), Style.RADIUS_TAG * 0.4,
+	)
+	# The boat: the little hull and sail, riding the track.
+	var across: float = ROW * 1.15
+	var spot: Vector2 = Vector2(lerpf(track.position.x + METER_HIGH * 0.5, track.end.x - METER_HIGH * 0.5, share), track.position.y)
+	Shapes.draw(
+		self, Shapes.Kind.BOAT, Rect2(spot - Vector2(across * 0.5, across * 0.78), Vector2(across, across)), Style.lit(2),
+		Style.ink(), Style.paper(),
+	)
+	var at: Vector2 = box.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD + ROW)
+	_label("%d of %d m" % [int(boat.course.x), int(street.drain_start())], at, ROW)
+	_draw_wind(Vector2(box.end.x - Style.SHEET_PAD, at.y + ROW * 0.5))
 
 
-## An arrow that points the way the wind is blowing, as seen on the screen.
-func _draw_wind(at: Vector2) -> void:
+## An arrow that points the way the wind is blowing, as seen on the
+## screen, and a word for how hard.
+func _draw_wind(right_middle: Vector2) -> void:
 	if wind == null:
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
@@ -130,56 +184,131 @@ func _draw_wind(at: Vector2) -> void:
 	var blowing: Vector3 = wind.velocity
 	blowing.y = 0.0
 	var speed: float = blowing.length()
-	_write("WIND", at + Vector2(-230.0, 16.0), SMALL, PAPER)
+	var strength: float = clampf(speed / maxf(tuning.wind_speed_downpour, 0.1), 0.0, 1.0)
+	var word: String = "Still air"
+	if strength > 0.66:
+		word = "Strong wind"
+	elif strength > 0.33:
+		word = "Windy"
+	elif speed >= 0.2:
+		word = "Light wind"
+	var wide: float = Style.label_width(word)
+	var reach: float = ROW * 0.42
+	var middle: Vector2 = right_middle - Vector2(reach, 0.0)
+	Style.draw_label(self, Vector2(middle.x - reach - Style.CHIP_GAP - wide, right_middle.y + Style.T_LABEL * 0.36), word, Style.muted())
 	if speed < 0.2:
-		draw_circle(at, 12.0, PAPER)
+		draw_circle(middle, reach * 0.3, Style.ink())
 		return
 	var from: Vector3 = boat.global_position
 	var on_screen: Vector2 = camera.unproject_position(from + blowing / speed * 0.3) - camera.unproject_position(from)
 	if on_screen.length() < 1.0:
 		return
-	var reach: float = clampf(speed / maxf(tuning.wind_speed_downpour, 0.1), 0.25, 1.0) * 110.0
-	_arrow(at - on_screen.normalized() * reach * 0.5, at + on_screen.normalized() * reach * 0.5, 16.0, PAPER.lerp(FAST, speed / maxf(tuning.wind_speed_downpour, 0.1)))
+	var along: Vector2 = on_screen.normalized() * reach * lerpf(0.6, 1.0, strength)
+	_arrow(middle - along, middle + along, reach * 0.36, Style.ink(), Color.TRANSPARENT)
 
 
-## Top right: how fast, and what shape the boat is in.
+## Top right: the clock, how fast, and what shape the boat is in.
 func _draw_boat() -> void:
-	var box: Rect2 = Rect2(size.x - MARGIN - 900.0, MARGIN, 900.0, 420.0)
-	draw_style_box(_panel, box)
-	var speed: float = boat.linear_velocity.length()
-	_write("SPEED", box.position + Vector2(40.0, 82.0), SMALL, PAPER)
-	_bar(Rect2(box.position + Vector2(260.0, 40.0), Vector2(400.0, 56.0)), speed / 2.0, FAST)
-	_write("%.1f" % speed, box.position + Vector2(690.0, 90.0), 64, PAPER)
-	_write("fastest %.1f metres a second" % _top_speed, box.position + Vector2(260.0, 150.0), 34, Color(PAPER, 0.8))
 	var built: BuiltBoat = boat as BuiltBoat
-	_write("BOAT", box.position + Vector2(40.0, 238.0), SMALL, PAPER)
-	var soaked: float = boat.sogginess
-	if built != null:
-		var ship: ShipLog = built.ship
-		var count: int = ship.gone.size()
-		var step: float = minf(52.0, 600.0 / float(maxi(count, 1)))
-		var wet: float = 0.0
-		for part: int in count:
-			var at: Vector2 = box.position + Vector2(286.0 + float(part) * step, 222.0)
-			var color: Color = GOOD
-			if ship.gone[part] != 0:
-				color = GONE
-			elif ship.flooded[part] != 0:
-				color = WET
-			elif ship.loose[part] != 0:
-				color = LOOSE
-			draw_circle(at, step * 0.42, SHADE)
-			draw_circle(at, step * 0.42 - 5.0, color)
-			if ship.gone[part] != 0:
-				var cross: float = step * 0.2
-				draw_line(at - Vector2(cross, cross), at + Vector2(cross, cross), SHADE, 6.0)
-				draw_line(at - Vector2(cross, -cross), at + Vector2(cross, -cross), SHADE, 6.0)
-			else:
-				wet += ship.soak[part]
-		soaked = wet / float(maxi(ship.kept(), 1))
-		_write("hardest bump %.1f" % ship.worst_knock, box.position + Vector2(260.0, 386.0), 34, Color(PAPER, 0.8))
-	_write("SOAKED", box.position + Vector2(40.0, 330.0), SMALL, PAPER)
-	_bar(Rect2(box.position + Vector2(260.0, 288.0), Vector2(600.0, 56.0)), soaked, WET)
+	var rows: float = 5.0 if built != null else 3.0
+	var box: Rect2 = Rect2(size.x - MARGIN - PANEL_WIDE, MARGIN, PANEL_WIDE, Style.SHEET_PAD * 2.0 + ROW * rows + ROW * 0.9)
+	_sheet(box)
+	var at: Vector2 = box.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD)
+	var label_wide: float = 86.0 * Style.U
+	var meter_wide: float = box.size.x - Style.SHEET_PAD * 2.0 - label_wide
+	var speed: float = boat.linear_velocity.length()
+	# The one big figure: the speed.
+	var figure: Font = Style.display(44.0)
+	_label("Speed", at, ROW * 1.9)
+	var number: String = "%.1f" % speed
+	draw_string(
+		figure, at + Vector2(label_wide, ROW * 0.95 + Style.T_FIGURE * 0.34), number, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+		Style.T_FIGURE, Style.ink(),
+	)
+	var number_wide: float = figure.get_string_size("0.0", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_FIGURE).x
+	draw_string(
+		Style.sans(600.0), at + Vector2(label_wide + number_wide + Style.CHIP_GAP, ROW * 0.95 + Style.T_FIGURE * 0.34),
+		"metres a second", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.muted(),
+	)
+	at.y += ROW * 1.9
+	_label("Fastest", at, ROW)
+	Style.draw_meter(
+		self, Rect2(at + Vector2(label_wide, (ROW - METER_HIGH) * 0.5), Vector2(meter_wide - 60.0 * Style.U, METER_HIGH)),
+		_top_speed / FAST, Style.lit(1),
+	)
+	draw_string(
+		Style.sans(700.0), at + Vector2(box.size.x - Style.SHEET_PAD * 2.0 - 48.0 * Style.U, ROW * 0.5 + Style.T_CAPTION * 0.36),
+		"%.1f" % _top_speed, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.ink(),
+	)
+	at.y += ROW
+	_label("Soaked", at, ROW)
+	Style.draw_meter(
+		self, Rect2(at + Vector2(label_wide, (ROW - METER_HIGH) * 0.5), Vector2(meter_wide, METER_HIGH)), _soaked(), Style.lit(3)
+	)
+	if built == null:
+		return
+	at.y += ROW
+	var ship: ShipLog = built.ship
+	_label("Boat", at, ROW)
+	var count: int = ship.gone.size()
+	var step: float = minf(METER_HIGH * 1.25, meter_wide / float(maxi(count, 1)))
+	var reach: float = step * 0.4
+	var loose: int = 0
+	var flooded: int = 0
+	for part: int in count:
+		var middle: Vector2 = at + Vector2(label_wide + reach + float(part) * step, ROW * 0.5)
+		if ship.gone[part] != 0:
+			# Gone: an empty square.
+			draw_rect(Rect2(middle - Vector2(reach, reach) * 0.8, Vector2(reach, reach) * 1.6), Style.ink(), false, Style.STROKE * 0.8)
+		elif ship.flooded[part] != 0:
+			# Full of water: a diamond.
+			flooded += 1
+			draw_colored_polygon(PackedVector2Array([
+				middle + Vector2(0.0, -reach), middle + Vector2(reach, 0.0), middle + Vector2(0.0, reach), middle + Vector2(-reach, 0.0),
+			]), Style.lit(3))
+		elif ship.loose[part] != 0:
+			# Knocked loose: half filled.
+			loose += 1
+			draw_circle(middle, reach, Style.ink())
+			draw_circle(middle, reach - Style.STROKE * 0.8, Style.paper())
+			draw_rect(Rect2(middle - Vector2(reach * 0.62, 0.0), Vector2(reach * 1.24, reach * 0.62)), Style.lit(1))
+		else:
+			draw_circle(middle, reach, Style.up())
+	at.y += ROW
+	# The same in words: colour and shape never carry it alone.
+	var words: PackedStringArray = PackedStringArray(["%d of %d on" % [ship.kept(), count]])
+	if loose > 0:
+		words.append("%d loose" % loose)
+	if flooded > 0:
+		words.append("%d full of water" % flooded)
+	if ship.worst_knock >= 0.1:
+		words.append("hardest bump %.1f" % ship.worst_knock)
+	draw_string(
+		Style.sans(600.0), at + Vector2(0.0, ROW * 0.45 + Style.T_CAPTION * 0.36), ", ".join(words), HORIZONTAL_ALIGNMENT_LEFT,
+		box.size.x - Style.SHEET_PAD * 2.0, Style.T_CAPTION, Style.muted(),
+	)
+	# The clock, top right of the panel.
+	var seconds: int = int(ship.time)
+	@warning_ignore("integer_division")
+	var clock: String = "%d:%02d" % [seconds / 60, seconds % 60]
+	var clock_wide: float = Style.sans(700.0).get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
+	draw_string(
+		Style.sans(700.0), Vector2(box.end.x - Style.SHEET_PAD - clock_wide, box.position.y + Style.SHEET_PAD + Style.T_CAPTION),
+		clock, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.ink(),
+	)
+
+
+## How soaked the boat is, from 0 to 1.
+func _soaked() -> float:
+	var built: BuiltBoat = boat as BuiltBoat
+	if built == null:
+		return boat.sogginess
+	var ship: ShipLog = built.ship
+	var wet: float = 0.0
+	for part: int in ship.gone.size():
+		if ship.gone[part] == 0:
+			wet += ship.soak[part]
+	return wet / float(maxi(ship.kept(), 1))
 
 
 ## While the pointer is held down: the breath, from where it went down to where it is now.
@@ -188,44 +317,84 @@ func _draw_breath_arrow() -> void:
 		return
 	var from: Vector2 = kid.press_screen()
 	var to: Vector2 = pointer.screen_position
-	draw_circle(from, 26.0, Color(PAPER, 0.85))
-	draw_arc(from, 26.0, 0.0, TAU, 24, SHADE, 5.0)
-	if from.distance_to(to) < 40.0:
+	var reach: float = 11.0 * Style.U
+	draw_circle(from, reach, Style.ink())
+	draw_circle(from, reach - Style.STROKE, Style.paper())
+	if from.distance_to(to) < reach * 1.6:
 		return
-	_arrow(from, to, 26.0, Color(BREATH, 0.9) if kid.is_blowing() else Color(1.0, 1.0, 1.0, 0.45))
+	_arrow(from, to, reach, Style.pale2(3) if kid.is_blowing() else Style.paper(), Style.ink())
 
 
 ## How to blow, then how to set a rock down, until each has been done once.
 func _draw_hint() -> void:
-	if not hints_allowed:
+	if not message.is_empty() or not cheer.is_empty():
 		return
 	var words: String = ""
+	var shape: Shapes.Kind = Shapes.Kind.BREATH
+	var tint: int = 3
 	if not has_blown:
-		words = "Hold the mouse button and drag. That BLOWS on your boat!"
+		words = "Hold the mouse button and drag. That blows on your boat."
 	elif not has_set_rock:
-		words = "Click in the water to put a ROCK there. The water goes round it."
+		words = "Click in the water to put a rock there. The water goes round it."
+		shape = Shapes.Kind.STONE
+		tint = 4
 	if words.is_empty():
 		return
-	var font: Font = get_theme_default_font()
-	var wide: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 76).x + 160.0
-	var box: Rect2 = Rect2((size.x - wide) * 0.5, size.y - 330.0, wide, 170.0)
-	draw_style_box(_bubble, box)
-	draw_string(font, box.position + Vector2(80.0, 112.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 76, SHADE)
+	_bubble(words, size.y - 150.0 * Style.U, shape, tint)
 
 
-func _write(text: String, at: Vector2, font_size: int, color: Color) -> void:
-	var font: Font = get_theme_default_font()
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, 10, SHADE)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
+## What has just happened, along the bottom, and anything to cheer about above it.
+func _draw_message() -> void:
+	if not cheer.is_empty():
+		_bubble(cheer, size.y * 0.3, Shapes.Kind.BOXES, 1)
+	if message.is_empty():
+		return
+	var font: Font = Style.sans(600.0)
+	var lines: PackedStringArray = message.split("\n")
+	var wide: float = 0.0
+	for line: String in lines:
+		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x)
+	var high: float = float(lines.size()) * Style.T_LEDE * 1.5 + Style.SHEET_PAD * 2.0
+	var box: Rect2 = Rect2((size.x - wide) * 0.5 - Style.SHEET_PAD * 1.6, size.y - 60.0 * Style.U - high, wide + Style.SHEET_PAD * 3.2, high)
+	Style.draw_box(self, Rect2(box.position + Style.SHADOW_MENU, box.size), Style.ink(), Style.RADIUS_SHEET)
+	Style.draw_box(self, box, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
+	var pen: Vector2 = box.position + Vector2(Style.SHEET_PAD * 1.6, Style.SHEET_PAD + Style.T_LEDE * 1.05)
+	for line: String in lines:
+		var line_wide: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x
+		draw_string(font, pen + Vector2((wide - line_wide) * 0.5, 0.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE, Style.ink())
+		pen.y += Style.T_LEDE * 1.5
 
 
-func _bar(box: Rect2, share: float, color: Color) -> void:
-	draw_rect(box.grow(6.0), SHADE)
-	draw_rect(box, Color(1.0, 1.0, 1.0, 0.14))
-	draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(share, 0.0, 1.0), box.size.y)), color)
+## A pastel pill with a shape and a sentence, floating over the gutter.
+func _bubble(words: String, top: float, shape: Shapes.Kind, tint: int) -> void:
+	var font: Font = Style.sans(600.0)
+	var wide: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x
+	var high: float = 58.0 * Style.U
+	var across: float = high * 0.7
+	var box: Rect2 = Rect2((size.x - wide - across) * 0.5 - high * 0.5, top, wide + across + high * 1.1, high)
+	Style.draw_box(self, Rect2(box.position + Style.SHADOW_MENU, box.size), Style.ink(), high * 0.5)
+	Style.draw_box(self, box, Style.pale(tint), high * 0.5)
+	Shapes.draw(
+		self, shape, Rect2(box.position + Vector2(high * 0.3, (high - across) * 0.5), Vector2(across, across)), Style.lit(tint),
+		Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL,
+	)
+	draw_string(
+		font, box.position + Vector2(high * 0.5 + across, high * 0.5 + Style.T_LEDE * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0, Style.T_LEDE, Style.INK_ON_PASTEL,
+	)
 
 
-func _arrow(from: Vector2, to: Vector2, thick: float, color: Color) -> void:
+## Outlined paper.
+func _sheet(box: Rect2) -> void:
+	Style.draw_box(self, box, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
+
+
+## A small uppercase label, centred up and down in its row.
+func _label(words: String, at: Vector2, row: float) -> void:
+	Style.draw_label(self, at + Vector2(0.0, row * 0.5 + Style.T_LABEL * 0.36), words, Style.muted())
+
+
+func _arrow(from: Vector2, to: Vector2, thick: float, fill: Color, edge: Color) -> void:
 	var along: Vector2 = (to - from).normalized()
 	var side: Vector2 = along.orthogonal()
 	var neck: Vector2 = to - along * thick * 2.4
@@ -233,5 +402,6 @@ func _arrow(from: Vector2, to: Vector2, thick: float, color: Color) -> void:
 		from + side * thick * 0.5, neck + side * thick * 0.5, neck + side * thick * 1.5, to,
 		neck - side * thick * 1.5, neck - side * thick * 0.5, from - side * thick * 0.5,
 	])
-	draw_colored_polygon(shape, color)
-	draw_polyline(shape + PackedVector2Array([shape[0]]), SHADE, 6.0)
+	draw_colored_polygon(shape, fill)
+	if edge.a > 0.0:
+		draw_polyline(shape + PackedVector2Array([shape[0]]), edge, Style.STROKE, true)

@@ -1,104 +1,230 @@
 class_name RunReport
 extends Control
-## The end of a run with a boat the kid built: how far it got, what was
-## lost, what was damaged but held, what did well, and what to see to
-## before the next run. Beside it is the boat as it was laid out on the
-## bench, coloured part by part by what became of it.
+## The end of a run with a boat the kid built, in the style guide's look: a
+## page head that says how it ended, a row of big figures (how far, how
+## long, how fast, how much of the boat came home, the hardest bump), a
+## panel that says what was lost, what was damaged but held, what went
+## well and what to see to, and the boat as it was laid out on the bench,
+## marked part by part with what became of it.
 
-const PAPER: Color = Color(0.1, 0.13, 0.18, 0.9)
-const LOST_FILL: Color = Color(0.95, 0.2, 0.15, 0.22)
-const LOST_EDGE: Color = Color(1.0, 0.3, 0.22)
-const LOOSE_EDGE: Color = Color(1.0, 0.78, 0.15)
-const SWAMPED: Color = Color(0.3, 0.6, 0.95)
-const SOAKED: Color = Color(0.3, 0.22, 0.17)
-const EDGE: Color = Color(0.05, 0.06, 0.08)
+## The kid wants to go back to the bench.
+signal bench_requested
+
 ## A part this soaked or more is worth a mention.
 const WORTH_SAYING: float = 0.3
+const PAGE_MAX: float = 1200.0 * Style.U
+const HEAD_HIGH: float = 118.0 * Style.U
+const STAT_HIGH: float = 98.0 * Style.U
 
 ## What each lift back into the water adds to the time, to say so.
 var _nudge_cost: float = 5.0
 var _ship: ShipLog = null
-var _text: Label = null
-var _title: Label = null
+var _outcome: String = ""
+var _news: String = ""
+var _text: RichTextLabel = null
+var _back: UiButton = null
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = _label(84)
-	_title.position = Vector2(220.0, 200.0)
-	_text = _label(46)
-	_text.position = Vector2(220.0, 360.0)
-	_text.size = Vector2(1900.0, 1500.0)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_to_group(Style.STYLED)
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.scroll_active = false
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_text)
+	_back = UiButton.new("Back to the bench", true)
+	_back.tall = Style.CONTROL_HEIGHT * 1.3
+	_back.font_size = Style.T_LEDE
+	_back.tint = 3
+	_back.pressed.connect(func() -> void: bench_requested.emit())
+	add_child(_back)
+	resized.connect(_lay_out)
 	visible = false
+	restyle()
+
+
+func restyle() -> void:
+	_text.add_theme_font_override(&"normal_font", Style.sans())
+	_text.add_theme_font_override(&"bold_font", Style.sans(700.0))
+	_text.add_theme_font_size_override(&"normal_font_size", Style.T_BODY)
+	_text.add_theme_font_size_override(&"bold_font_size", Style.T_LABEL)
+	_text.add_theme_color_override(&"default_color", Style.ink())
+	if _ship != null:
+		_text.text = _marked(_write(_ship))
+	queue_redraw()
 
 
 ## Shows what became of a boat.
 func show_run(ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0) -> void:
 	_ship = ship
 	_nudge_cost = nudge_cost
-	_title.text = outcome
-	_text.text = _write(ship) if news.is_empty() else "%s\n\n%s" % [news, _write(ship)]
+	_outcome = outcome
+	_news = news
+	_text.text = _marked(_write(ship))
 	visible = true
+	_lay_out()
 	queue_redraw()
+
+
+## Section headings become small uppercase labels.
+func _marked(text: String) -> String:
+	var lines: PackedStringArray = text.split("\n")
+	for index: int in lines.size():
+		var line: String = lines[index]
+		if line.begins_with("[") and line.ends_with("]"):
+			lines[index] = "[b][color=#%s]%s[/color][/b]" % [
+				Style.muted().to_html(false), "  ".join(line.substr(1, line.length() - 2).to_upper().split(" ")),
+			]
+	return "\n".join(lines)
+
+
+func _page() -> Rect2:
+	var wide: float = minf(PAGE_MAX, size.x - Style.GUTTER * 2.0)
+	return Rect2((size.x - wide) * 0.5, Style.GUTTER, wide, size.y - Style.GUTTER * 2.0)
+
+
+func _panels() -> Array[Rect2]:
+	var page: Rect2 = _page()
+	var top: float = page.position.y + HEAD_HIGH + STAT_HIGH + Style.GRID_GAP * 2.0
+	var high: float = page.end.y - top - Style.CONTROL_HEIGHT * 1.3 - Style.GRID_GAP
+	var left_wide: float = page.size.x * 0.58
+	return [
+		Rect2(page.position.x, top, left_wide, high),
+		Rect2(page.position.x + left_wide + Style.GRID_GAP, top, page.size.x - left_wide - Style.GRID_GAP, high),
+	]
+
+
+func _lay_out() -> void:
+	if _text == null:
+		return
+	var panels: Array[Rect2] = _panels()
+	var pad: float = Style.SHEET_PAD * 1.4
+	_text.position = panels[0].position + Vector2(pad, pad)
+	_text.size = panels[0].size - Vector2(pad, pad) * 2.0
+	_back.size = _back.get_combined_minimum_size()
+	_back.position = Vector2(_page().position.x, _page().end.y - _back.size.y)
 
 
 func _draw() -> void:
 	if _ship == null:
 		return
-	draw_rect(Rect2(140.0, 140.0, size.x - 280.0, size.y - 280.0), PAPER)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Style.cream(), 0.94))
+	var page: Rect2 = _page()
 	var design: BoatDesign = _ship.design
+	# The page head: how it ended.
+	var good: bool = _ship.kept() == design.count()
+	var tint: int = 3 if good else 2
+	var head: Rect2 = Rect2(page.position, Vector2(page.size.x, HEAD_HIGH))
+	Style.draw_box(self, head, Style.pale(tint), Style.RADIUS_BLOCK)
+	var title: Font = Style.display(54.0)
+	var at: Vector2 = head.position + Vector2(Style.BLOCK_PAD * 1.2, HEAD_HIGH * 0.5 + Style.T_PAGE * 0.12)
+	if _news.is_empty():
+		at.y += Style.T_PAGE * 0.2
+	draw_string(title, at, _outcome, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
+	if not _news.is_empty():
+		draw_string(
+			Style.sans(), at + Vector2(0.0, 26.0 * Style.U), _news, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * Style.U),
+			Style.soft(tint),
+		)
+	var across: float = HEAD_HIGH - Style.BLOCK_PAD * 0.9
+	Shapes.draw(
+		self, Shapes.Kind.BOAT, Rect2(head.end - Vector2(Style.BLOCK_PAD * 1.3 + across, HEAD_HIGH - Style.BLOCK_PAD * 0.45), Vector2(across, across)),
+		Style.lit(tint), Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL, deg_to_rad(0.0 if good else 24.0),
+	)
+	# The big figures.
+	var average: float = _ship.distance / maxf(_ship.time, 0.1)
+	var seconds: int = int(_ship.time)
+	@warning_ignore("integer_division")
+	var stats: Array[Array] = [
+		["How far", "%d m" % int(_ship.distance)], ["How long", "%d:%02d" % [seconds / 60, seconds % 60]],
+		["Fastest", "%.1f" % _ship.top_speed], ["Average", "%.1f" % average],
+		["Came home", "%d of %d" % [_ship.kept(), design.count()]], ["Hardest bump", "%.1f" % _ship.worst_knock],
+	]
+	var stat_wide: float = (page.size.x - Style.GRID_GAP * float(stats.size() - 1)) / float(stats.size())
+	var figure: Font = Style.display(44.0)
+	for index: int in stats.size():
+		var block: Rect2 = Rect2(
+			page.position.x + float(index) * (stat_wide + Style.GRID_GAP), head.end.y + Style.GRID_GAP, stat_wide, STAT_HIGH
+		)
+		var stat_tint: int = Style.tint(index)
+		Style.draw_box(self, block, Style.pale(stat_tint), Style.RADIUS_SHEET)
+		Style.draw_label(self, block.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD + Style.T_LABEL * 0.8), stats[index][0] as String, Style.soft(stat_tint))
+		draw_string(
+			figure, block.position + Vector2(Style.SHEET_PAD, STAT_HIGH - Style.SHEET_PAD * 0.8), stats[index][1] as String,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_FIGURE, Style.INK_ON_PASTEL,
+		)
+	var panels: Array[Rect2] = _panels()
+	for panel: Rect2 in panels:
+		Style.draw_box(self, panel, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
+	_draw_boat(panels[1])
+
+
+## The boat as it was built, marked part by part with what became of it.
+func _draw_boat(panel: Rect2) -> void:
+	var design: BoatDesign = _ship.design
+	var pad: float = Style.SHEET_PAD * 1.4
+	Style.draw_label(self, panel.position + Vector2(pad, pad + Style.T_LABEL * 0.8), "Your boat", Style.muted())
 	if design.count() == 0:
 		return
-	# Fit the boat as it was built into the right-hand side.
 	var reach: Rect2 = Rect2(design.spots[0], Vector2.ZERO)
 	for part: int in design.count():
 		for corner: Vector2 in design.outline(part):
 			reach = reach.expand(corner)
-	var room: Vector2 = Vector2(1200.0, 1300.0)
+	var key_high: float = Style.T_CAPTION * 2.2
+	var room: Vector2 = panel.size - Vector2(pad * 2.0, pad * 2.0 + Style.T_LABEL * 2.0 + key_high * 2.2)
 	var scale_by: float = minf(room.x / maxf(reach.size.x, 0.02), room.y / maxf(reach.size.y, 0.02))
 	scale_by = minf(scale_by, 14000.0)
-	var middle: Vector2 = Vector2(size.x - 140.0 - 180.0 - room.x * 0.5, size.y * 0.5 - 40.0)
+	var middle: Vector2 = panel.position + Vector2(panel.size.x * 0.5, pad + Style.T_LABEL * 2.0 + room.y * 0.5)
 	var centre: Vector2 = reach.get_center()
+	var lost_edge: Color = Style.WAIT_TEXT
+	var swamped: Color = Style.lit(3)
+	var loose_edge: Color = Style.lit(1)
 	for part: int in design.count():
 		var shape: PackedVector2Array = design.outline(part)
 		for corner: int in shape.size():
 			var from_centre: Vector2 = shape[corner] - centre
 			# The bow is at the top.
 			shape[corner] = middle + Vector2(from_centre.x, -from_centre.y) * scale_by
-		var fill: Color = design.kinds[part].color.lerp(SOAKED, _ship.soak[part] * 0.7)
-		var edge: Color = EDGE
-		var edge_width: float = 4.0
+		var fill: Color = design.kinds[part].color.lerp(Style.INK_ON_PASTEL, _ship.soak[part] * 0.6)
+		var edge: Color = Style.INK_ON_PASTEL
+		var edge_width: float = Style.STROKE_FINE
 		if _ship.flooded[part] != 0:
-			fill = SWAMPED
+			fill = swamped
 		if _ship.loose[part] != 0:
-			edge = LOOSE_EDGE
-			edge_width = 10.0
+			edge = loose_edge
+			edge_width = Style.STROKE * 2.0
 		if _ship.gone[part] != 0:
-			fill = LOST_FILL
-			edge = LOST_EDGE
-			edge_width = 8.0
+			fill = Style.WAIT_SOFT
+			edge = lost_edge
+			edge_width = Style.STROKE * 1.4
 		draw_colored_polygon(shape, fill)
 		shape.append(shape[0])
 		draw_polyline(shape, edge, edge_width, true)
-	var font: Font = get_theme_default_font()
+	# What the marks mean, in words.
+	var font: Font = Style.sans(600.0)
 	var keys: Array[Array] = [
-		[LOST_EDGE, "lost"], [LOOSE_EDGE, "knocked loose"], [SWAMPED, "swamped"], [SOAKED, "soaked"],
+		[Style.WAIT_SOFT, lost_edge, "lost"], [Style.paper(), loose_edge, "knocked loose"], [swamped, swamped, "full of water"],
+		[Style.INK_ON_PASTEL.lerp(Color(0.5, 0.36, 0.22), 0.4), Style.INK_ON_PASTEL, "soaked"],
 	]
-	var at: Vector2 = Vector2(middle.x - room.x * 0.5, size.y - 140.0 - 110.0)
-	for key: Array in keys:
-		draw_rect(Rect2(at, Vector2(44.0, 44.0)), key[0] as Color)
-		draw_string(font, at + Vector2(60.0, 38.0), key[1] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 40)
-		at.x += 110.0 + font.get_string_size(key[1] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 40).x
+	var at: Vector2 = Vector2(panel.position.x + pad, panel.end.y - pad - key_high * 2.0)
+	for index: int in keys.size():
+		var key: Array = keys[index]
+		if index == 2:
+			at = Vector2(panel.position.x + pad, at.y + key_high)
+		var swatch: Rect2 = Rect2(at, Vector2(Style.T_CAPTION, Style.T_CAPTION))
+		Style.draw_box(self, swatch, key[0] as Color, Style.T_CAPTION * 0.25, key[1] as Color, Style.STROKE)
+		draw_string(
+			font, at + Vector2(Style.T_CAPTION * 1.5, Style.T_CAPTION * 0.86), key[2] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			Style.T_CAPTION, Style.ink(),
+		)
+		at.x += Style.T_CAPTION * 2.6 + font.get_string_size(key[2] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
 
 
 func _write(ship: ShipLog) -> String:
 	var design: BoatDesign = ship.design
-	var text: String = "%.0f m down the block in %.0f s. Top speed %.1f m/s.\n" % [
-		ship.distance, ship.time, ship.top_speed,
-	]
-	text += "%d of %d parts came home.\n" % [ship.kept(), design.count()]
+	var text: String = ""
 	if ship.nudges > 0:
 		text += "You lifted it back in %s: %.0f s added" % [_times(ship.nudges), float(ship.nudges) * _nudge_cost]
 		if ship.fumbled > 0:
@@ -136,7 +262,7 @@ func _write(ship: ShipLog) -> String:
 			went_along[kind] = went_along.get(kind, 0) + 1
 	var replace: Array[String] = []
 	if not gone_by_kind.is_empty():
-		text += "\nLost\n"
+		text += "\n[Lost]\n"
 		for key: String in lost:
 			var kind: BoatPart = lost[key][0]
 			var places: Array = lost[key][2]
@@ -166,7 +292,7 @@ func _write(ship: ShipLog) -> String:
 	var relash: Array[String] = []
 	var empty_out: Array[String] = []
 	if not loose_by_kind.is_empty() or not swamped.is_empty() or not soaked_by_kind.is_empty():
-		text += "\nDamaged but held\n"
+		text += "\n[Damaged but held]\n"
 	for kind: BoatPart in swamped:
 		var places: Array = swamped[kind]
 		text += "    %s filled with water at %s\n" % [_some(places.size(), kind), _places(places)]
@@ -179,7 +305,7 @@ func _write(ship: ShipLog) -> String:
 		var worst: float = soaks.max()
 		text += "    %s soaked, up to %d%% heavier\n" % [_some(soaks.size(), kind), int(worst * kind.soak_gain * 100.0)]
 
-	text += "\nWhat went well\n"
+	text += "\n[What went well]\n"
 	var praised: bool = false
 	for kind: BoatPart in total_by_kind:
 		if sound_by_kind.get(kind, 0) == total_by_kind[kind]:
@@ -198,15 +324,14 @@ func _write(ship: ShipLog) -> String:
 		text += "    Hardest knock %.1f m/s\n" % ship.worst_knock
 
 	if not replace.is_empty() or not relash.is_empty() or not empty_out.is_empty():
-		text += "\nBefore the next run\n"
+		text += "\n[Before the next run]\n"
 		if not replace.is_empty():
 			text += "    Replace: %s\n" % ", ".join(replace)
 		if not relash.is_empty():
 			text += "    Lash again: %s\n" % ", ".join(relash)
 		if not empty_out.is_empty():
 			text += "    Tip the water out of: %s\n" % ", ".join(empty_out)
-	text += "\nSpace: back to the bench"
-	return text
+	return text.strip_edges()
 
 
 ## "once", "twice", "3 times".
@@ -229,12 +354,3 @@ func _places(distances: Array) -> String:
 		if not seen.has(place):
 			seen.append(place)
 	return " and ".join(seen)
-
-
-func _label(font_size: int) -> Label:
-	var label: Label = Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override(&"font_size", font_size)
-	label.add_theme_color_override(&"font_color", Color(1.0, 0.98, 0.92))
-	add_child(label)
-	return label
