@@ -78,6 +78,8 @@ func count() -> int:
 
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
+	var screen: Rect2 = get_viewport().get_visible_rect()
+	var shown: Array[Rect2] = []
 	for find: Find in _finds:
 		var tag: FindTag = _tags[find]
 		var above: Vector3 = find.global_position + Vector3.UP * tuning.find_tag_height
@@ -86,8 +88,21 @@ func _process(_delta: float) -> void:
 			camera != null and not camera.is_position_behind(above) and away <= tuning.find_tag_range
 			and not get_viewport().disable_3d
 		)
+		if not tag.visible:
+			continue
+		var spot: Vector2 = camera.unproject_position(above)
+		# A tag stays whole on the screen while its find is on it, and never
+		# lies under a panel or over another tag: it waits until it is clear.
+		var where: Rect2 = Rect2(
+			(spot - Vector2(tag.size.x * 0.5, tag.size.y)).clamp(screen.position, screen.end - tag.size), tag.size
+		)
+		tag.visible = screen.has_point(spot) and not Hud.covers(where)
+		for other: Rect2 in shown:
+			if other.intersects(where):
+				tag.visible = false
 		if tag.visible:
-			tag.position = camera.unproject_position(above) - Vector2(tag.size.x * 0.5, tag.size.y)
+			tag.position = where.position
+			shown.append(where)
 
 
 func _on_taken(find: Find) -> void:
@@ -133,7 +148,7 @@ class FindTag:
 		draw_colored_polygon(PackedVector2Array([
 			middle + Vector2(0.0, -reach), middle + Vector2(reach, 0.0), middle + Vector2(0.0, reach), middle + Vector2(-reach, 0.0),
 		]), Style.lit(1))
-		draw_string(
-			Style.sans(600.0), Vector2(high * 1.05, high * 0.5 + Style.T_CAPTION * 0.36), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+		Style.draw_words(
+			self, Style.sans(600.0), Vector2(high * 1.05, high * 0.5 + Style.T_CAPTION * 0.36), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 			Style.T_CAPTION, Style.ink(),
 		)

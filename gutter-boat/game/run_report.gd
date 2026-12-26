@@ -50,11 +50,15 @@ func _ready() -> void:
 func restyle() -> void:
 	_text.add_theme_font_override(&"normal_font", Style.sans())
 	_text.add_theme_font_override(&"bold_font", Style.sans(700.0))
-	_text.add_theme_font_size_override(&"normal_font_size", Style.T_BODY)
-	_text.add_theme_font_size_override(&"bold_font_size", Style.T_LABEL)
 	_text.add_theme_color_override(&"default_color", Style.ink())
+	var bar: VScrollBar = _text.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 5.0 * Style.U
+	bar.add_theme_stylebox_override(&"scroll", Style.box(Style.line(), Style.RADIUS_TAG))
+	for state: StringName in [&"grabber", &"grabber_highlight", &"grabber_pressed"]:
+		bar.add_theme_stylebox_override(state, Style.box(Style.ink(), Style.RADIUS_TAG))
 	if _ship != null:
 		_text.text = _marked(_write(_ship))
+	_fit_text()
 	queue_redraw()
 
 
@@ -109,8 +113,30 @@ func _lay_out() -> void:
 	var pad: float = Style.SHEET_PAD * 1.4
 	_text.position = panels[0].position + Vector2(pad, pad)
 	_text.size = panels[0].size - Vector2(pad, pad) * 2.0
+	_fit_text()
 	_back.size = _back.get_combined_minimum_size()
 	_back.position = Vector2(_page().position.x, _page().end.y - _back.size.y)
+
+
+## Sets the report as big as its panel has room for. One that is too long
+## even when set small can be rolled up and down with the mouse wheel, or
+## by its bar, so that none of it is cut off.
+func _fit_text() -> void:
+	if _text == null:
+		return
+	_text.scroll_active = false
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for smaller: int in [0, 4, 8, 12]:
+		_text.add_theme_font_size_override(&"normal_font_size", Style.T_BODY - smaller)
+		@warning_ignore("integer_division")
+		_text.add_theme_font_size_override(&"bold_font_size", Style.T_LABEL - smaller / 2)
+		if _text.get_content_height() <= int(_text.size.y):
+			return
+	# Too long for the panel at any size: back to a size that reads well, and it rolls.
+	_text.add_theme_font_size_override(&"normal_font_size", Style.T_BODY - 4)
+	_text.add_theme_font_size_override(&"bold_font_size", Style.T_LABEL - 2)
+	_text.scroll_active = true
+	_text.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _draw() -> void:
@@ -126,15 +152,28 @@ func _draw() -> void:
 	Style.draw_box(self, head, Style.pale(tint), Style.RADIUS_BLOCK)
 	var title: Font = Style.display(54.0)
 	var at: Vector2 = head.position + Vector2(Style.BLOCK_PAD * 1.2, HEAD_HIGH * 0.5 + Style.T_PAGE * 0.12)
+	# The news goes on two lines under the heading. A lot of news is set
+	# smaller and goes on three, with the heading moved up to make room.
+	var news_wide: float = head.size.x - Style.BLOCK_PAD * 2.4 - HEAD_HIGH
+	var news_size: int = int(16.0 * Style.U)
+	var news_lines: int = 2
+	var news_drop: float = 24.0 * Style.U
 	if _news.is_empty():
 		at.y += Style.T_PAGE * 0.2
+	elif Style.lines_of(Style.sans(), _news, news_wide, news_size) > news_lines:
+		news_lines = 3
+		news_size = int(14.0 * Style.U)
+		news_drop = 22.0 * Style.U
+		while news_size > int(10.0 * Style.U) and Style.lines_of(Style.sans(), _news, news_wide, news_size) > news_lines:
+			news_size -= 2
+		at.y -= Style.T_PAGE * 0.24
 	else:
 		at.y -= Style.T_PAGE * 0.1
-	draw_string(title, at, _outcome, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
+	Style.draw_words(self, title, at, _outcome, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
 	if not _news.is_empty():
-		draw_multiline_string(
-			Style.sans(), at + Vector2(0.0, 24.0 * Style.U), _news, HORIZONTAL_ALIGNMENT_LEFT, head.size.x - Style.BLOCK_PAD * 2.4 - HEAD_HIGH,
-			int(16.0 * Style.U), 2, Style.soft(tint),
+		Style.draw_lines(
+			self, Style.sans(), at + Vector2(0.0, news_drop), _news, HORIZONTAL_ALIGNMENT_LEFT, news_wide, news_size, news_lines,
+			Style.soft(tint),
 		)
 	var across: float = HEAD_HIGH - Style.BLOCK_PAD * 0.9
 	Shapes.draw(
@@ -167,8 +206,8 @@ func _draw() -> void:
 		var needs: float = figure.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, figure_size).x
 		if needs > room:
 			figure_size = int(floorf(float(figure_size) * room / needs))
-		draw_string(
-			figure, block.position + Vector2(Style.SHEET_PAD, STAT_HIGH - Style.SHEET_PAD * 0.8), words,
+		Style.draw_words(
+			self, figure, block.position + Vector2(Style.SHEET_PAD, STAT_HIGH - Style.SHEET_PAD * 0.8), words,
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, figure_size, Style.INK_ON_PASTEL,
 		)
 	var panels: Array[Rect2] = _panels()
@@ -231,8 +270,8 @@ func _draw_boat(panel: Rect2) -> void:
 			at = Vector2(panel.position.x + pad, at.y + key_high)
 		var swatch: Rect2 = Rect2(at, Vector2(Style.T_CAPTION, Style.T_CAPTION))
 		Style.draw_box(self, swatch, key[0] as Color, Style.T_CAPTION * 0.25, key[1] as Color, Style.STROKE)
-		draw_string(
-			font, at + Vector2(Style.T_CAPTION * 1.5, Style.T_CAPTION * 0.86), key[2] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+		Style.draw_words(
+			self, font, at + Vector2(Style.T_CAPTION * 1.5, Style.T_CAPTION * 0.86), key[2] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 			Style.T_CAPTION, Style.ink(),
 		)
 		at.x += Style.T_CAPTION * 2.6 + font.get_string_size(key[2] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x

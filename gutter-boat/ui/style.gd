@@ -85,10 +85,21 @@ const SHADOW_MENU: Vector2 = Vector2(6.0, 8.0) * U
 ## Nodes in this group have a restyle() that is called when the theme changes.
 const STYLED: StringName = &"styled"
 
+## What a page has drawn, for the layout checks: a box, a run of words, or
+## some other thing with an edge (a shape, a token).
+enum Seen { BOX, WORDS, THING }
+
 ## Dark or light. The pastels are the same in both.
 static var dark: bool = false
 
 static var _fonts: Dictionary[String, Font] = {}
+
+## Off in the game. The layout checks run from the command line turn it on,
+## and then every box, shape and run of words a page draws through this
+## class is written down in [member seen] as [canvas, what, where, words,
+## what is wrong with it, the frame it was drawn in].
+static var watching: bool = false
+static var seen: Array[Array] = []
 
 
 static func cream() -> Color:
@@ -261,6 +272,11 @@ static func draw_label(canvas: CanvasItem, at: Vector2, words: String, color: Co
 		var letter: String = words[index].to_upper()
 		canvas.draw_string(font, pen, letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, color)
 		pen.x += font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x + float(size) * 0.12
+	if watching and not words.is_empty():
+		seen.append([
+			canvas, Seen.WORDS, Rect2(at.x, at.y - float(size) * 0.72, pen.x - at.x, float(size) * 0.84), words, "",
+			Engine.get_process_frames(),
+		])
 
 
 ## How wide [method draw_label] makes a string.
@@ -278,6 +294,63 @@ static func draw_box(
 	canvas: CanvasItem, where: Rect2, fill: Color, radius: float, edge: Color = Color.TRANSPARENT, stroke: float = 0.0
 ) -> void:
 	canvas.draw_style_box(box(fill, minf(radius, minf(where.size.x, where.size.y) * 0.5), edge, stroke), where)
+	if watching:
+		seen.append([canvas, Seen.BOX, where, "", "", Engine.get_process_frames()])
+
+
+## Writes down something a page drew that is not a box or words, for the layout checks.
+static func note(canvas: CanvasItem, where: Rect2, what: String) -> void:
+	if watching:
+		seen.append([canvas, Seen.THING, where, what, "", Engine.get_process_frames()])
+
+
+## Draws one line of words, as [method CanvasItem.draw_string] does. Pages
+## use this so that the layout checks can see where their words went, and
+## whether any were cut short.
+static func draw_words(
+	canvas: CanvasItem, font: Font, at: Vector2, words: String, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT,
+	wide: float = -1.0, size: int = 16, color: Color = Color.WHITE,
+) -> void:
+	canvas.draw_string(font, at, words, align, wide, size, color)
+	if not watching or words.is_empty():
+		return
+	var needs: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
+	var shown: float = needs if wide <= 0.0 else minf(needs, wide)
+	var from: float = at.x
+	if wide > 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER:
+		from += (wide - shown) * 0.5
+	elif wide > 0.0 and align == HORIZONTAL_ALIGNMENT_RIGHT:
+		from += wide - shown
+	seen.append([
+		canvas, Seen.WORDS, Rect2(from, at.y - float(size) * 0.72, shown, float(size) * 0.84), words,
+		"cut short" if wide > 0.0 and needs > wide + 1.0 else "", Engine.get_process_frames(),
+	])
+
+
+## Draws words on as many lines as they need, up to [param most], as
+## [method CanvasItem.draw_multiline_string] does, and notes where they went.
+static func draw_lines(
+	canvas: CanvasItem, font: Font, at: Vector2, words: String, align: HorizontalAlignment, wide: float, size: int,
+	most: int, color: Color,
+) -> void:
+	canvas.draw_multiline_string(font, at, words, align, wide, size, most, color)
+	if not watching or words.is_empty():
+		return
+	var high: float = font.get_height(size)
+	var all: Vector2 = font.get_multiline_string_size(words, align, wide, size, -1)
+	var lines: int = int(round(all.y / high))
+	var drawn: int = lines if most <= 0 else mini(lines, most)
+	seen.append([
+		canvas, Seen.WORDS, Rect2(at.x, at.y - float(size) * 0.72, minf(all.x, wide), float(drawn - 1) * high + float(size) * 0.84),
+		words, "" if drawn == lines else "cut short: %d lines of %d" % [drawn, lines], Engine.get_process_frames(),
+	])
+
+
+## How many lines words take when they are wrapped to a width.
+static func lines_of(font: Font, words: String, wide: float, size: int) -> int:
+	if words.is_empty():
+		return 0
+	return int(round(font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, wide, size, -1).y / font.get_height(size)))
 
 
 ## A meter: a labelled bar. A pill of paper with an ink outline, filled

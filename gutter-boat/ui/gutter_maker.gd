@@ -141,8 +141,63 @@ func shut_out(id: StringName) -> bool:
 	return choice[&"where"] == 1 and id in [&"cars", &"hydrant", &"main"]
 
 
+## True if a thing is in the gutter as it is set up.
+func is_in(id: StringName) -> bool:
+	return placed.has(id) and not shut_out(id)
+
+
+## How many things are in the gutter.
+func count() -> int:
+	var things: int = 0
+	for id: StringName in placed:
+		things += 0 if shut_out(id) else 1
+	return things
+
+
+## How much of the way down the gutter each thing needs to itself.
+func room_each() -> float:
+	return tuning.maker_spacing / maxf(length() - tuning.maker_first - tuning.maker_end_room, 1.0)
+
+
+## How many things the gutter has room for: a short one holds fewer.
+func most() -> int:
+	return int(floor(1.0 / room_each() + 0.001)) + 1
+
+
+func is_full() -> bool:
+	return count() >= most()
+
+
+## Gives every thing in the gutter the room it needs. Things set down too
+## close together are moved apart, in the order they are in, and when
+## there are more than the gutter can hold the last of them go back in
+## the tray. [param keep] is the thing just set down, which stays in.
+func settle(keep: StringName = &"") -> void:
+	var live: Array[StringName] = []
+	for thing: Dictionary in THINGS:
+		if is_in(thing[&"id"] as StringName):
+			live.append(thing[&"id"] as StringName)
+	var over: int = live.size() - most()
+	for index: int in range(live.size() - 1, -1, -1):
+		if over <= 0:
+			break
+		if live[index] != keep:
+			placed.erase(live[index])
+			live.remove_at(index)
+			over -= 1
+	live.sort_custom(func(a: StringName, b: StringName) -> bool: return placed[a] < placed[b])
+	var room: float = room_each()
+	for index: int in range(1, live.size()):
+		placed[live[index]] = maxf(placed[live[index]], placed[live[index - 1]] + room)
+	if not live.is_empty() and placed[live[live.size() - 1]] > 1.0:
+		placed[live[live.size() - 1]] = 1.0
+		for index: int in range(live.size() - 2, -1, -1):
+			placed[live[index]] = maxf(minf(placed[live[index]], placed[live[index + 1]] - room), 0.0)
+
+
 ## Turns what is on the page into a gutter.
 func build() -> Gutter:
+	settle()
 	var gutter: Gutter = Gutter.new()
 	gutter.display_name = "My gutter"
 	gutter.path = path()
@@ -152,18 +207,16 @@ func build() -> Gutter:
 		var name: String = String(number)
 		if not (name.ends_with("_distance") or name.ends_with("_distances")):
 			gutter.changes[number] = like.changes[number]
-	var count: int = 0
+	var things: int = count()
 	var cracks: PackedFloat32Array = PackedFloat32Array()
 	for thing: Dictionary in THINGS:
 		var id: StringName = thing[&"id"]
 		var number: StringName = thing[&"number"]
-		var is_in: bool = placed.has(id) and not shut_out(id)
-		count += 1 if is_in else 0
 		if number == &"crack_distances":
-			if is_in:
+			if is_in(id):
 				cracks.append(distance_at(placed[id]))
 			continue
-		if is_in:
+		if is_in(id):
 			gutter.changes[number] = distance_at(placed[id])
 		else:
 			for node: StringName in thing[&"nodes"]:
@@ -191,7 +244,7 @@ func build() -> Gutter:
 	gutter.changes[&"storm_length"] = tuning.maker_storm_base + length() * tuning.maker_storm_per_metre
 	var steep: String = (CHOICES[1][&"options"] as Array)[choice[&"steep"]]
 	gutter.blurb = "You made this one. %d m, %s, with %s in it." % [
-		int(length()), steep.to_lower(), "nothing" if count == 0 else ("1 thing" if count == 1 else "%d things" % count),
+		int(length()), steep.to_lower(), "nothing" if things == 0 else ("1 thing" if things == 1 else "%d things" % things),
 	]
 	return gutter
 
@@ -235,7 +288,7 @@ class MakerCanvas:
 
 	const TOKEN: float = 25.0 * Style.U
 	const ROW_HIGH: float = 88.0 * Style.U
-	const STRIP_HIGH: float = 150.0 * Style.U
+	const STRIP_HIGH: float = 180.0 * Style.U
 	const TRAY_HIGH: float = 104.0 * Style.U
 
 	var maker: GutterMaker = null
@@ -247,6 +300,12 @@ class MakerCanvas:
 	var _extra_buttons: Dictionary[StringName, UiButton] = {}
 	## The gutter's line on the strip, from the top to the drain.
 	var _line: PackedVector2Array = PackedVector2Array()
+	## How many pixels of the strip a metre of gutter takes.
+	var _per_metre: float = 1.0
+	## Where the name of each thing in the gutter goes, worked out each time
+	## the page is drawn, and which names sit a row away from their thing.
+	var _name_spots: Dictionary[StringName, Rect2] = {}
+	var _name_far: Dictionary[StringName, bool] = {}
 	## The thing being dragged, where the pointer is, and where it went down.
 	var _held: StringName = &""
 	var _held_at: Vector2 = Vector2.ZERO
@@ -304,6 +363,8 @@ class MakerCanvas:
 	func refresh() -> void:
 		if _back == null or maker.tuning == null:
 			return
+		# A shorter gutter holds fewer things, and each needs its own room.
+		maker.settle()
 		for id: StringName in _options:
 			var buttons: Array = _options[id]
 			for index: int in buttons.size():
@@ -386,6 +447,7 @@ class MakerCanvas:
 		var room: float = strip.size.x - 150.0 * Style.U
 		# Every gutter is drawn to the same scale, so a short one looks short.
 		var scale_by: float = room / maker.tuning.maker_lengths[maker.tuning.maker_lengths.size() - 1]
+		_per_metre = scale_by
 		_line = PackedVector2Array()
 		var steps: int = 72
 		var flat: PackedVector2Array = PackedVector2Array()
@@ -397,8 +459,10 @@ class MakerCanvas:
 			flat.append(seen)
 			low = minf(low, seen.y)
 			high = maxf(high, seen.y)
+		# The line sits a little low, so that the things on it, which ride a
+		# little high, have as much room over them for a name as under them.
 		var from: Vector2 = Vector2(
-			strip.position.x + (strip.size.x - chord.length() * scale_by) * 0.5, strip.get_center().y - (low + high) * 0.5
+			strip.position.x + (strip.size.x - chord.length() * scale_by) * 0.5, strip.get_center().y + TOKEN * 0.2 - (low + high) * 0.5
 		)
 		for seen: Vector2 in flat:
 			_line.append(from + seen)
@@ -424,7 +488,7 @@ class MakerCanvas:
 	func _token_spot(id: StringName) -> Vector2:
 		if id == _held:
 			return _held_at
-		if GutterMaker.placed.has(id):
+		if maker.is_in(id):
 			return _on_line(_line_share(GutterMaker.placed[id])) + Vector2(0.0, -TOKEN * 0.2)
 		var sheet: Rect2 = _things_sheet()
 		var place: int = 0
@@ -438,6 +502,14 @@ class MakerCanvas:
 	## Things sit between the top of the gutter and the drain, not on either.
 	func _line_share(placed_share: float) -> float:
 		return maker.distance_at(placed_share) / maker.length()
+
+	## How big a thing is drawn: full size in the tray and in the hand, and
+	## on the gutter no bigger than the room a thing has, so that two side
+	## by side never touch.
+	func _token_reach(id: StringName) -> float:
+		if id == _held or not maker.is_in(id):
+			return TOKEN
+		return minf(TOKEN, maker.tuning.maker_spacing * _per_metre * 0.5 - Style.STROKE)
 
 	func _gui_input(event: InputEvent) -> void:
 		var button: InputEventMouseButton = event as InputEventMouseButton
@@ -472,11 +544,14 @@ class MakerCanvas:
 		if at.distance_to(_pressed_at) < TOKEN * 0.4:
 			if was_in:
 				GutterMaker.placed.erase(id)
-			else:
+			elif not maker.is_full():
 				GutterMaker.placed[id] = _biggest_gap()
+				maker.settle(id)
 		elif _strip().grow(TOKEN).has_point(at):
-			GutterMaker.placed[id] = clampf(inverse_lerp(first, last, _share_near(at)), 0.0, 1.0)
-			_make_room(id)
+			# A full gutter takes no more: the thing goes back in the tray.
+			if was_in or not maker.is_full():
+				GutterMaker.placed[id] = clampf(inverse_lerp(first, last, _share_near(at)), 0.0, 1.0)
+				maker.settle(id)
 		else:
 			GutterMaker.placed.erase(id)
 		queue_redraw()
@@ -484,8 +559,9 @@ class MakerCanvas:
 	## The middle of the longest empty stretch of gutter.
 	func _biggest_gap() -> float:
 		var taken: Array[float] = [0.0, 1.0]
-		for share: float in GutterMaker.placed.values():
-			taken.append(share)
+		for id: StringName in GutterMaker.placed:
+			if not maker.shut_out(id):
+				taken.append(GutterMaker.placed[id])
 		taken.sort()
 		var best: float = 0.5
 		var widest: float = 0.0
@@ -495,18 +571,49 @@ class MakerCanvas:
 				best = (taken[index] + taken[index + 1]) * 0.5
 		return best
 
-	## Things need a little gutter each. One set down on top of another is
-	## moved along until it has room.
-	func _make_room(id: StringName) -> void:
-		var room: float = maker.tuning.maker_spacing / maxf(maker.length() - maker.tuning.maker_first - maker.tuning.maker_end_room, 1.0)
-		for attempt: int in 40:
-			var clear: bool = true
-			for other: StringName in GutterMaker.placed:
-				if other != id and absf(GutterMaker.placed[other] - GutterMaker.placed[id]) < room:
-					clear = false
-			if clear:
-				return
-			GutterMaker.placed[id] = fposmod(GutterMaker.placed[id] + room * 0.5, 1.0)
+	## Finds a clear place on the strip for the name of each thing in the
+	## gutter: right under it if there is room, right over it if not, and a
+	## row further off when its neighbours are in the way. Nothing here lies
+	## over a thing, another name, the boat, the drain or the words on the
+	## strip.
+	func _place_names(taken: Array[Rect2]) -> void:
+		_name_spots.clear()
+		_name_far.clear()
+		var font: Font = Style.sans(600.0)
+		var small: int = Style.T_CAPTION - 6
+		var high: float = float(small) * 1.35
+		var gap: float = Style.STROKE * 1.5
+		var within: Rect2 = _strip().grow(-Style.STROKE * 3.0)
+		var order: Array[StringName] = []
+		for thing: Dictionary in GutterMaker.THINGS:
+			var id: StringName = thing[&"id"]
+			if maker.is_in(id) and id != _held:
+				order.append(id)
+				var reach: float = _token_reach(id)
+				taken.append(Rect2(_token_spot(id) - Vector2(reach, reach), Vector2(reach, reach) * 2.0).grow(gap * 0.5))
+		order.sort_custom(func(a: StringName, b: StringName) -> bool: return GutterMaker.placed[a] < GutterMaker.placed[b])
+		for id: StringName in order:
+			var name: String = ""
+			for thing: Dictionary in GutterMaker.THINGS:
+				if thing[&"id"] == id:
+					name = thing[&"name"]
+			var wide: float = font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, small).x + float(small) * 0.8
+			var middle: Vector2 = _token_spot(id)
+			var reach: float = _token_reach(id)
+			for step: int in 8:
+				@warning_ignore("integer_division")
+				var row: int = step / 2
+				var away: float = reach + gap + float(row) * (high + gap)
+				var pill: Rect2 = Rect2(middle.x - wide * 0.5, middle.y + away if step % 2 == 0 else middle.y - away - high, wide, high)
+				var is_clear: bool = within.encloses(pill)
+				for other: Rect2 in taken:
+					if other.intersects(pill.grow(gap * 0.5)):
+						is_clear = false
+				if is_clear:
+					_name_spots[id] = pill
+					_name_far[id] = row > 0
+					taken.append(pill)
+					break
 
 	func _draw() -> void:
 		if maker.tuning == null or _line.is_empty():
@@ -516,9 +623,9 @@ class MakerCanvas:
 		var head: Rect2 = _head()
 		Style.draw_box(self, head, Style.pale(4), Style.RADIUS_BLOCK)
 		var at: Vector2 = head.position + Vector2(Style.BLOCK_PAD * 1.1, head.size.y * 0.5 + Style.T_PAGE * 0.1)
-		draw_string(Style.display(54.0), at, "Make a gutter", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
-		draw_string(
-			Style.sans(), at + Vector2(0.0, 24.0 * Style.U), "Pick how it runs. Put things in it. Then sail it.",
+		Style.draw_words(self, Style.display(54.0), at, "Make a gutter", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
+		Style.draw_words(
+			self, Style.sans(), at + Vector2(0.0, 24.0 * Style.U), "Pick how it runs. Put things in it. Then sail it.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(17.0 * Style.U), Style.soft(4),
 		)
 		var across: float = head.size.y - Style.BLOCK_PAD * 0.7
@@ -539,7 +646,8 @@ class MakerCanvas:
 		Style.draw_box(self, things, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
 		var strip: Rect2 = _strip().grow(-Style.STROKE * 2.0)
 		Style.draw_box(self, strip, Style.pale(3), Style.RADIUS_SHEET - Style.STROKE * 2.0)
-		Style.draw_label(self, strip.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD * 0.6 + Style.T_LABEL * 0.8), "Your gutter, from above", Style.soft(3))
+		var strip_label: Vector2 = strip.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD * 0.6 + Style.T_LABEL * 0.8)
+		Style.draw_label(self, strip_label, "Your gutter, from above", Style.soft(3))
 		draw_polyline(_line, Style.INK_ON_PASTEL, 22.0 * Style.U, true)
 		draw_polyline(_line, Style.lit(3), 22.0 * Style.U - Style.STROKE * 2.0, true)
 		for end: Vector2 in [_line[0], _line[_line.size() - 1]]:
@@ -547,10 +655,8 @@ class MakerCanvas:
 			draw_circle(end, 11.0 * Style.U - Style.STROKE, Style.lit(3))
 		# The top of the gutter has the boat. The bottom has the drain.
 		var boat: float = 46.0 * Style.U
-		Shapes.draw(
-			self, Shapes.Kind.BOAT, Rect2(_line[0] - Vector2(boat * 0.5, boat * 0.8), Vector2(boat, boat)),
-			Style.lit(2), Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL,
-		)
+		var boat_box: Rect2 = Rect2(_line[0] - Vector2(boat * 0.5, boat * 0.8), Vector2(boat, boat))
+		Shapes.draw(self, Shapes.Kind.BOAT, boat_box, Style.lit(2), Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL)
 		var drain: Rect2 = Rect2(_line[_line.size() - 1] - Vector2(12.0, 12.0) * Style.U, Vector2(24.0, 24.0) * Style.U)
 		Style.draw_box(self, drain, Style.INK_ON_PASTEL, 6.0 * Style.U)
 		for bar: int in 3:
@@ -559,58 +665,76 @@ class MakerCanvas:
 			self, Vector2(things.position.x + Style.SHEET_PAD, things.position.y + STRIP_HIGH + Style.T_LABEL * 1.3),
 			"Press a thing to put it in. Drag it to move it.", Style.muted(), Style.T_LABEL - 4,
 		)
-		var held_last: Array[Dictionary] = []
-		for thing: Dictionary in GutterMaker.THINGS:
-			if thing[&"id"] != _held:
-				held_last.append(thing)
-		for thing: Dictionary in GutterMaker.THINGS:
-			if thing[&"id"] == _held:
-				held_last.append(thing)
-		for place: int in held_last.size():
-			_draw_token(held_last[place])
 		# What is in it, in words.
-		var count: int = 0
-		for id: StringName in GutterMaker.placed:
-			count += 0 if maker.shut_out(id) else 1
+		var count: int = maker.count()
 		var said: String = "Nothing in it yet" if count == 0 else ("1 thing in it" if count == 1 else "%d things in it" % count)
+		if maker.is_full():
+			said += ". It is full."
 		var said_wide: float = Style.sans(600.0).get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
 		var tag: Rect2 = Rect2(
 			strip.end.x - said_wide - Style.SHEET_PAD * 2.2, strip.position.y + Style.SHEET_PAD * 0.5, said_wide + Style.SHEET_PAD * 1.2,
 			Style.T_CAPTION * 1.9,
 		)
 		Style.draw_box(self, tag, Style.PAPER_ON_PASTEL, tag.size.y * 0.5)
-		draw_string(
-			Style.sans(600.0), tag.position + Vector2(Style.SHEET_PAD * 0.6, tag.size.y * 0.5 + Style.T_CAPTION * 0.35), said,
+		Style.draw_words(
+			self, Style.sans(600.0), tag.position + Vector2(Style.SHEET_PAD * 0.6, tag.size.y * 0.5 + Style.T_CAPTION * 0.35), said,
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.INK_ON_PASTEL,
 		)
+		# The things, with the one in the hand on top. Names find their own clear places.
+		_place_names([
+			boat_box, drain.grow(Style.STROKE), tag,
+			Rect2(strip_label - Vector2(0.0, Style.T_LABEL), Vector2(Style.label_width("Your gutter, from above"), Style.T_LABEL * 1.4)),
+		])
+		for thing: Dictionary in GutterMaker.THINGS:
+			if thing[&"id"] != _held:
+				_draw_token(thing)
+		for thing: Dictionary in GutterMaker.THINGS:
+			if thing[&"id"] == _held:
+				_draw_token(thing)
 
-	## One thing: a round paper token with its picture, and its name under it.
+	## One thing: a round paper token with its picture, and its name by it.
+	## One that cannot go in, because of where the gutter is or because the
+	## gutter is full, waits in the tray, drawn faintly.
 	func _draw_token(thing: Dictionary) -> void:
 		var id: StringName = thing[&"id"]
 		var middle: Vector2 = _token_spot(id)
-		var shut: bool = maker.shut_out(id)
-		var is_in: bool = GutterMaker.placed.has(id) and id != _held
+		var is_in: bool = maker.is_in(id) and id != _held
+		var shut: bool = maker.shut_out(id) or (maker.is_full() and not maker.is_in(id) and id != _held)
 		var tint: int = Style.tint(GutterMaker.THINGS.find(thing))
 		var ink: Color = Color(Style.INK_ON_PASTEL, 0.3 if shut else 1.0)
+		var reach: float = _token_reach(id)
 		if id == _held:
-			draw_circle(middle + Style.SHADOW_LIFT, TOKEN, Style.lit(tint))
-		draw_circle(middle, TOKEN, ink)
-		draw_circle(middle, TOKEN - Style.STROKE, Style.pale2(tint) if is_in or id == _held else Style.PAPER_ON_PASTEL)
-		draw_set_transform(middle, 0.0, Vector2.ONE * TOKEN / 50.0)
+			draw_circle(middle + Style.SHADOW_LIFT, reach, Style.lit(tint))
+		draw_circle(middle, reach, ink)
+		draw_circle(middle, reach - Style.STROKE, Style.pale2(tint) if is_in or id == _held else Style.PAPER_ON_PASTEL)
+		draw_set_transform(middle, 0.0, Vector2.ONE * reach / 50.0)
 		_draw_picture(id, ink, Style.lit(tint))
 		draw_set_transform(Vector2.ZERO)
+		Style.note(self, Rect2(middle - Vector2(reach, reach), Vector2(reach, reach) * 2.0), "token " + String(id))
 		var name: String = thing[&"name"]
 		var font: Font = Style.sans(600.0)
 		var small: int = Style.T_CAPTION - 6
 		var wide: float = font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, small).x
-		var under: Vector2 = middle + Vector2(-wide * 0.5, TOKEN + float(small) * 1.15)
+		var under: Vector2 = middle + Vector2(-wide * 0.5, reach + float(small) * 1.15)
 		if is_in:
 			# On the gutter the name sits on a paper pill, so it reads over the water.
-			Style.draw_box(
-				self, Rect2(under + Vector2(-float(small) * 0.4, -float(small) * 0.95), Vector2(wide + float(small) * 0.8, float(small) * 1.35)),
-				Style.PAPER_ON_PASTEL, float(small) * 0.6,
-			)
-		draw_string(font, under, name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, small, Color(Style.INK_ON_PASTEL if is_in else Style.ink(), 0.35 if shut else 1.0))
+			if not _name_spots.has(id):
+				if Style.watching:
+					Style.seen.append([
+						self, Style.Seen.WORDS, Rect2(under, Vector2(wide, float(small))), name, "left out: no clear place for it",
+						Engine.get_process_frames(),
+					])
+				return
+			var pill: Rect2 = _name_spots[id]
+			if _name_far[id]:
+				# A name that had to go a row away is tied to its thing by a thin line.
+				var toward: float = signf(pill.get_center().y - middle.y)
+				draw_line(
+					middle + Vector2(0.0, reach * toward), Vector2(middle.x, pill.get_center().y), Style.INK_ON_PASTEL, Style.STROKE_FINE
+				)
+			Style.draw_box(self, pill, Style.PAPER_ON_PASTEL, float(small) * 0.6)
+			under = pill.position + Vector2(float(small) * 0.4, float(small) * 0.95)
+		Style.draw_words(self, font, under, name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, small, Color(Style.INK_ON_PASTEL if is_in else Style.ink(), 0.35 if shut else 1.0))
 
 	## A chunky picture of a thing, drawn in a box 100 across around the middle.
 	func _draw_picture(id: StringName, ink: Color, lit: Color) -> void:

@@ -128,8 +128,8 @@ func _draw() -> void:
 	Style.draw_box(self, Rect2(sheet.position + Style.SHADOW_MENU, sheet.size), Style.lit(1), Style.RADIUS_BLOCK)
 	Style.draw_box(self, sheet, Style.paper(), Style.RADIUS_BLOCK, Style.ink(), Style.STROKE)
 	var at: Vector2 = sheet.position + Vector2(Style.BLOCK_PAD, Style.BLOCK_PAD + Style.T_PANEL * 0.8)
-	draw_string(Style.display(36.0), at, _heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, Style.ink())
-	draw_multiline_string(
-		Style.sans(), at + Vector2(0.0, 30.0 * Style.U), _lede, HORIZONTAL_ALIGNMENT_LEFT, sheet.size.x - Style.BLOCK_PAD * 2.0,
+	Style.draw_words(self, Style.display(36.0), at, _heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, Style.ink())
+	Style.draw_lines(
+		self, Style.sans(), at + Vector2(0.0, 30.0 * Style.U), _lede, HORIZONTAL_ALIGNMENT_LEFT, sheet.size.x - Style.BLOCK_PAD * 2.0,
 		Style.T_BODY, 2, Style.muted(),
 	)

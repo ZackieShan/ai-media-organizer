@@ -381,6 +381,11 @@ class HallCanvas:
 	var buttons: Array[UiButton] = []
 	var _said: String = ""
 	var _sheet: Rect2 = Rect2()
+	## What a boat of many kinds of part is made of, fitted to the sheet:
+	## the list, what scrapping gives, and the size of type. Worked out
+	## again only when the boat or the room for it changes.
+	var _packed: Array = []
+	var _packed_for: String = ""
 
 	func _ready() -> void:
 		add_to_group(Style.STYLED)
@@ -425,54 +430,83 @@ class HallCanvas:
 		)
 		Style.draw_box(self, block, Style.pale(4), TOP_HIGH * 0.5)
 		var pen: Vector2 = block.position + Vector2(Style.SHEET_PAD * 1.2, TOP_HIGH * 0.5 + Style.T_PANEL * 0.33)
-		draw_string(title, pen, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, Style.INK_ON_PASTEL)
+		Style.draw_words(self, title, pen, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, Style.INK_ON_PASTEL)
 		var tag: Rect2 = Rect2(
 			pen.x + heading_wide + Style.SHEET_PAD * 0.7, block.position.y + (TOP_HIGH - Style.T_CAPTION * 1.9) * 0.5,
 			count_wide + Style.T_CAPTION * 1.2, Style.T_CAPTION * 1.9,
 		)
 		Style.draw_box(self, tag, Style.PAPER_ON_PASTEL, tag.size.y * 0.5)
-		draw_string(
-			caption, tag.position + Vector2(Style.T_CAPTION * 0.6, Style.T_CAPTION * 1.3), count, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+		Style.draw_words(
+			self, caption, tag.position + Vector2(Style.T_CAPTION * 0.6, Style.T_CAPTION * 1.3), count, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 			Style.T_CAPTION, Style.INK_ON_PASTEL,
 		)
-		# A name over every boat.
-		for slot: int in hall.boat_count():
-			_draw_tag(slot)
-		if hall.picked() >= 0:
-			_draw_sheet(hall.design(hall.picked()))
+		# What there is to say, in a bubble at the bottom.
 		var words: String = _said
 		if words.is_empty() and hall.boat_count() == 0:
 			words = "No boats here yet. On the bench, press Keep it and your boat floats here."
 		elif words.is_empty() and hall.picked() < 0:
 			words = "Click a boat to see how it has done."
+		var bubble: Rect2 = Rect2()
+		var body: Font = Style.sans(600.0)
 		if not words.is_empty():
-			var body: Font = Style.sans(600.0)
 			var wide: float = body.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_BODY).x
-			var bubble: Rect2 = Rect2(
+			bubble = Rect2(
 				(size.x - SIDE_WIDE - wide) * 0.5 - Style.SHEET_PAD, size.y - MARGIN - Style.CONTROL_HEIGHT * 1.2,
 				wide + Style.SHEET_PAD * 2.0, Style.CONTROL_HEIGHT * 1.2,
 			)
+		# A name over every boat that can be seen. The picked boat's goes
+		# down first, and a name that would lie over another, over the
+		# heading or over the bubble goes a row higher or lower.
+		var within: Rect2 = Rect2(MARGIN, MARGIN, size.x - MARGIN * 2.0, size.y - MARGIN * 2.0)
+		if hall.picked() >= 0:
+			within.size.x = _sheet.position.x - Style.CHIP_GAP - MARGIN
+		var taken: Array[Rect2] = [block, Rect2(club.position, club.size), bubble]
+		if hall.picked() >= 0:
+			_draw_tag(hall.picked(), taken, within)
+		for slot: int in hall.boat_count():
+			if slot != hall.picked():
+				_draw_tag(slot, taken, within)
+		if hall.picked() >= 0:
+			_draw_sheet(hall.design(hall.picked()))
+		if not words.is_empty():
 			Style.draw_box(self, bubble, Style.pale(1), bubble.size.y * 0.5)
-			draw_string(
-				body, Vector2(bubble.position.x + Style.SHEET_PAD, bubble.get_center().y + Style.T_BODY * 0.34), words,
+			Style.draw_words(
+				self, body, Vector2(bubble.position.x + Style.SHEET_PAD, bubble.get_center().y + Style.T_BODY * 0.34), words,
 				HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_BODY, Style.INK_ON_PASTEL,
 			)
 
-	func _draw_tag(slot: int) -> void:
+	func _draw_tag(slot: int, taken: Array[Rect2], within: Rect2) -> void:
 		var boat: BoatDesign = hall.design(slot)
 		var face: Font = Style.sans(600.0)
 		var is_picked: bool = slot == hall.picked()
 		var wide: float = face.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
 		var high: float = Style.T_CAPTION * 1.8
 		var middle: Vector2 = hall.tag_spot(slot)
-		var pill: Rect2 = Rect2(middle - Vector2(wide * 0.5 + high * 0.5, high), Vector2(wide + high, high))
-		if is_picked:
-			Style.draw_box(self, Rect2(pill.position + Style.SHADOW_LIFT * 0.6, pill.size), Style.lit(2), high * 0.5)
-		Style.draw_box(self, pill, Style.paper(), high * 0.5, Style.ink(), Style.STROKE_FINE if not is_picked else Style.STROKE)
-		draw_string(
-			face, pill.position + Vector2(high * 0.5, high * 0.5 + Style.T_CAPTION * 0.35), boat.name, HORIZONTAL_ALIGNMENT_LEFT,
-			-1.0, Style.T_CAPTION, Style.ink(),
-		)
+		# A boat that has drifted under the sheet, or off the screen, has no name showing.
+		if not within.has_point(middle):
+			return
+		var over: Rect2 = Rect2(middle - Vector2(wide * 0.5 + high * 0.5, high), Vector2(wide + high, high))
+		over.position.x = clampf(over.position.x, within.position.x, maxf(within.end.x - over.size.x, within.position.x))
+		var gap: float = Style.STROKE * 2.0
+		for row: int in [0, -1, 1, -2, 2, -3, 3]:
+			var pill: Rect2 = Rect2(over.position + Vector2(0.0, float(row) * (high + gap)), over.size)
+			var is_clear: bool = within.encloses(pill)
+			for other: Rect2 in taken:
+				if other.grow(gap).intersects(pill):
+					is_clear = false
+			if not is_clear:
+				continue
+			taken.append(pill)
+			if is_picked:
+				Style.draw_box(self, Rect2(pill.position + Style.SHADOW_LIFT * 0.6, pill.size), Style.lit(2), high * 0.5)
+			Style.draw_box(self, pill, Style.paper(), high * 0.5, Style.ink(), Style.STROKE_FINE if not is_picked else Style.STROKE)
+			Style.draw_words(
+				self, face, pill.position + Vector2(high * 0.5, high * 0.5 + Style.T_CAPTION * 0.35), boat.name, HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0, Style.T_CAPTION, Style.ink(),
+			)
+			return
+		if Style.watching:
+			Style.seen.append([self, Style.Seen.WORDS, over, boat.name, "left out: no clear place for it", Engine.get_process_frames()])
 
 	## The sheet about one boat: its name, its record, what it is made of
 	## and what scrapping it would give.
@@ -484,7 +518,7 @@ class HallCanvas:
 		var named: float = title.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL).x
 		var title_size: int = int(float(Style.T_PANEL) * minf(room / maxf(named, 1.0), 1.0))
 		var at: Vector2 = _sheet.position + Vector2(pad, pad + Style.T_PANEL * 0.85)
-		draw_string(title, at, boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, Style.ink())
+		Style.draw_words(self, title, at, boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, Style.ink())
 		at.y += Style.T_PANEL * 0.45
 		# Four figures, two across.
 		var figures: Array[Array] = [
@@ -501,22 +535,44 @@ class HallCanvas:
 			)
 			Style.draw_box(self, block, Style.pale(Style.tint(index)), Style.RADIUS_ROW)
 			Style.draw_label(self, block.position + Vector2(pad * 0.6, pad * 0.5 + Style.T_LABEL * 0.8), figures[index][0], Style.soft(Style.tint(index)), Style.T_LABEL - 4)
-			draw_string(
-				Style.display(36.0), block.position + Vector2(pad * 0.6, block_high - pad * 0.55), figures[index][1],
+			Style.draw_words(
+				self, Style.display(36.0), block.position + Vector2(pad * 0.6, block_high - pad * 0.55), figures[index][1],
 				HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE, Style.INK_ON_PASTEL,
 			)
 		at.y += block_high * 2.0 + Style.CHIP_GAP + pad
-		# What it is made of.
-		Style.draw_label(self, at + Vector2(0.0, Style.T_LABEL), "Made of", Style.muted())
-		at.y += Style.T_LABEL * 1.6
+		# What is left of the sheet, down to the buttons.
+		var floor_at: float = _sheet.end.y - pad
+		for button: UiButton in buttons:
+			if button.visible:
+				floor_at = minf(floor_at, button.position.y - Style.CHIP_GAP * 2.0)
+		var high: float = floor_at - at.y
 		var made: Dictionary[BoatPart, int] = {}
 		for kind: BoatPart in boat.kinds:
 			made[kind] = made.get(kind, 0) + 1
+		var back: Dictionary[BoatPart, int] = HallOfFame.scrap_parts(boat)
+		var bonus: int = hall.scrap_bonus(boat)
+		var gives: String = "Nothing to keep. Twigs and caps come by the pocketful." if back.is_empty() else (
+			"You get back %s." % Pocket.listed(back)
+		)
+		var more: String = " And %d more for the storm drains it reached." % bonus if bonus > 0 else ""
 		var body: Font = Style.sans()
+		var small: int = Style.T_CAPTION + 2
+		var label_high: float = Style.T_LABEL * 1.6
+		var row_high: float = Style.T_BODY * 1.5
+		var gives_lines: int = Style.lines_of(body, gives + more, room, small)
+		var a_line_each: float = (
+			label_high * 2.0 + row_high * float(made.size()) + pad * 0.5 + body.get_height(small) * float(gives_lines)
+		)
+		if a_line_each > high:
+			_draw_packed(boat, made, gives, more, at, high)
+			return
+		# What it is made of, a kind to a line.
+		Style.draw_label(self, at + Vector2(0.0, Style.T_LABEL), "Made of", Style.muted())
+		at.y += label_high
 		for kind: BoatPart in made:
 			var words: String = Pocket.some(kind, made[kind])
 			words = words.left(1).to_upper() + words.substr(1)
-			draw_string(body, at + Vector2(0.0, Style.T_BODY), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_BODY, Style.ink())
+			Style.draw_words(self, body, at + Vector2(0.0, Style.T_BODY), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_BODY, Style.ink())
 			if kind.rarity != BoatPart.Rarity.COMMON:
 				var rare: String = kind.rarity_word()
 				var rare_wide: float = Style.sans(600.0).get_string_size(rare, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
@@ -525,22 +581,67 @@ class HallCanvas:
 					Vector2(rare_wide + Style.T_CAPTION, Style.T_CAPTION * 1.6),
 				)
 				Style.draw_box(self, chip, Style.pale(kind.rarity + 1), Style.RADIUS_TAG)
-				draw_string(
-					Style.sans(600.0), chip.position + Vector2(Style.T_CAPTION * 0.5, Style.T_CAPTION * 1.15), rare,
+				Style.draw_words(
+					self, Style.sans(600.0), chip.position + Vector2(Style.T_CAPTION * 0.5, Style.T_CAPTION * 1.15), rare,
 					HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.INK_ON_PASTEL,
 				)
-			at.y += Style.T_BODY * 1.5
+			at.y += row_high
 		# What scrapping it gives.
 		at.y += pad * 0.5
 		Style.draw_label(self, at + Vector2(0.0, Style.T_LABEL), "If you scrap it", Style.muted())
-		at.y += Style.T_LABEL * 1.6
-		var back: Dictionary[BoatPart, int] = HallOfFame.scrap_parts(boat)
-		var bonus: int = hall.scrap_bonus(boat)
-		var gives: String = "Nothing to keep. Twigs and caps come by the pocketful." if back.is_empty() else (
-			"You get back %s." % Pocket.listed(back)
+		at.y += label_high
+		Style.draw_lines(
+			self, body, at + Vector2(0.0, Style.T_CAPTION), gives + more, HORIZONTAL_ALIGNMENT_LEFT, room, small, gives_lines, Style.muted(),
 		)
-		if bonus > 0:
-			gives += " And %d more for the storm drains it reached." % bonus
-		draw_multiline_string(
-			body, at + Vector2(0.0, Style.T_CAPTION), gives, HORIZONTAL_ALIGNMENT_LEFT, room, Style.T_CAPTION + 2, 4, Style.muted(),
-		)
+
+	## What a boat of many kinds of part is made of: run together, with
+	## the rare ones said in words, and set as big as there is room for
+	## above the buttons. When even small type has no room for all of it,
+	## what scrapping gives is said as a number, and then the list says how
+	## many kinds it leaves out. Nothing runs under the buttons.
+	func _draw_packed(boat: BoatDesign, made: Dictionary[BoatPart, int], gives: String, more: String, at: Vector2, high: float) -> void:
+		var pad: float = Style.SHEET_PAD
+		var room: float = _sheet.size.x - pad * 2.0
+		var body: Font = Style.sans()
+		var label_high: float = Style.T_LABEL * 1.6
+		var key: String = "%s|%d|%d|%d|%d" % [boat.name, boat.count(), made.size(), int(room), int(high)]
+		if key != _packed_for:
+			_packed_for = key
+			var pieces: PackedStringArray = PackedStringArray()
+			var parts_back: int = 0
+			for kind: BoatPart in made:
+				var words: String = Pocket.some(kind, made[kind])
+				if kind.rarity != BoatPart.Rarity.COMMON:
+					words += " (%s)" % kind.rarity_word().to_lower()
+				if not kind.is_daily():
+					parts_back += made[kind]
+				pieces.append(words)
+			var type_size: int = Style.T_CAPTION + 2
+			var shown: int = pieces.size()
+			var said: String = gives + more
+			var listed: String = ""
+			while true:
+				listed = ", ".join(pieces.slice(0, shown))
+				if shown < pieces.size():
+					listed += " and %d more %s" % [pieces.size() - shown, "kind" if pieces.size() - shown == 1 else "kinds"]
+				listed = listed.left(1).to_upper() + listed.substr(1)
+				var lines: int = Style.lines_of(body, listed, room, type_size) + Style.lines_of(body, said, room, type_size)
+				if label_high * 2.0 + pad * 0.5 + body.get_height(type_size) * float(lines) <= high:
+					break
+				if type_size > Style.T_CAPTION - 8:
+					type_size -= 2
+				elif parts_back > 1 and said == gives + more:
+					said = "You get back %d parts." % parts_back + more
+				elif shown > 1:
+					shown -= 1
+				else:
+					break
+			_packed = [listed, said, type_size]
+		var type: int = _packed[2]
+		Style.draw_label(self, at + Vector2(0.0, Style.T_LABEL), "Made of", Style.muted())
+		at.y += label_high
+		Style.draw_lines(self, body, at + Vector2(0.0, float(type) * 0.9), _packed[0] as String, HORIZONTAL_ALIGNMENT_LEFT, room, type, -1, Style.ink())
+		at.y += body.get_height(type) * float(Style.lines_of(body, _packed[0] as String, room, type)) + pad * 0.5
+		Style.draw_label(self, at + Vector2(0.0, Style.T_LABEL), "If you scrap it", Style.muted())
+		at.y += label_high
+		Style.draw_lines(self, body, at + Vector2(0.0, float(type) * 0.9), _packed[1] as String, HORIZONTAL_ALIGNMENT_LEFT, room, type, -1, Style.muted())

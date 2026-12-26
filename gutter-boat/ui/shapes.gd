@@ -31,6 +31,7 @@ enum Kind {
 static func draw(canvas: CanvasItem, kind: Kind, where: Rect2, a: Color, b: Color, c: Color, turn: float = 0.0) -> void:
 	var unit: float = minf(where.size.x, where.size.y) / 200.0
 	var middle: Vector2 = where.get_center()
+	Style.note(canvas, where, "shape")
 	canvas.draw_set_transform(middle, turn, Vector2(unit, unit))
 	match kind:
 		Kind.BOAT:

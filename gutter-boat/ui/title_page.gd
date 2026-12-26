@@ -369,7 +369,7 @@ class TitleCanvas:
 		var plain: Font = Style.display(27.0)
 		var slanted: Font = Style.display_italic(27.0)
 		for piece: Array in [["Rainy Day ", plain, Style.ink()], ["Regatta", slanted, Style.coral()], [" Club", plain, Style.ink()]]:
-			draw_string(piece[1] as Font, pen, piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, piece[2] as Color)
+			Style.draw_words(self, piece[1] as Font, pen, piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL, piece[2] as Color)
 			pen.x += (piece[1] as Font).get_string_size(piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PANEL).x
 
 	## The one title, its squiggle, the line under it and the floating bits.
@@ -379,7 +379,7 @@ class TitleCanvas:
 		var first: String = "Rainy Day"
 		var first_wide: float = _title.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big).x
 		var base: float = 192.0 * Style.U
-		draw_string(_title, Vector2(middle - first_wide * 0.5, base), first, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.ink())
+		Style.draw_words(self, _title, Vector2(middle - first_wide * 0.5, base), first, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.ink())
 		var slanted: String = "Regatta"
 		var rest: String = " Club"
 		var slanted_wide: float = _title_italic.get_string_size(slanted, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big).x
@@ -389,8 +389,8 @@ class TitleCanvas:
 		Style.draw_squiggle(
 			self, Vector2(from - slanted_wide * 0.02, base + float(big) * 0.12), slanted_wide * 1.04, 9.0 * Style.U * 0.8, _drawn
 		)
-		draw_string(_title_italic, Vector2(from, base), slanted, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.coral())
-		draw_string(_title, Vector2(from + slanted_wide, base), rest, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.ink())
+		Style.draw_words(self, _title_italic, Vector2(from, base), slanted, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.coral())
+		Style.draw_words(self, _title, Vector2(from + slanted_wide, base), rest, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big, Style.ink())
 		# The line under the title: muted, with the key words in ink.
 		var pieces: Array[Array] = [
 			["Build a little ", false], ["boat", true], [", sail it down the ", false], ["gutter", true],
@@ -404,8 +404,8 @@ class TitleCanvas:
 		var pen: Vector2 = Vector2(middle - lede_wide * 0.5, base + 56.0 * Style.U)
 		for piece: Array in pieces:
 			var face: Font = strong if piece[1] else plain
-			draw_string(
-				face, pen, piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE,
+			Style.draw_words(
+				self, face, pen, piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE,
 				Style.ink() if piece[1] else Style.muted(),
 			)
 			pen.x += face.get_string_size(piece[0] as String, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x
@@ -429,9 +429,9 @@ class TitleCanvas:
 		Style.draw_box(self, block, Style.pale(tint), Style.RADIUS_BLOCK)
 		var title: Font = Style.display(54.0)
 		var at: Vector2 = block.position + Vector2(Style.BLOCK_PAD * 1.2, block.size.y * 0.5 + Style.T_PAGE * 0.12)
-		draw_string(title, at, "Gutters" if is_gutters else "Players", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
-		draw_string(
-			Style.sans(), at + Vector2(0.0, 25.0 * Style.U),
+		Style.draw_words(self, title, at, "Gutters" if is_gutters else "Players", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
+		Style.draw_words(
+			self, Style.sans(), at + Vector2(0.0, 25.0 * Style.U),
 			"Every street runs its own way. Reach the drain to open the next." if is_gutters else
 			"Each player has their own gutters, parts, boats and street cred.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * Style.U), Style.soft(tint),
