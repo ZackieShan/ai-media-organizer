@@ -648,13 +648,69 @@ simulation works out the rest. From the top of the block to the storm drain:
 | 9 m | Crack | A heaved lip, pitted concrete, and a slot that drinks water | Trips into small standing waves, and runs thinner below |
 | 12 m | Leaf dam | A wall with a ragged top | Backs up into a deep still pool right across the road, until it finds a way over or round. Pull it apart and the pool goes in one surge |
 | 15 m | Garden hose | Water poured in, whatever the weather | Spreads out from where it lands and pushes out from the curb |
-| 18 m | Pothole | A hole in the bed | Fills it. A slack pool, and the last puddle when the gutter runs dry |
+| 18 m | Pothole | A broken hole in the gutter, 1.2 m long, half a metre wide and 5 cm deep, with a ragged edge, a low rim of crumbs heaped on its downstream side and rubble on its floor. No two are the same shape | Fills it and goes slack: at half a storm the water runs in at about 1 m/s and drifts through at 0.3 to 0.6. It spills out over the low places in the rim, and stands up in a wave against the downstream wall when the gutter is running hard. A boat that drops in slows right down and goes round with the pool. In a trickle it is held there, in the last puddle on the street, until more water comes |
 | 21 m | Parked car tyre | A block standing in the channel | Piles up against it and squeezes through the gap by the curb |
 | 23.6 m | Curb pipe | Roof water poured in, more as the storm grows | As the hose, but far more of it in a downpour |
 | 26.5 m | Crack | As above | |
 | 30 m | Driveway | A long gentle hump, then a 6 cm break | Slows and pools on the hump, pours over the break as a short waterfall, and stands up white at its foot |
 | 33.5 m | Broken grate | A hole that swallows water | Bends toward it from every side and runs thinner below it |
 | 38 m | Storm drain | An opening in the curb with a drop behind it | Turns in and pours down. The end of the run |
+
+### The pothole
+
+The pothole is one shape, worked out in one place (`Street.pit_depth`), and
+three things ask for it: the water, the ground that boats and stones bump
+into, and the picture. So what you see is what the water runs over.
+
+- **Its outline** is a round pulled in and out by five waves of different
+  sizes, with two or three bites out of it where another piece has broken
+  away, and chipped a few centimetres at a time. The seed and where the
+  pothole is decide all of it, so every gutter's pothole is its own.
+- **Its wall** is steepest at the lip and eases onto the floor. The floor is
+  lumpy, not a dish.
+- **Its rim** is broken bits heaped just outside the lip, 7 mm high on the
+  downstream side and a quarter of that upstream, with gaps in it. Water
+  leaving the hole has to climb it, and finds the gaps first.
+- **The water** is worked out in cells 4 cm by 2.5 cm. Each cell takes the
+  mean of four spots of the hole rather than one, so a round hole is not a
+  stack of blocks to the water either. The rubble on the floor is rougher
+  than the road (Manning's n of 0.045) and slows what is in the hole.
+- **The ground** round the hole is cut into facets 2 to 3 cm across, where
+  the rest of the street makes do with half a metre.
+- **The picture** is drawn dot by dot from a small map of the hole the
+  street makes when it is built (how deep, how broken, how far from the
+  edge), so no edge follows the facets. The wall shows the top layer of the
+  road, a darker band under it, then gravel and dirt, with silt in the
+  lowest places. The road round the hole has cracked into plates. Ninety
+  loose stones lie on the floor and where the water has washed them out
+  over the rim.
+
+A street made on the make-a-gutter page with no pothole now has whole
+ground. Before, the hole was still cut where the pothole would have been.
+
+Every number is in the tuning resource under Pothole: where it is, its
+length, width and depth, the seed, how ragged the outline is, how much of
+the way in the wall takes, how lumpy the floor is, the height of the rim,
+how much of it is upstream and how far out it reaches, the thickness of
+the top layer of the road, the roughness of the floor and the number of
+loose stones.
+
+Measured, with real water (the water needs about 25 seconds to get from the
+top of our street down to the pothole after the storm changes):
+
+| Where | Storm | Upstream of the hole | In the hole | Just below it |
+| --- | --- | --- | --- | --- |
+| Our street | 0.12 | 6 to 10 mm deep, 0.3 m/s | 5 to 6 cm deep, 0.01 to 0.06 m/s | 4 to 7 mm, 0.3 m/s |
+| Our street | 0.9 | 4 to 5 cm, 1.0 to 1.4 m/s | 9 to 12 cm, 0.3 to 0.6 m/s | 3 to 5 cm, 0.8 to 1.0 m/s |
+| The back alley | 0.15 | 7 to 11 mm, 0.45 m/s | 4 to 5 cm, 0.03 to 0.1 m/s | 2 to 4 mm, 0.2 m/s |
+| The hill | 0.9 | 5 cm, 1.8 to 1.9 m/s | 7 to 14 cm, deepest in a standing wave against the downstream wall, where it slows to 0.8 m/s | 4 to 6 cm, 1.65 m/s |
+
+A paper boat on our street at 0.9 comes to the hole at 1.1 m/s, takes three
+and a half seconds to drift across it at 0.2, and leaves at 0.5. A float
+boat set in the hole at 0.12 stays there, going slowly round. When the
+storm rises to 0.9 it is carried out about twenty seconds later, when the
+new water arrives, and sails on. On the hill at 0.9 a float boat is thrown
+over in the wave at the downstream wall. It was before this change too.
 
 And one thing that moves:
 
@@ -920,7 +976,7 @@ in that folder are ready but not placed yet.
 | Folder | What is in it |
 | --- | --- |
 | `tuning/` | The one tuning resource and its script |
-| `street/` | The block: curb, gutter, road and pothole, built in code along a curve |
+| `street/` | The block: curb, gutter, road and the pothole's shape, built in code along a curve |
 | `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
 | `boat/` | Floating bodies and boat materials, the kinds of part, a boat's design, the boat built from one, and the record of what a run did to it |
 | `bench/` | The build bench |
