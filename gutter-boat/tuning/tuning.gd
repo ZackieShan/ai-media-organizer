@@ -491,6 +491,8 @@ extends Resource
 	"Puddle jumper", "Deck hand", "Bosun", "Skipper", "Captain", "Commodore", "Admiral of the gutter",
 ]
 @export var cred_rank_at: PackedInt32Array = PackedInt32Array([0, 30, 70, 120, 190, 280, 400])
+## A second thing some ranks let the kid raid the kitchen drawer for. Empty for nothing.
+@export var cred_rank_extras: Array[StringName] = [&"", &"candle", &"balloon", &"", &"tea_light", &"", &""]
 ## What each rank lets the kid raid the kitchen for, by its name in the parts. Empty for nothing.
 @export var cred_rank_gifts: Array[StringName] = [&"", &"tissue", &"ice_cube", &"sugar_cube", &"sponge", &"soap", &"foil_dish"]
 ## How likely a kid from the street is to hand over a part after a boat reaches the drain.
@@ -691,6 +693,35 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var melt_stir: float = 1.5
 ## How long a hull must be too soggy to float before it counts as sunk.
 @export_range(0.0, 10.0, 0.1, "suffix:s") var sink_delay: float = 1.5
+
+@export_group("Cups and floats")
+## A cup set mouth down keeps its air until the boat leans this far: 1 is
+## upright, 0 on its side. Glued shut against something, it never spills.
+@export_range(0.0, 1.0, 0.01) var air_spill_lean: float = 0.55
+
+
+@export_group("Candles and passengers")
+## How likely a candle is to go out in a second of the hardest rain, out in the open.
+@export_range(0.0, 2.0, 0.01, "suffix:/s") var flame_rain: float = 0.12
+## How much of the rain still reaches a candle with a sail or a parasol standing by it.
+@export_range(0.0, 1.0, 0.01) var flame_shelter: float = 0.15
+## How close a sail has to stand to keep the rain off.
+@export_range(0.005, 0.1, 0.001, "suffix:m") var flame_shelter_reach: float = 0.03
+## How likely spray is to put it out in a second, with the boat fully splashed.
+@export_range(0.0, 5.0, 0.05, "suffix:/s") var flame_splash: float = 0.5
+## How long after the boat is set down before anything can put its candles out.
+@export_range(0.0, 10.0, 0.1, "suffix:s") var flame_grace: float = 2.0
+## Wind faster than this at the flame starts to blow it out.
+@export_range(0.0, 10.0, 0.1, "suffix:m/s") var flame_wind_from: float = 2.2
+## How much likelier it is to go out each second, for every metre a second over that.
+@export_range(0.0, 2.0, 0.01) var flame_wind: float = 0.25
+## How much of the candle has to be under water to drown the flame.
+@export_range(0.1, 1.0, 0.01) var flame_dunk: float = 0.92
+## How far the boat can lean before the flame goes: 1 is upright, 0 on its side.
+@export_range(0.0, 1.0, 0.01) var flame_tip_over: float = 0.3
+## How much of a passenger's fare is paid for each one that reaches the drain. 1 pays it in full.
+@export_range(0.0, 3.0, 0.05) var fare_share: float = 1.0
+
 
 @export_group("Stranding")
 ## A hull moving slower than this may be stranded.

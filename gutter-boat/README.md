@@ -70,9 +70,12 @@ At the build bench:
 | Move over the cutting mat | A ghost of the part shows where it would go |
 | Press on the mat | Set one down |
 | Drag a part | Move it. It comes to the top of the pile, and is tied on afresh with whatever is picked |
-| Turn it, Turn it back, or the mouse wheel, or Q and E | Turn the part last touched an eighth of a turn |
+| Turn, or the mouse wheel, or Q and E | Turn the part last touched an eighth of a turn on the mat |
+| Roll, or R | Roll it a quarter turn about its own length: onto its side, then upside down, then onto its other side. A bottle cap rolled twice is mouth down |
+| Tip, or F | Tip it a quarter turn end over end: a twig tipped once stands on its end like a mast. With Turn and Roll, that is every way a part can lie |
+| Show me | Lay out a plan to copy: a raft, a cap boat, a float boat, a twin raft. Each part is a flat shape with its number, the next one yellow. Click the yellow shape and the part goes there. Press again for the next plan, and once more to put it away |
 | Put it back, or Delete, or drag it off the mat | Put it back in your pocket |
-| Turn left, Turn right, or the arrow keys | Turn the mat round to see the boat from another side |
+| Left, Right, or the arrow keys | Turn the mat round to see the boat from another side |
 | From the side | Tip the view down to look at the boat side on, and back |
 | Click a red outline | Put a new part where one was lost |
 | Space, or Launch | Put the boat in the water |
@@ -151,14 +154,14 @@ from one to the other. What is open is written in your player's book.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Our street | 40 m | 2.1% | Painted houses behind lawns | A bit of everything, on a gentle slope. The heap of leaves, the tire, the driveway, the storm drain |
 | 2 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top and there is an old tire. No cars fit, no leaf dam, no flowers |
-| 3 | The park road | 64 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
-| 4 | The hill | 52 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
+| 3 | The park road | 65 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
+| 4 | The hill | 53 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
 | 5 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
 | 6 | The school road | 47 m | 2.6% | Houses, at home time | A car every eight to sixteen seconds, twice as much junk as our street, and the things that happen lean toward what kids drop: balls, bottles, a flip flop, somebody else's paper boat. A leaf dam two thirds of the way down |
 | 7 | Under the side street | 35 m | 3.1% | Houses, and a side street that crosses the gutter | The gutter goes through a six metre concrete box under the crossing. It is dark in there, the rain and the wind stay out, the water is squeezed between two walls, and the roof is 20 cm up: a tall mast will not fit. The game follows the boat through from behind |
 | 8 | Stair street | 41 m | 8% | Houses on the steepest street in town | The street goes down in steps. Five 8 cm waterfalls six metres apart, each with a pool above it and white water at its foot, on a slope steeper than the hill |
 | 9 | The flood | 44 m | 1.9% | The main road, under water | Half as deep again as anywhere else in a downpour, with more running in off the road. A hydrant, a burst main, a hose and a big pipe add to it, the leaves dam it right across, and a car comes by every six to twelve seconds |
-| 10 | The storm of the year | 73 m | 4.5% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
+| 10 | The storm of the year | 73 m | 4.8% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
 
 A gutter is data: an entry under Gutters in the tuning resource, with a
 name, a path for the curb to follow, the tuning numbers that are different
@@ -224,8 +227,29 @@ of the cardboard.
 | Cork | 4 cm long | 3.6 g | Lots of float in a small space |
 | Leaf sail | 7 cm tall | 0.6 g | Catches your breath and the wind. Top heavy and weak |
 
+Any part can be set down six ways: as it comes, upside down, on either
+side, or stood on either end. Turn spins it on the mat, Roll and Tip
+change which way up it is, and the three together reach every way a
+thing can lie. A sail has to stand, so it only turns. How a part lies
+is how it floats: a twig stood on end is a mast that catches wind, a
+plank on its edge is a keel, and a bottle cap behaves differently each
+way up.
+
+| A bottle cap, walnut shell, jar lid or foil dish | What it does |
+| --- | --- |
+| Mouth up | A little hull. It carries a lot until a wave comes over the rim, then it fills |
+| Mouth down | Holds its air like a diving bell, and floats on it, until the boat leans far enough to let the air out |
+| On its edge | The water walks straight in |
+| Glued shut | Stuck mouth to mouth onto another cap with super glue, or with something glued over the mouth, the air cannot get out or the water in. It cannot fill, whichever way up the boat ends. Two caps glued rim to rim make a float. String does not seal: only glue is watertight |
+
+The bench says "Glued shut" when a part in hand is sealed, and the
+report counts it under "What you found out". The float boat plan under
+Show me builds three such floats and a deck across them.
+
 Parts that touch or cross are tied together, and a part set down later
-lies on top of the ones it crosses. What they are tied with is yours to
+lies on top of the ones it crosses. A part is tied to what it touches,
+and through anything as thin as a lolly stick, but not to the bottom of
+a stack it only sits on top of. What they are tied with is yours to
 choose, part by part, and every lashing adds its weight to the boat:
 
 | Tie with | Weight of one lashing | What it is like |
@@ -299,10 +323,10 @@ bench:
 
 | Rarity | Kinds | How they come |
 | --- | --- | --- |
-| Common | Twig, matchstick, lolly stick, bottle cap, leaf sail, paper, paper sail | A pocketful every day |
-| Common, from the kitchen | Tissue paper, ice cube, sugar cube, sponge, soap sliver, foil dish | A few every day, once your rank lets you raid the kitchen for them |
-| Uncommon | Cork, straw, crayon, pencil | Prizes, and the commonest finds |
-| Rare | Walnut shell, feather, jar lid, ping-pong ball | Prizes, and one find in ten or so |
+| Common | Twig, matchstick, lolly stick, bottle cap, leaf sail, paper, paper sail, army man | A pocketful every day (two army men) |
+| Common, from the kitchen | Tissue paper, ice cube, sugar cube, sponge, soap sliver, foil dish, birthday candle, balloon, tea light | A few every day, once your rank lets you raid the kitchen for them |
+| Uncommon | Cork, straw, crayon, pencil, marble, bark, snail, ladybird | Prizes, and the commonest finds |
+| Rare | Walnut shell, feather, jar lid, ping-pong ball, toy dinosaur, glow stick | Prizes, and one find in ten or so |
 | Super rare | Balsa plank, paper parasol | Prizes, and once in a long while a find |
 
 Each gutter has a prize, won the first time a boat you built reaches its
@@ -341,8 +365,9 @@ The front page asks who is playing the first time, and the Players page
 lets anyone add themselves or switch. Each player has a book of their
 own, one small file under `user://players/`, holding their street cred,
 which gutters they have opened and cleared and their best time on each,
-every part they own, the boat on their bench, their hall of fame, the
-gutter they made and which theme they like. It is written after every
+every part they own, their hall of fame, the gutter they made and which
+theme they like. The boat on the bench is not in the book: press Keep it
+to put a boat in the hall of fame, and it is there next time. It is written after every
 run and when the game closes.
 
 A boat that reaches the storm drain earns street cred: half a point for
@@ -355,10 +380,10 @@ says how much the run earned and how far off the next rank is.
 | Street cred | Rank | You may raid the kitchen for |
 | --- | --- | --- |
 | 0 | Puddle jumper | |
-| 30 | Deck hand | Tissue paper |
-| 70 | Bosun | Ice cubes |
+| 30 | Deck hand | Tissue paper, birthday candles |
+| 70 | Bosun | Ice cubes, a balloon |
 | 120 | Skipper | Sugar cubes |
-| 190 | Captain | A sponge |
+| 190 | Captain | A sponge, a tea light |
 | 280 | Commodore | Soap slivers |
 | 400 | Admiral of the gutter | Foil dishes |
 
@@ -382,6 +407,40 @@ it means, under "What you found out".
 | Foil dish | Floats, though foil is metal | Foil sinks as a ball but floats as a dish. Shape decides how much water it pushes aside |
 | Ping-pong ball | Holds up far more than it weighs | A ball full of air pushes aside far more water than it weighs |
 | Crayon | Nothing at all | Wax keeps water out |
+
+## Passengers and candles
+
+Some parts are along for the ride, and getting them there is worth
+street cred on top of what the voyage earns. A passenger pays its fare
+if it is still aboard when the boat reaches the storm drain. A candle
+pays if it is still alight. The report lists each one under "Passengers
+and candles": stayed aboard, went overboard, stayed alight, or stayed
+aboard but went out.
+
+| Part | Fare | What there is to find out |
+| --- | --- | --- |
+| Army man | 5 | Two come in your pocket from the first day. Standing up, he makes a boat top heavy: give him something wide to stand on |
+| Ladybird | 4 | Weighs next to nothing. The smallest raft will carry one |
+| Snail | 7 | Holds on with its foot |
+| Toy dinosaur | 10 | Heavy. A heavy passenger wants a big boat under it |
+| Birthday candle | 4 | Lit when the boat is set down. Rain, spray, a hard gust, a dunking or tipping over puts it out. A sail or parasol within a few centimetres is a roof and keeps most of the rain off, and nothing falls on it under the culvert. Lying down or upside down it is not lit at all |
+| Tea light | 6 | Floats in its own little dish, so it can be a boat by itself. It sits low, so the spray finds it sooner |
+
+By day a flame is a small bright teardrop. After dark, on the bottom
+road and in the storm of the year, and under the culvert, it lights the
+boat and the water round it. So does a glow stick, which pays nothing
+but cannot go out.
+
+Three more things to try:
+
+| Part | What it does | What the report says you found out |
+| --- | --- | --- |
+| Balloon | Let go at launch, it blows the boat along for four or five seconds and then it is spent | The air rushes out of the back and the boat goes the other way. Every push has a push back |
+| Marble | Sinks on its own. Low in a boat it is ballast | Glass is heavier than water. Low in a boat, its weight helps keep the boat upright |
+| Bark | A wide, light hull by itself | Bark is full of tiny pockets of air |
+
+The numbers are `fare`, `burns` and `jet` on the part, and the group
+Candles and passengers in the tuning resource.
 
 A part that melts or dissolves is cut loose from its lashings as it
 goes, so whatever it was holding together comes apart. These are
@@ -650,6 +709,26 @@ water surface is drawn straight from the simulation: its height, its slope,
 ripples that ride the real current, a cross-hatch of standing waves where it
 is shooting, and white water where it is breaking.
 
+### Photographed surfaces
+
+The road, the sidewalk, curb and gutter, the lawns, the culvert's
+concrete, the brick of the catch basin and the rusted iron of the drain
+are photographs of real surfaces: colour, a normal map for the fine
+bumps and a roughness map so that the wet shine breaks up the way it
+does on real tarmac and concrete. They are from Poly Haven and are CC0,
+public domain. `art/textures/LICENCE.md` lists each one and what it is
+on. `art/textures/textures.gd` hands them to the shaders.
+
+A photograph laid over a street repeats, and from a child's height the
+repeat shows. So each is sampled twice at different sizes and offsets
+and the two are blended by a slow noise, which hides the tile. Only the
+detail of the photograph is used, its colour divided by its own
+average, so the game's own colours for each surface (which change with
+the wet, the theme of the street and the time of day) are kept. The
+pictures are compressed for the graphics card on import and filtered
+at sixteen times anisotropy, because nearly everything is seen at a
+grazing angle.
+
 `art/blender/build_scene.py` builds the gutter in Blender at true size. It
 rendered the three looks the diorama was chosen from:
 
@@ -780,6 +859,16 @@ sentences in sentence case.
 
 A panel that draws itself redraws only when something it shows has
 changed, not every frame.
+
+The picture on each part's button at the bench is the part itself: the
+same model the boat is built from, rendered once into a small picture
+(`boat/part_icons.gd`), so a new part never needs an icon drawn for it
+and the picture cannot disagree with the thing.
+
+No two buttons or labels lie over one another on any page, and the
+side sheets at the bench shrink their buttons rather than reach the
+tray. This is checked at 16:9, 16:10, 4:3 and 21:9. A figure too long
+for its block on the report is set smaller to fit.
 
 ## Build order
 

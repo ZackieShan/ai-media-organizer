@@ -124,14 +124,20 @@ func _build() -> void:
 	var concrete: ShaderMaterial = ShaderMaterial.new()
 	concrete.shader = BRICK
 	concrete.set_shader_parameter(&"bricks", 0.0)
+	Textures.give(concrete, "grain", "concrete_wall_007")
+	concrete.set_shader_parameter(&"grain_size", 1.2)
+	concrete.set_shader_parameter(&"grain_mean", 0.226)
 	var brick: ShaderMaterial = ShaderMaterial.new()
 	brick.shader = BRICK
 	brick.set_shader_parameter(&"tide", _at(0.0, 0.3, -BASIN_WATER).y)
+	Textures.give(brick, "grain", "red_brick_03")
 	var iron: ShaderMaterial = ShaderMaterial.new()
 	iron.shader = IRON
+	Textures.give(iron, "grain", "rust_coarse_01")
 	var studded: ShaderMaterial = ShaderMaterial.new()
 	studded.shader = IRON
 	studded.set_shader_parameter(&"studs", 1.0)
+	Textures.give(studded, "grain", "rust_coarse_01")
 
 	# The lip the water pours over, the walls of the throat, and the roof
 	# over throat and basin: the underside of the sidewalk.

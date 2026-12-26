@@ -15,8 +15,9 @@ blow on the boat, or change the water's path by putting things in it.
 WHO IS PLAYING
   The first time, the game asks your name. Everyone who plays has a
   book of their own: street cred, the gutters they have opened, the
-  parts they own, the boat on their bench and their hall of fame.
-  It is saved after every run. The Players tile adds or switches.
+  parts they own and their hall of fame. It is saved after every run.
+  The Players tile adds or switches. The boat on the bench is not
+  saved: press "Keep it" to put it in your hall of fame.
 
 THE FRONT PAGE
   Sail            put the boat on your bench in the water
@@ -32,11 +33,19 @@ AT THE BENCH
   "Tie with" row              pick what it is tied or glued on with
   Press on the green mat      set the part down (a ghost shows where)
   Drag a part                 move it
-  Turn it / Turn it back      turn the part you last touched
-                              (also the mouse wheel, or Q and E)
+  Turn                        spin the part you last touched on the
+                              mat (also the mouse wheel, or Q and E)
+  Roll                        roll it onto its side, then upside down
+                              (also R)
+  Tip                         stand it on its end (also F)
+  Show me                     lay out a plan to copy: a raft, a cap
+                              boat, a float boat, a twin raft. Click
+                              the yellow shape to put the next part
+                              there. The very first time you play, the
+                              raft plan is already on the mat
   Put it back                 back in your pocket (also Delete, or
                               drag it off the mat)
-  Turn left / Turn right      turn the mat round (also arrows)
+  Left / Right                turn the mat round (also arrows)
   From the side               look at the boat side on
   Click a red outline         replace a part lost on the last run
   Launch, or Space            put the boat in the water
@@ -77,6 +86,24 @@ TRY IT AND SEE
   an ice cube, a sugar cube, a sponge, a sliver of soap, a foil dish.
   Put one on a boat and watch. The report says what happened to it
   and why.
+
+SIX WAYS UP, AND GLUE
+  Every part can lie six ways: as it comes, upside down, on either
+  side, or on either end. A twig on its end is a mast. A bottle cap
+  mouth up is a hull that can fill. Mouth down it holds its air until
+  the boat leans over. Glue one cap upside down onto another with
+  super glue and the air is shut in for good: that is a float, and it
+  cannot fill. String does not seal. Only glue does.
+
+PASSENGERS AND CANDLES
+  Army men (two in your pocket from the start), snails, ladybirds and
+  a toy dinosaur are passengers. Each one still aboard at the storm
+  drain pays a fare in street cred. A birthday candle or a tea light
+  pays if it is still alight. Rain, spray, wind and tipping over put
+  a flame out. A sail or a parasol beside it is a roof. After dark and
+  in the tunnel a flame lights the water round the boat.
+  Also new to try: a balloon (it blows the boat along for a few
+  seconds), a marble (ballast), bark (a hull), a glow stick.
 
 THE HALL OF FAME
   Every boat you keep floats in a puddle with its name over it.

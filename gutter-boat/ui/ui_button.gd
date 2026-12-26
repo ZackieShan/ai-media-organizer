@@ -29,6 +29,8 @@ var tall: float = Style.BUTTON_HEIGHT
 var font_size: int = Style.T_CONTROL
 ## Draws a picture at the left of the words: called with (canvas, box, colour).
 var picture: Callable = Callable()
+## True for a button that shares a row with others and should take as little room as it can.
+var narrow: bool = false
 ## A small second line under the words, such as how many are left.
 var caption: String = "":
 	set(value):
@@ -75,6 +77,9 @@ func _get_minimum_size() -> Vector2:
 		wide = maxf(wide, Style.sans(600.0).get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x)
 	if picture.is_valid():
 		wide += tall * 0.9
+	if narrow:
+		# One of several sharing a row: only as wide as its words.
+		return Vector2(wide + tall * 0.3, tall)
 	return Vector2(wide + tall * 0.9, tall)
 
 

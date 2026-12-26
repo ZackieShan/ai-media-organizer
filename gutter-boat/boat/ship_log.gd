@@ -14,6 +14,8 @@ const SWAMPED: StringName = &"swamped"
 const MELTED: StringName = &"melted"
 ## A part fell into a sodden clump.
 const CLUMPED: StringName = &"clumped"
+## A flame that went out.
+const SNUFFED: StringName = &"snuffed"
 
 var design: BoatDesign = null
 ## The lashings still holding.
@@ -36,6 +38,8 @@ var gone: PackedByteArray = PackedByteArray()
 var melted: PackedFloat32Array = PackedFloat32Array()
 ## True for each part that has fallen into a clump.
 var clumped: PackedByteArray = PackedByteArray()
+## 1 for each candle that is still alight.
+var lit: PackedByteArray = PackedByteArray()
 ## What happened, in order. Each is {part, what, distance, time, knock, by_water}.
 var events: Array[Dictionary] = []
 ## Seconds since launch.
@@ -61,6 +65,10 @@ func _init(from: BoatDesign) -> void:
 	gone.resize(from.count())
 	melted.resize(from.count())
 	clumped.resize(from.count())
+	lit.resize(from.count())
+	for index: int in from.count():
+		# A candle lying down or on its head is not alight.
+		lit[index] = 1 if from.kinds[index].burns and from.ways[index] == 0 else 0
 
 
 func note(part: int, what: StringName, at_distance: float, knock: float = 0.0, by_water: bool = true) -> void:
@@ -76,9 +84,9 @@ func what_is_left(lost: Array[Array]) -> BoatDesign:
 	var left: BoatDesign = BoatDesign.new()
 	for part: int in design.count():
 		if gone[part] != 0 or clumped[part] != 0:
-			lost.append([design.kinds[part], design.spots[part], design.turns[part]])
+			lost.append([design.kinds[part], design.spots[part], design.turns[part], design.ways[part]])
 			continue
-		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part])
+		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part], design.ways[part])
 		left.loose[index] = loose[part]
 	left.take_record(design)
 	return left

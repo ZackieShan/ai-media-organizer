@@ -39,11 +39,44 @@ static func build_design(design: BoatDesign) -> Node3D:
 	return root
 
 
-static func build(kind: BoatPart, variety: int = 0) -> Node3D:
+## The look of one part. [param lights] is true for a part on a boat in
+## the water, whose candle or glow stick should light what is round it.
+static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var looks: Array[ShaderMaterial] = []
 	root.set_meta(&"looks", looks)
 	match kind.shape:
+		BoatPart.Shape.STICK when kind.look == &"glow":
+			_build_glow_stick(root, kind, lights)
+		BoatPart.Shape.PLANK when kind.look == &"bark":
+			_add(root, bark_mesh(kind, variety, _stuff(looks, BARK, kind.color)))
+		BoatPart.Shape.CAP when kind.look == &"tealight":
+			_build_tea_light(root, looks, kind, lights)
+		BoatPart.Shape.CORK when kind.look == &"marble":
+			_build_marble(root, looks, kind)
+		BoatPart.Shape.CORK when kind.look == &"balloon":
+			# A party balloon, blown up small, with its knot at the back.
+			var rubber: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+			_blob(root, Vector3(kind.width, kind.height * 0.96, kind.length * 0.94), rubber)
+			_limb(root, Vector3(0.0, 0.0, kind.length * 0.46), Vector3(0.0, 0.0, kind.length * 0.53), 0.004, rubber, 0.0015)
+			_blob(root, Vector3(0.005, 0.005, 0.003), rubber, Vector3(0.0, 0.0, kind.length * 0.535))
+		BoatPart.Shape.FIGURE:
+			match kind.look:
+				&"candle":
+					_build_candle(root, looks, kind, lights)
+				&"soldier":
+					_build_soldier(root, looks, kind)
+				&"dinosaur":
+					_build_dinosaur(root, looks, kind)
+				&"snail":
+					_build_snail(root, looks, kind)
+				&"ladybird":
+					_build_ladybird(root, looks, kind)
+				_:
+					var block: BoxMesh = BoxMesh.new()
+					block.size = Vector3(kind.width, kind.height, kind.length)
+					block.material = _stuff(looks, PLASTIC, kind.color)
+					_add(root, block)
 		BoatPart.Shape.STICK:
 			if kind.look == &"straw":
 				# A drinking straw: a thin plastic tube with a stripe wound round it.
@@ -275,6 +308,251 @@ static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 			leaf.set_material(_stuff(looks, LEAF, kind.color))
 			_add(root, leaf.commit(), Basis.IDENTITY, Vector3(0.0, kind.height * 0.08, 0.0))
 	return root
+
+
+## A birthday candle: a thin stick of coloured wax with a pale stripe
+## wound up it, a wick, and a flame.
+static func _build_candle(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart, lights: bool) -> void:
+	var floor: float = -kind.height * 0.5
+	var wax: ShaderMaterial = _stuff(looks, WAX, kind.color)
+	var pale: ShaderMaterial = _stuff(looks, WAX, kind.color.lerp(Color.WHITE, 0.8))
+	var stick: CylinderMesh = _rod(kind.width * 0.5, kind.height * 0.82, wax)
+	stick.radial_segments = 16
+	_add(root, stick, Basis.IDENTITY, Vector3(0.0, floor + kind.height * 0.41, 0.0))
+	for band: int in 6:
+		var ring: CylinderMesh = _rod(kind.width * 0.5 + 0.00012, kind.height * 0.045, pale)
+		ring.radial_segments = 16
+		ring.cap_top = false
+		ring.cap_bottom = false
+		_add(root, ring, Basis.IDENTITY, Vector3(0.0, floor + kind.height * (0.09 + 0.125 * float(band)), 0.0))
+	_add(root, _rod(0.00035, kind.height * 0.05, _stuff(looks, MATCH, Color(0.05, 0.05, 0.05))), Basis.IDENTITY, Vector3(0.0, floor + kind.height * 0.845, 0.0))
+	var flame: Flame = Flame.new(0.011, lights)
+	flame.position = Vector3(0.0, floor + kind.height * 0.86, 0.0)
+	root.add_child(flame)
+
+
+## A tea light: a foil cup of white wax, a wick, and a flame.
+static func _build_tea_light(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart, lights: bool) -> void:
+	var half: float = kind.height * 0.5
+	var foil: ShaderMaterial = _stuff(looks, FOIL, Color(0.8, 0.81, 0.83))
+	var cup: CylinderMesh = _rod(kind.width * 0.5, kind.height, foil)
+	cup.radial_segments = 28
+	_add(root, cup)
+	var rim: TorusMesh = TorusMesh.new()
+	rim.outer_radius = kind.width * 0.5
+	rim.inner_radius = kind.width * 0.5 - 0.0012
+	rim.rings = 28
+	rim.ring_segments = 6
+	rim.material = foil
+	_add(root, rim, Basis.IDENTITY, Vector3(0.0, half, 0.0))
+	var wax: CylinderMesh = _rod(kind.width * 0.5 - 0.0009, 0.0006, _stuff(looks, WAX, kind.color))
+	wax.radial_segments = 28
+	_add(root, wax, Basis.IDENTITY, Vector3(0.0, half + 0.0001, 0.0))
+	_add(root, _rod(0.0004, 0.003, _stuff(looks, MATCH, Color(0.05, 0.05, 0.05))), Basis.IDENTITY, Vector3(0.0, half + 0.0015, 0.0))
+	var flame: Flame = Flame.new(0.012, lights)
+	flame.position = Vector3(0.0, half + 0.002, 0.0)
+	root.add_child(flame)
+
+
+## A glass marble with a twist of colour inside it.
+static func _build_marble(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart) -> void:
+	var twist: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+	for turn: int in 3:
+		_blob(
+			root, Vector3(kind.width * 0.62, kind.width * 0.1, kind.width * 0.3), twist, Vector3.ZERO,
+			Basis(Vector3(0.3, 1.0, 0.2).normalized(), float(turn) * PI / 3.0) * Basis(Vector3.RIGHT, 0.5),
+		)
+	var glass: StandardMaterial3D = StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.78, 0.92, 0.95, 0.3)
+	glass.roughness = 0.03
+	glass.metallic_specular = 1.0
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = kind.width * 0.5
+	ball.height = kind.width
+	ball.radial_segments = 28
+	ball.rings = 14
+	ball.material = glass
+	_add(root, ball)
+
+
+## A glow stick: a plastic tube that shines green by itself.
+static func _build_glow_stick(root: Node3D, kind: BoatPart, lights: bool) -> void:
+	var shine: StandardMaterial3D = StandardMaterial3D.new()
+	shine.albedo_color = kind.color
+	shine.emission_enabled = true
+	shine.emission = kind.color
+	shine.emission_energy_multiplier = 0.8
+	shine.roughness = 0.25
+	var tube: CylinderMesh = _rod(kind.width * 0.5, kind.length - kind.width, shine)
+	tube.radial_segments = 16
+	_add(root, tube, Basis(Vector3.RIGHT, PI * 0.5))
+	for end: float in [-1.0, 1.0]:
+		_blob(root, Vector3.ONE * kind.width, shine, Vector3(0.0, 0.0, end * (kind.length - kind.width) * 0.5))
+	if not lights:
+		return
+	var light: OmniLight3D = OmniLight3D.new()
+	light.light_color = kind.color
+	light.light_energy = 0.03
+	light.omni_range = 0.35
+	light.omni_attenuation = 1.6
+	light.shadow_enabled = false
+	light.position.y = kind.height
+	root.add_child(light)
+
+
+## A green plastic army man on his base, rifle across his chest.
+static func _build_soldier(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart) -> void:
+	var floor: float = -kind.height * 0.5
+	var tall: float = kind.height
+	var green: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+	var base: CylinderMesh = _rod(0.5, 0.0015, green)
+	base.radial_segments = 20
+	_add(root, base, Basis.from_scale(Vector3(kind.width, 1.0, kind.length * 1.1)), Vector3(0.0, floor + 0.00075, 0.0))
+	var hip: float = floor + tall * 0.44
+	_limb(root, Vector3(-0.0055, floor + 0.001, -0.003), Vector3(-0.003, hip, 0.0), 0.0026, green)
+	_limb(root, Vector3(0.0055, floor + 0.001, 0.003), Vector3(0.003, hip, 0.0), 0.0026, green)
+	_blob(root, Vector3(0.0105, 0.004, 0.006), green, Vector3(-0.0055, floor + 0.0028, -0.0045))
+	_blob(root, Vector3(0.0105, 0.004, 0.006), green, Vector3(0.0055, floor + 0.0028, 0.0015))
+	_blob(root, Vector3(0.0125, tall * 0.36, 0.0082), green, Vector3(0.0, floor + tall * 0.6, 0.0))
+	_blob(root, Vector3(0.0072, 0.0078, 0.0074), green, Vector3(0.0, floor + tall * 0.845, -0.0004))
+	_blob(root, Vector3(0.0102, 0.0056, 0.0108), green, Vector3(0.0, floor + tall * 0.895, 0.0))
+	var shoulder: float = floor + tall * 0.72
+	_limb(root, Vector3(0.0064, shoulder, 0.0), Vector3(0.0036, floor + tall * 0.58, -0.0062), 0.0019, green)
+	_limb(root, Vector3(-0.0064, shoulder, 0.0), Vector3(-0.002, floor + tall * 0.66, -0.0086), 0.0019, green)
+	_limb(root, Vector3(0.0048, floor + tall * 0.54, -0.003), Vector3(-0.0036, floor + tall * 0.74, -0.0135), 0.0011, green)
+
+
+## A plastic long-necked dinosaur.
+static func _build_dinosaur(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart) -> void:
+	var floor: float = -kind.height * 0.5
+	var tall: float = kind.height
+	var long: float = kind.length
+	var hide: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+	var belly: ShaderMaterial = _stuff(looks, PLASTIC, kind.color.lerp(Color(1.0, 0.95, 0.7), 0.45))
+	_blob(root, Vector3(kind.width * 0.95, tall * 0.42, long * 0.44), hide, Vector3(0.0, floor + tall * 0.5, long * 0.02))
+	_blob(root, Vector3(kind.width * 0.7, tall * 0.2, long * 0.36), belly, Vector3(0.0, floor + tall * 0.36, long * 0.02))
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			_limb(
+				root, Vector3(side * kind.width * 0.36, floor, end * long * 0.13 + long * 0.02),
+				Vector3(side * kind.width * 0.28, floor + tall * 0.45, end * long * 0.11 + long * 0.02), 0.0031, hide,
+			)
+	_limb(root, Vector3(0.0, floor + tall * 0.58, -long * 0.14), Vector3(0.0, floor + tall * 0.95, -long * 0.37), 0.0034, hide, 0.0022)
+	_blob(root, Vector3(0.006, 0.0052, 0.0098), hide, Vector3(0.0, floor + tall * 0.97, -long * 0.415))
+	_limb(root, Vector3(0.0, floor + tall * 0.52, long * 0.18), Vector3(0.0, floor + tall * 0.28, long * 0.5), 0.0042, hide, 0.0004)
+	var black: ShaderMaterial = _stuff(looks, PLASTIC, Color(0.03, 0.03, 0.03))
+	for side: float in [-1.0, 1.0]:
+		_blob(root, Vector3.ONE * 0.0013, black, Vector3(side * 0.0025, floor + tall * 1.0, -long * 0.43))
+
+
+## A garden snail: a coiled shell on a soft foot, eyes out on stalks.
+static func _build_snail(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart) -> void:
+	var floor: float = -kind.height * 0.5
+	var tall: float = kind.height
+	var long: float = kind.length
+	var soft: ShaderMaterial = _stuff(looks, SOAP, Color(0.6, 0.53, 0.4))
+	var shell: ShaderMaterial = _stuff(looks, WAX, kind.color)
+	var band: ShaderMaterial = _stuff(looks, WAX, kind.color.darkened(0.45))
+	_blob(root, Vector3(kind.width * 0.5, tall * 0.3, long), soft, Vector3(0.0, floor + tall * 0.15, 0.0))
+	_blob(root, Vector3(kind.width * 0.36, tall * 0.3, long * 0.3), soft, Vector3(0.0, floor + tall * 0.3, -long * 0.36))
+	var middle: Vector3 = Vector3(0.0, floor + tall * 0.56, long * 0.1)
+	_blob(root, Vector3(kind.width * 0.74, tall * 0.84, tall * 0.9), shell, middle)
+	# The coil shows as rings on both cheeks of the shell.
+	for step: int in 2:
+		var coil: TorusMesh = TorusMesh.new()
+		coil.outer_radius = tall * (0.4 - 0.17 * float(step))
+		coil.inner_radius = coil.outer_radius - tall * 0.07
+		coil.rings = 20
+		coil.ring_segments = 6
+		coil.material = band
+		_add(root, coil, Basis(Vector3.FORWARD, PI * 0.5) * Basis.from_scale(Vector3(1.0, kind.width * 0.8 / (tall * 0.14), 1.0)), middle)
+	for side: float in [-1.0, 1.0]:
+		var tip: Vector3 = Vector3(side * 0.003, floor + tall * 0.82, -long * 0.56)
+		_limb(root, Vector3(side * 0.0016, floor + tall * 0.4, -long * 0.45), tip, 0.00045, soft)
+		_blob(root, Vector3.ONE * 0.0012, _stuff(looks, PLASTIC, Color(0.04, 0.04, 0.04)), tip)
+
+
+## A ladybird: a red dome with black spots.
+static func _build_ladybird(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart) -> void:
+	var floor: float = -kind.height * 0.5
+	var red: ShaderMaterial = _stuff(looks, PLASTIC, kind.color)
+	var black: ShaderMaterial = _stuff(looks, PLASTIC, Color(0.03, 0.03, 0.03))
+	_blob(root, Vector3(kind.width, kind.height * 2.0, kind.length), red, Vector3(0.0, floor, kind.length * 0.06))
+	_blob(root, Vector3(kind.width * 0.58, kind.height * 1.1, kind.length * 0.34), black, Vector3(0.0, floor + kind.height * 0.1, -kind.length * 0.44))
+	for spot: Vector2 in [Vector2(0.27, -0.12), Vector2(-0.27, -0.12), Vector2(0.3, 0.24), Vector2(-0.3, 0.24), Vector2(0.0, 0.1), Vector2(0.0, 0.4)]:
+		var rise: float = sqrt(maxf(1.0 - pow(spot.x * 2.0, 2.0) - pow(spot.y * 2.0, 2.0), 0.0))
+		_blob(
+			root, Vector3(kind.width * 0.2, kind.height * 0.16, kind.width * 0.2), black,
+			Vector3(spot.x * kind.width, floor + kind.height * rise, spot.y * kind.length + kind.length * 0.06),
+		)
+
+
+## A chip of bark the shape of a boat: thick in the middle, tapered to both
+## ends, rough on top. No two are alike.
+static func bark_mesh(kind: BoatPart, variety: int, look: Material) -> ArrayMesh:
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = 77 + variety * 131
+	var sections: int = 14
+	var around: int = 12
+	var rings: Array[PackedVector3Array] = []
+	for section: int in sections + 1:
+		var along: float = float(section) / float(sections)
+		var taper: float = pow(maxf(1.0 - pow(absf(along * 2.0 - 1.0), 2.6), 0.0), 0.55)
+		var half: float = kind.width * 0.5 * taper * random.randf_range(0.88, 1.0)
+		var ring: PackedVector3Array = PackedVector3Array()
+		for step: int in around:
+			var angle: float = TAU * float(step) / float(around)
+			var high: float = sin(angle) * kind.height * 0.5 * sqrt(taper)
+			if high > 0.0:
+				# The top is ridged and furrowed.
+				high *= random.randf_range(0.6, 1.0)
+			ring.append(Vector3(cos(angle) * half, high, (along - 0.5) * kind.length))
+		rings.append(ring)
+	var chip: SurfaceTool = SurfaceTool.new()
+	chip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	chip.set_smooth_group(0)
+	for section: int in sections:
+		for step: int in around:
+			var next: int = (step + 1) % around
+			var a: Vector3 = rings[section][step]
+			var b: Vector3 = rings[section][next]
+			var c: Vector3 = rings[section + 1][step]
+			var d: Vector3 = rings[section + 1][next]
+			for corner: Vector3 in [a, b, c, b, d, c]:
+				chip.add_vertex(corner)
+	chip.generate_normals()
+	chip.set_material(look)
+	return chip.commit()
+
+
+## A ball, an egg or a bean: [param size] is how far across it is each way.
+static func _blob(root: Node3D, size: Vector3, look: Material, at: Vector3 = Vector3.ZERO, turned: Basis = Basis.IDENTITY) -> void:
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	ball.material = look
+	_add(root, ball, turned * Basis.from_scale(size), at)
+
+
+## A round limb from one point to another. [param tip] is its radius at the far end, if it tapers.
+static func _limb(root: Node3D, from: Vector3, to: Vector3, radius: float, look: Material, tip: float = -1.0) -> void:
+	var rod: CylinderMesh = _rod(radius, from.distance_to(to), look)
+	rod.radial_segments = 10
+	if tip >= 0.0:
+		rod.top_radius = tip
+	var up: Vector3 = (to - from).normalized()
+	var side: Vector3 = up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	_add(root, rod, Basis(side, up, side.cross(up)), (from + to) * 0.5)
+
+
+## Lights a part's candle flame, or puts it out.
+static func show_flame(part: Node3D, lit: bool) -> void:
+	var flame: Node3D = part.get_node_or_null(^"Flame") as Node3D
+	if flame != null:
+		flame.visible = lit
 
 
 ## A twig: not straight, not round, not the same thickness all along, with

@@ -8,6 +8,12 @@ extends Node3D
 ## place with two "course" numbers: distance along the gutter, and lateral
 ## offset from the curb face out toward the road.
 
+## The photographs the street's surface is made from, by the name each has in its shader.
+const STREET_PHOTOGRAPHS: Dictionary[String, String] = {
+	"tar_map": "asphalt_floor/diff", "tar_normal": "asphalt_floor/nor", "tar_arm": "asphalt_floor/arm",
+	"stone_map": "granular_concrete/diff", "stone_normal": "granular_concrete/nor", "stone_arm": "granular_concrete/arm",
+	"lawn_map": "leafy_grass/diff",
+}
 ## Spacing of the lookup table that turns a distance into a position.
 const FRAME_STEP: float = 0.1
 ## Size of the small facets the pothole is cut from.
@@ -276,6 +282,8 @@ func _build_mesh() -> void:
 
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = preload("res://street/street_surface.gdshader")
+	for map: String in ["tar_map", "tar_normal", "tar_arm", "stone_map", "stone_normal", "stone_arm", "lawn_map"]:
+		material.set_shader_parameter(map, Textures.map(STREET_PHOTOGRAPHS[map]))
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
 

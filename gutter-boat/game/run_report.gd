@@ -160,9 +160,16 @@ func _draw() -> void:
 		var stat_tint: int = Style.tint(index)
 		Style.draw_box(self, block, Style.pale(stat_tint), Style.RADIUS_SHEET)
 		Style.draw_label(self, block.position + Vector2(Style.SHEET_PAD, Style.SHEET_PAD + Style.T_LABEL * 0.8), stats[index][0] as String, Style.soft(stat_tint))
+		# A long figure is set smaller, so that it stays inside its own block.
+		var words: String = stats[index][1]
+		var room: float = stat_wide - Style.SHEET_PAD * 2.0
+		var figure_size: int = Style.T_FIGURE
+		var needs: float = figure.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, figure_size).x
+		if needs > room:
+			figure_size = int(floorf(float(figure_size) * room / needs))
 		draw_string(
-			figure, block.position + Vector2(Style.SHEET_PAD, STAT_HIGH - Style.SHEET_PAD * 0.8), stats[index][1] as String,
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_FIGURE, Style.INK_ON_PASTEL,
+			figure, block.position + Vector2(Style.SHEET_PAD, STAT_HIGH - Style.SHEET_PAD * 0.8), words,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, figure_size, Style.INK_ON_PASTEL,
 		)
 	var panels: Array[Rect2] = _panels()
 	for panel: Rect2 in panels:
@@ -269,6 +276,25 @@ func _write(ship: ShipLog) -> String:
 			told[part] = true
 			if not kind.lesson.is_empty() and not found_out.has(kind.lesson):
 				found_out.append(kind.lesson)
+		elif event["what"] == ShipLog.SNUFFED:
+			changed.append("    The %s went out at %.0f m, after %.0f s\n" % [kind.display_name.to_lower(), where, event["time"] as float])
+			if not kind.lesson.is_empty() and not found_out.has(kind.lesson):
+				found_out.append(kind.lesson)
+	# Who was aboard, and whether they still are.
+	var aboard: Array[String] = []
+	for part: int in design.count():
+		var rider: BoatPart = design.kinds[part]
+		if rider.fare <= 0.0:
+			continue
+		var called: String = rider.display_name.to_lower()
+		if ship.gone[part] != 0:
+			aboard.append("    The %s went overboard\n" % called)
+		elif rider.burns:
+			aboard.append("    The %s %s\n" % [called, "stayed alight" if ship.lit[part] != 0 else "stayed aboard, but went out"])
+		else:
+			aboard.append("    The %s stayed aboard\n" % called)
+			if not rider.lesson.is_empty() and not found_out.has(rider.lesson):
+				found_out.append(rider.lesson)
 	var gone_by_kind: Dictionary[BoatPart, int] = {}
 	var went_along: Dictionary[BoatPart, int] = {}
 	for part: int in design.count():
@@ -323,8 +349,16 @@ func _write(ship: ShipLog) -> String:
 		var worst: float = soaks.max()
 		text += "    %s soaked, up to %d%% heavier\n" % [_some(soaks.size(), kind), int(worst * kind.soak_gain * 100.0)]
 
+	# A cup glued shut is worth knowing about.
+	for part: int in design.count():
+		if ship.gone[part] == 0 and design.is_sealed(part, ship.holding):
+			var sealed: String = "Glue a cup shut and the air cannot get out or the water in. That is how a float works."
+			if not found_out.has(sealed):
+				found_out.append(sealed)
 	if not changed.is_empty():
 		text += "\n[Changed in the water]\n" + "".join(changed)
+	if not aboard.is_empty():
+		text += "\n[Passengers and candles]\n" + "".join(aboard)
 	for part: int in design.count():
 		var kind: BoatPart = design.kinds[part]
 		if kind.wicks and ship.soak[part] >= 0.5 and not kind.lesson.is_empty() and not found_out.has(kind.lesson):

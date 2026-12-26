@@ -160,9 +160,15 @@ func _ready() -> void:
 		show_title()
 	)
 	add_child(_maker)
-	_design = _design_kept if _design_kept != null else BoatDesign.starter(tuning)
+	# Someone who has never put a boat in the water starts with an empty mat
+	# and a plan to copy. Everyone else starts with a raft ready to go.
+	var player: Profile = Profile.current
+	var is_new: bool = _design_kept == null and player != null and not player.passing and player.voyages == 0
+	_design = _design_kept if _design_kept != null else (BoatDesign.new() if is_new else BoatDesign.starter(tuning))
 	_bench.spent = _spent_kept
 	_open_bench()
+	if is_new:
+		_bench.show_plan(0)
 	# The front page comes first, once. TITLE=0 in the environment skips
 	# it, for the command line checks.
 	if not _title_seen and OS.get_environment("TITLE") != "0":
@@ -345,6 +351,8 @@ func _become_gutter() -> void:
 		if crack != null and crack.index >= tuning.crack_distances.size():
 			remove_child(crack)
 			crack.free()
+	# A candle lights the water round it after dark, and hardly at all by day.
+	Flame.night = 1.0 if tuning.lamps_lit else 0.0
 	var culvert: Node = get_node_or_null(^"Culvert")
 	if culvert != null and tuning.culvert_length <= 0.0:
 		remove_child(culvert)
@@ -553,6 +561,8 @@ func _end_run(outcome: String) -> void:
 				_news = (_news + " Nothing of %s came back." % left.name).strip_edges()
 			else:
 				Profile.current.hall[_sailing_slot] = left.to_data(tuning)
+		# Nothing the game was saying is left showing through the report.
+		_hud.hush()
 		_report.show_run(
 			built.ship, outcome, _news, tuning.nudge_time_cost, _cred_won,
 			"Back to the puddle" if _sailing_slot >= 0 else "Back to the bench",
@@ -695,6 +705,27 @@ func _reward_voyage() -> PackedStringArray:
 		_cred_won = maxi(int(round(cred)) - ship.nudges * tuning.cred_nudge_cost, 1)
 		if first_time:
 			_cred_won += tuning.cred_first_clear
+		# Passengers pay their fare if they are still aboard, and candles if they are still alight.
+		var fares: int = 0
+		var riders: int = 0
+		var flames: int = 0
+		for part: int in ship.design.count():
+			var kind: BoatPart = ship.design.kinds[part]
+			if kind.fare <= 0.0 or ship.gone[part] != 0 or (kind.burns and ship.lit[part] == 0):
+				continue
+			fares += int(round(kind.fare * tuning.fare_share))
+			if kind.burns:
+				flames += 1
+			else:
+				riders += 1
+		if fares > 0:
+			_cred_won += fares
+			var who: String = "Your passenger got there" if riders == 1 else "Your passengers got there"
+			if riders == 0:
+				who = "Your candle was still alight" if flames == 1 else "Your candles were still alight"
+			elif flames > 0:
+				who += " with a candle alight"
+			told.append("%s. %d more street cred." % [who, fares])
 		var rank_before: int = Profile.rank_index(player.cred, tuning)
 		player.cred += _cred_won
 		ship.design.drains += 1
@@ -717,10 +748,14 @@ func _reward_voyage() -> PackedStringArray:
 		for rank: int in range(rank_before + 1, Profile.rank_index(player.cred, tuning) + 1):
 			told.append("You are %s %s now." % [Pocket.a(tuning.cred_ranks[rank]), _lower_first(tuning.cred_ranks[rank])])
 			# Each rank lets the kid raid the kitchen for something new to try.
-			var raid: BoatPart = tuning.parts.get(tuning.cred_rank_gifts[rank]) as BoatPart if rank < tuning.cred_rank_gifts.size() else null
-			if raid != null:
-				Pocket.give(raid)
-				told.append("You may raid the kitchen for %s now." % Pocket.some(raid, 2).trim_prefix("2 ").trim_prefix("sheets of "))
+			var raids: PackedStringArray = PackedStringArray()
+			for gifts: Array[StringName] in [tuning.cred_rank_gifts, tuning.cred_rank_extras]:
+				var raid: BoatPart = tuning.parts.get(gifts[rank]) as BoatPart if rank < gifts.size() else null
+				if raid != null:
+					Pocket.give(raid)
+					raids.append(Pocket.some(raid, 2).trim_prefix("2 ").trim_prefix("sheets of "))
+			if not raids.is_empty():
+				told.append("You may raid the kitchen for %s now." % " and ".join(raids))
 		# How far off the next rank is, when there is room to say so.
 		var to_go: int = player.to_next_rank(tuning)
 		if to_go > 0 and told.size() <= 1 and Profile.rank_index(player.cred, tuning) == rank_before:

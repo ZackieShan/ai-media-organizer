@@ -61,6 +61,12 @@ func say(words: String, seconds: float = 3.5) -> void:
 	_cheer_left = seconds
 
 
+## Stops saying whatever it was saying.
+func hush() -> void:
+	cheer = ""
+	_cheer_left = 0.0
+
+
 func _process(delta: float) -> void:
 	if boat != _followed:
 		_followed = boat

@@ -47,6 +47,49 @@ const VIEW_STEP: float = 45.0
 ## What is on the bench.
 ## How tall a button in the tray is, against a plain control.
 const TRAY_TALL: float = 1.25
+const PLAN_TINT: Color = Color(1.0, 1.0, 1.0, 0.3)
+const PLAN_NEXT: Color = Color(1.0, 0.9, 0.35, 0.95)
+## Boats to copy, for a first build or a new idea: what each is called, and
+## the parts to put down in order. Each part is its name in the tuning
+## resource, where it goes on the mat (across, then toward the front) and
+## how it is turned. All are made of what is in the pocket on the first day.
+const PLANS: Array[Dictionary] = [
+	{
+		"name": "a raft",
+		"parts": [
+			[&"twig", Vector2(-0.016, 0.0), 0.0], [&"twig", Vector2(-0.008, 0.0), 0.0], [&"twig", Vector2(0.0, 0.0), 0.0],
+			[&"twig", Vector2(0.008, 0.0), 0.0], [&"twig", Vector2(0.016, 0.0), 0.0],
+			[&"lolly_stick", Vector2(0.0, 0.028), PI * 0.5], [&"lolly_stick", Vector2(0.0, -0.028), PI * 0.5],
+			[&"leaf_sail", Vector2(0.0, 0.028), 0.0], [&"army_man", Vector2(0.0, -0.028), 0.0],
+		],
+	},
+	{
+		"name": "a cap boat",
+		"parts": [
+			[&"bottle_cap", Vector2(-0.02, 0.0), 0.0], [&"bottle_cap", Vector2(0.02, 0.0), 0.0],
+			[&"lolly_stick", Vector2(0.0, 0.0), PI * 0.5], [&"paper_sail", Vector2(0.0, 0.0), 0.0],
+		],
+	},
+	{
+		"name": "a float boat",
+		"parts": [
+			[&"bottle_cap", Vector2(-0.036, -0.022), 0.0], [&"bottle_cap", Vector2(-0.036, -0.022), 0.0, 1, &"super_glue"],
+			[&"bottle_cap", Vector2(0.036, -0.022), 0.0], [&"bottle_cap", Vector2(0.036, -0.022), 0.0, 1, &"super_glue"],
+			[&"bottle_cap", Vector2(0.0, 0.036), 0.0], [&"bottle_cap", Vector2(0.0, 0.036), 0.0, 1, &"super_glue"],
+			[&"lolly_stick", Vector2(0.0, -0.022), PI * 0.5, 0, &"super_glue"], [&"lolly_stick", Vector2(0.0, 0.008), 0.0, 0, &"super_glue"],
+			[&"paper_sail", Vector2(0.0, 0.036), 0.0], [&"army_man", Vector2(0.0, -0.022), 0.0],
+		],
+	},
+	{
+		"name": "a twin raft",
+		"parts": [
+			[&"twig", Vector2(-0.036, 0.0), 0.0], [&"twig", Vector2(-0.028, 0.0), 0.0],
+			[&"twig", Vector2(0.028, 0.0), 0.0], [&"twig", Vector2(0.036, 0.0), 0.0],
+			[&"lolly_stick", Vector2(0.0, 0.025), PI * 0.5], [&"lolly_stick", Vector2(0.0, -0.025), PI * 0.5],
+			[&"leaf_sail", Vector2(0.0, 0.025), 0.0], [&"army_man", Vector2(0.0, -0.025), 0.0],
+		],
+	},
+]
 
 var design: BoatDesign = BoatDesign.new()
 ## Parts lost for good today, by kind. They are gone from the pocket.
@@ -54,9 +97,19 @@ var spent: Dictionary[BoatPart, int] = {}
 
 ## Parts lost on the last run and not yet replaced: [kind, spot, turn] each.
 var _lost: Array[Array] = []
+## The parts of the plan being copied that are not down yet: each a kind, a spot and a turn.
+var _plan: Array[Array] = []
+## Which plan that is, how many parts it has, and what it makes. -1 for none.
+var _plan_index: int = -1
+var _plan_size: int = 0
+var _plan_button: UiButton = null
 var _is_open: bool = false
 var _tool: BoatPart = null
 var _tool_turn: float = 0.0
+## Which of the six ways up the next part goes down.
+var _tool_way: int = 0
+## What was picked to tie with when a plan was laid out: its steps use this unless they ask for glue.
+var _plan_usual: Binder = null
 ## What parts set down or picked up are tied on with.
 var _tie: Binder = null
 var _tie_tray: Dictionary[Binder, UiButton] = {}
@@ -112,6 +165,8 @@ func _ready() -> void:
 	add_child(_parts)
 
 	_camera = Camera3D.new()
+	# The bench is indoors: no rain falls across it.
+	_camera.add_to_group(Rain.UNDER_COVER)
 	_camera.fov = CAMERA_FOV
 	_camera.near = 0.02
 	add_child(_camera)
@@ -218,6 +273,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_turn_part(1.0)
 		KEY_Q:
 			_turn_part(-1.0)
+		KEY_R:
+			if not key.echo:
+				_tip_part(Vector3.BACK)
+		KEY_F:
+			if not key.echo:
+				_tip_part(Vector3.RIGHT)
 		KEY_LEFT:
 			_turn_view(-1.0)
 		KEY_RIGHT:
@@ -251,14 +312,25 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 		return
 	var spot: Vector2 = _spot_under(screen_position)
 	_held = -1
+	# The bright shape of a plan: put its part there.
+	if not _plan.is_empty():
+		var next_kind: BoatPart = _plan[0][0]
+		var shape: PackedVector2Array = next_kind.outline(0.007, _plan[0][3])
+		var set_at: Transform2D = Transform2D(-(_plan[0][2] as float), _plan[0][1] as Vector2)
+		if Geometry2D.is_point_in_polygon(set_at.affine_inverse() * spot, shape):
+			design.add(next_kind, _plan[0][1], _plan[0][2], _plan_tie(_plan[0]), _plan[0][3])
+			_picked = -1
+			_plan.remove_at(0)
+			_refresh()
+			return
 	# A lost part's outline: put a new one there.
 	for index: int in _lost.size():
 		var kind: BoatPart = _lost[index][0]
-		var outline: PackedVector2Array = kind.outline(0.003)
+		var outline: PackedVector2Array = kind.outline(0.003, _lost[index][3])
 		var place: Transform2D = Transform2D(-(_lost[index][2] as float), _lost[index][1] as Vector2)
 		if Geometry2D.is_point_in_polygon(place.affine_inverse() * spot, outline):
 			if left(kind) > 0:
-				_picked = design.add(kind, _lost[index][1], _lost[index][2], _tie)
+				_picked = design.add(kind, _lost[index][1], _lost[index][2], _tie, _lost[index][3])
 				_lost.remove_at(index)
 				_refresh()
 			return
@@ -270,7 +342,7 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 		_moved = false
 	elif _tool != null and _on_cardboard(spot) and left(_tool) > 0:
 		_grab = Vector2.ZERO
-		_held = design.add(_tool, _snapped(spot), _tool_turn, _tie)
+		_held = design.add(_tool, _snapped(spot), _tool_turn, _tie, _tool_way)
 		_picked = _held
 		_moved = true
 	else:
@@ -304,13 +376,32 @@ func _on_pointer_released(_screen_position: Vector2) -> void:
 func _turn_part(steps: float) -> void:
 	var by: float = deg_to_rad(tuning.bench_turn) * steps
 	if _picked >= 0 and _picked < design.count():
-		design.turns[_picked] = fposmod(design.turns[_picked] + by, PI)
+		design.turns[_picked] = fposmod(design.turns[_picked] + by, TAU)
 		design.settle()
 		if design.kinds[_picked] == _tool:
 			_tool_turn = design.turns[_picked]
 		_refresh()
 	else:
-		_tool_turn = fposmod(_tool_turn + by, PI)
+		_tool_turn = fposmod(_tool_turn + by, TAU)
+
+
+## Rolls the part in hand a quarter turn about its own length, or tips it
+## a quarter turn end over end. With nothing in hand, the next part put
+## down goes down that way. A sail has to stand up, so it does neither.
+func _tip_part(about: Vector3) -> void:
+	if _picked >= 0 and _picked < design.count():
+		if design.kinds[_picked].shape == BoatPart.Shape.SAIL:
+			return
+		design.tip(_picked, about)
+		if design.kinds[_picked] == _tool:
+			_tool_turn = design.turns[_picked]
+			_tool_way = design.ways[_picked]
+		_refresh()
+	elif _tool != null and _tool.shape != BoatPart.Shape.SAIL:
+		var sits: Array = BoatPart.way_up_of(Basis(Vector3.UP, -_tool_turn) * BoatPart.WAYS_UP[_tool_way] * Basis(about, PI * 0.5))
+		_tool_way = sits[0]
+		_tool_turn = sits[1]
+		_refresh()
 
 
 ## Puts the part in hand back in the pocket.
@@ -376,7 +467,9 @@ func _move_ghost() -> void:
 		add_child(_ghost)
 	var at: Vector2 = _snapped(spot)
 	_ghost.visible = true
-	_ghost.transform = Transform3D(Basis(Vector3.UP, -_tool_turn), Vector3(at.x, _tool.height * 0.5 + 0.002, -at.y))
+	_ghost.transform = Transform3D(
+		Basis(Vector3.UP, -_tool_turn) * BoatPart.WAYS_UP[_tool_way], Vector3(at.x, _tool.extent(_tool_way).y * 0.5 + 0.002, -at.y)
+	)
 
 
 ## Shows the design as it now stands.
@@ -403,10 +496,16 @@ func _refresh() -> void:
 		var kind: BoatPart = gone[0]
 		var ghost: Node3D = PartLook.build(kind)
 		var spot: Vector2 = gone[1]
-		ghost.transform = Transform3D(Basis(Vector3.UP, -(gone[2] as float)), Vector3(spot.x, 0.001, -spot.y))
+		ghost.transform = Transform3D(
+			Basis(Vector3.UP, -(gone[2] as float)) * BoatPart.WAYS_UP[gone[3] as int], Vector3(spot.x, 0.001, -spot.y)
+		)
 		ghost.scale = Vector3(1.0, 0.08, 1.0)
 		PartLook.tint(ghost, LOST_TINT, 0.9)
 		_parts.add_child(ghost)
+	# The plan being copied: a flat shape for every part still to go, the
+	# next one bright, each with its number.
+	for index: int in _plan.size():
+		_parts.add_child(_plan_shape(_plan[index], _plan_size - _plan.size() + index + 1, index == 0))
 
 	for kind: BoatPart in _tray:
 		_tray[kind].caption = "%d left" % left(kind)
@@ -417,8 +516,9 @@ func _refresh() -> void:
 	for tie: Binder in _tie_tray:
 		_tie_tray[tie].caption = "%d left" % (tie.supply - design.used_tie(tie))
 	var in_hand: bool = _picked >= 0 and _picked < design.count()
+	var stands: bool = (design.kinds[_picked] if in_hand else _tool) != null and (design.kinds[_picked] if in_hand else _tool).shape == BoatPart.Shape.SAIL
 	for button: UiButton in _part_buttons:
-		button.disabled = not in_hand and button.text == "Put it back"
+		button.disabled = (not in_hand and button.text == "Put it back") or (stands and (button.text == "Roll" or button.text == "Tip"))
 		button.queue_redraw()
 	_launch.disabled = design.count() == 0
 	_keep.disabled = design.count() == 0 or Profile.current.hall.size() >= tuning.hall_room
@@ -441,18 +541,35 @@ func _refresh() -> void:
 	_canvas.stats = "%d parts, %d ties, %.1f g. Afloat it can carry %.1f g." % [
 		design.count(), design.lashings.size(), design.weight() * 1000.0, design.carries() * 1000.0,
 	]
-	if not _lost.is_empty():
+	if _plan_button != null:
+		var next_plan: int = (_plan_index + 1) % (PLANS.size() + 1)
+		_plan_button.caption = "No plan" if next_plan == PLANS.size() else (PLANS[next_plan]["name"] as String).left(1).to_upper() + (PLANS[next_plan]["name"] as String).substr(1)
+		_plan_button.disabled = design.count() > 0 and _plan_index < 0
+	if not _plan.is_empty() and _held < 0:
+		var wanted: String = (_plan[0][0] as BoatPart).display_name.to_lower()
+		var how: String = "put %s %s there" % [Pocket.a(wanted), wanted]
+		if (_plan[0][3] as int) == BoatPart.UPSIDE_DOWN and _plan[0][4] != &"":
+			how = "glue %s %s on upside down. Glue shuts the air in" % [Pocket.a(wanted), wanted]
+		_canvas.hint = "Step %d of %d. Click the yellow shape to %s." % [_plan_size - _plan.size() + 1, _plan_size, how]
+	elif _plan_index >= 0 and _plan.is_empty() and _held < 0 and not in_hand:
+		_canvas.hint = "That is %s. Press Launch to sail it, or add something of your own." % PLANS[_plan_index]["name"]
+	elif not _lost.is_empty():
 		_canvas.hint = "%d lost on the last run. Click a red outline to put a new one there." % _lost.size()
 	elif design.loose.count(1) > 0:
 		_canvas.hint = "Yellow parts are loose. Pick one up and put it down to tie it again."
 	elif _held >= 0:
 		_canvas.hint = "Let go to put it down. Off the mat, it goes back in your pocket."
+	elif in_hand and design.is_sealed(_picked):
+		_canvas.hint = "Glued shut. No water can get in, so this one cannot fill."
+	elif in_hand and design.kinds[_picked].swamps and design.ways[_picked] == BoatPart.UPSIDE_DOWN:
+		_canvas.hint = "Mouth down, it holds its air. Glue it onto another cap to seal it."
 	elif in_hand:
-		_canvas.hint = "Drag it to move it. Turn it with the Turn buttons or the mouse wheel."
+		_canvas.hint = "Drag it to move it. Turn, Roll and Tip set it down a different way."
 	elif design.count() == 0:
 		_canvas.hint = "Pick a part at the bottom. Then click on the green mat."
 	elif _tool != null and left(_tool) > 0:
-		_canvas.hint = "Click on the mat to put a %s down." % _tool.display_name.to_lower()
+		var called: String = _tool.display_name.to_lower()
+		_canvas.hint = "Click on the mat to put %s %s down." % [Pocket.a(called), called]
 		# Something that will not stay as it is once it is wet. Finding out how is the fun.
 		if _tool.wicks or _tool.clumps or _tool.melt_rate > 0.0 or _tool.push > 0.0:
 			_canvas.hint += " What will the water do to it?"
@@ -510,10 +627,10 @@ func _build_tray() -> void:
 	_canvas.add_part(&"club", club)
 
 	# Left: the turntable, and the part in hand.
-	var turn_left: UiButton = _big("Turn left")
+	var turn_left: UiButton = _big("Left")
 	turn_left.pressed.connect(_turn_view.bind(-1.0))
 	_canvas.add_part(&"look_left", turn_left)
-	var turn_right: UiButton = _big("Turn right")
+	var turn_right: UiButton = _big("Right")
 	turn_right.pressed.connect(_turn_view.bind(1.0))
 	_canvas.add_part(&"look_right", turn_right)
 	_side = _big("From the side")
@@ -521,16 +638,19 @@ func _build_tray() -> void:
 	_side.tint = 3
 	_side.pressed.connect(_toggle_side)
 	_canvas.add_part(&"look_side", _side)
-	var turn_it: UiButton = _big("Turn it")
+	var turn_it: UiButton = _big("Turn")
 	turn_it.pressed.connect(_turn_part.bind(1.0))
 	_canvas.add_part(&"part_turn", turn_it)
-	var turn_back: UiButton = _big("Turn it back")
-	turn_back.pressed.connect(_turn_part.bind(-1.0))
-	_canvas.add_part(&"part_back", turn_back)
+	var roll_it: UiButton = _big("Roll")
+	roll_it.pressed.connect(_tip_part.bind(Vector3.BACK))
+	_canvas.add_part(&"part_roll", roll_it)
+	var tip_it: UiButton = _big("Tip")
+	tip_it.pressed.connect(_tip_part.bind(Vector3.RIGHT))
+	_canvas.add_part(&"part_tip", tip_it)
 	var put_back: UiButton = _big("Put it back")
 	put_back.pressed.connect(_put_back)
 	_canvas.add_part(&"part_away", put_back)
-	_part_buttons = [turn_it, turn_back, put_back]
+	_part_buttons = [turn_it, roll_it, tip_it, put_back]
 
 	# Right: launch, what to tie with, and the rest.
 	_launch = UiButton.new("Launch", true)
@@ -569,6 +689,11 @@ func _build_tray() -> void:
 	var sweep: UiButton = _big("Start again")
 	sweep.pressed.connect(_clear)
 	_canvas.add_part(&"clear", sweep)
+	_plan_button = _big("Show me")
+	_plan_button.tint = 3
+	_plan_button.caption = "A raft"
+	_plan_button.pressed.connect(func() -> void: show_plan(_plan_index + 1))
+	_canvas.add_part(&"plan", _plan_button)
 	# For when there are more kinds of part than the tray shows at once.
 	var more_parts: UiButton = UiButton.new("More parts")
 	more_parts.tall = Style.CONTROL_HEIGHT * TRAY_TALL
@@ -628,31 +753,17 @@ func _fill_tray() -> void:
 	_canvas.lay_out()
 
 
-## A flat picture of a kind of part, for its button: its shape seen from
-## above, or from the side for a sail.
+## The picture of a kind of part on its button: the part itself, as it
+## looks on the mat. Greyed when there are none left.
 func _draw_part(canvas: CanvasItem, box: Rect2, ink: Color, kind: BoatPart) -> void:
-	var middle: Vector2 = box.get_center()
-	var reach: float = box.size.x * 0.5
-	match kind.shape:
-		BoatPart.Shape.CAP:
-			canvas.draw_circle(middle, reach * 0.8, ink)
-			canvas.draw_circle(middle, reach * 0.5, Style.paper() if ink != Style.muted() else Style.line())
-		BoatPart.Shape.SAIL:
-			canvas.draw_line(middle + Vector2(-reach * 0.3, reach * 0.9), middle + Vector2(-reach * 0.3, -reach * 0.9), ink, reach * 0.16)
-			canvas.draw_colored_polygon(PackedVector2Array([
-				middle + Vector2(-reach * 0.15, -reach * 0.85), middle + Vector2(reach * 0.85, reach * 0.45),
-				middle + Vector2(-reach * 0.15, reach * 0.45),
-			]), ink)
-		_:
-			# Something long, lying down: as thick for its length as it is, but never a hair.
-			var thick: float = clampf(kind.width / kind.length, 0.09, 0.62) * reach * 2.0
-			var long: float = reach * (1.9 if kind.length > 0.06 else 1.3)
-			Style.draw_box(canvas, Rect2(middle - Vector2(long, thick) * 0.5, Vector2(long, thick)), ink, thick * 0.5)
+	var bigger: Rect2 = box.grow(box.size.x * 0.22)
+	canvas.draw_texture_rect(PartIcons.of(kind), bigger, false, Color(1.0, 1.0, 1.0, 0.35 if ink == Style.muted() else 1.0))
 
 
 func _pick(kind: BoatPart) -> void:
 	_tool = kind
 	_tool_turn = 0.0
+	_tool_way = 0
 	_picked = -1
 	_refresh()
 
@@ -696,8 +807,89 @@ func _kept_names() -> PackedStringArray:
 func _clear() -> void:
 	design.clear()
 	_lost.clear()
+	_plan.clear()
+	_plan_index = -1
 	_picked = -1
 	_refresh()
+
+
+## Lays a plan out on the mat for the kid to copy: a shape for every part,
+## to be clicked in order. Clears the mat first. Past the last plan, it
+## puts the plans away.
+func show_plan(index: int) -> void:
+	_clear()
+	if index < 0 or index >= PLANS.size():
+		return
+	_plan_index = index
+	# Glue is precious: only the steps that ask for it use it.
+	_plan_usual = _tie if _tie != null and not _tie.seals else tuning.binder(&"butcher_twine")
+	for step: Array in PLANS[index]["parts"]:
+		var kind: BoatPart = tuning.part(step[0])
+		if kind != null and left(kind) - _planned(kind) > 0:
+			_plan.append([kind, step[1], step[2], step[3] if step.size() > 3 else 0, step[4] if step.size() > 4 else &""])
+	_plan_size = _plan.size()
+	_refresh()
+
+
+## What a step of the plan is stuck on with: what it asks for, picked on
+## the tie row as well, or else whatever is picked there.
+func _plan_tie(step: Array) -> Binder:
+	var asked: Binder = tuning.binder(step[4]) if step[4] != &"" else _plan_usual
+	if asked == null or design.used_tie(asked) >= asked.supply:
+		return _tie
+	_tie = asked
+	_tie_tray[asked].button_pressed = true
+	return asked
+
+
+## How many of a kind the plan on the mat still asks for.
+func _planned(kind: BoatPart) -> int:
+	var count: int = 0
+	for step: Array in _plan:
+		if step[0] == kind:
+			count += 1
+	return count
+
+
+## The flat shape of one part of a plan, lying on the mat with its number on it.
+func _plan_shape(step: Array, number: int, is_next: bool) -> Node3D:
+	var kind: BoatPart = step[0]
+	var spot: Vector2 = step[1]
+	var outline: PackedVector2Array = kind.outline(0.0012 if is_next else 0.0, step[3])
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = PLAN_NEXT if is_next else PLAN_TINT
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The next shape shows through whatever is already down, so it is never lost under the pile.
+	paint.no_depth_test = is_next
+	paint.render_priority = 2 if is_next else 0
+	var flat: SurfaceTool = SurfaceTool.new()
+	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: int in range(1, outline.size() - 1):
+		for point: Vector2 in [outline[0], outline[corner], outline[corner + 1]]:
+			flat.add_vertex(Vector3(point.x, 0.0, -point.y))
+	flat.set_material(paint)
+	var shape: MeshInstance3D = MeshInstance3D.new()
+	shape.mesh = flat.commit()
+	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Later steps lie a hair lower, so the next one is always on top.
+	var root: Node3D = Node3D.new()
+	root.transform = Transform3D(Basis(Vector3.UP, -(step[2] as float)), Vector3(spot.x, 0.0006 + (0.0006 if is_next else 0.0), -spot.y))
+	root.add_child(shape)
+	if is_next:
+		var word: Label3D = Label3D.new()
+		word.text = str(number)
+		word.font = Style.sans(700.0)
+		word.font_size = 96
+		word.pixel_size = 0.00013
+		word.modulate = Color(0.1, 0.1, 0.1)
+		word.outline_size = 0
+		word.no_depth_test = true
+		word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		word.position = Vector3(0.0, 0.012, 0.0)
+		root.add_child(word)
+	return root
 
 
 func _big(words: String) -> UiButton:
@@ -730,6 +922,10 @@ class BenchCanvas:
 	var tray_page: int = 0
 	var pager: UiButton = null
 	var _laid_for: String = ""
+	var _laid_size: Vector2 = Vector2.ZERO
+	## How much shorter than full size the buttons on the side sheets are, to fit above the tray.
+	var _squash: float = 1.0
+	var _full_tall: Dictionary[StringName, float] = {}
 
 	var _parts: Dictionary[StringName, UiButton] = {}
 	var _blocks: Array[Control] = []
@@ -794,7 +990,16 @@ class BenchCanvas:
 	func lay_out() -> void:
 		if _parts.is_empty() or size.x <= 0.0:
 			return
+		if _tray_words() != _laid_for or size != _laid_size:
+			# Start from full sized buttons whenever what has to fit has changed.
+			_squash = 1.0
+		_laid_size = size
 		_laid_for = _tray_words()
+		for id: StringName in _parts:
+			if not _full_tall.has(id):
+				_full_tall[id] = _parts[id].tall
+			_parts[id].tall = (_full_tall[id] as float) * (1.0 if id == &"club" else _squash)
+			_parts[id].update_minimum_size()
 		var pad: float = Style.SHEET_PAD
 		var label_high: float = Style.T_LABEL * 1.6
 		_labels.clear()
@@ -844,14 +1049,20 @@ class BenchCanvas:
 		var top: float = MARGIN + TOP_HIGH + Style.GRID_GAP
 		var inner: float = SIDE_WIDE - pad * 2.0
 		var at: Vector2 = Vector2(MARGIN + pad, top + pad)
-		_labels["Look"] = at
+		_labels["Turn the mat"] = at
 		at.y += label_high
-		at = _stack(at, inner, [&"look_left", &"look_right", &"look_side"])
+		at = _row(at, inner, [&"look_left", &"look_right"])
+		at = _stack(at, inner, [&"look_side"])
 		at.y += ROW_GAP
 		_labels["This part"] = at
 		at.y += label_high
-		at = _stack(at, inner, [&"part_turn", &"part_back", &"part_away"])
-		_left = Rect2(MARGIN, top, SIDE_WIDE, at.y - top + pad - ROW_GAP)
+		at = _row(at, inner, [&"part_turn", &"part_roll", &"part_tip"])
+		at = _stack(at, inner, [&"part_away"])
+		at.y += ROW_GAP
+		_labels["Whole boat"] = at
+		at.y += label_high
+		at = _stack(at, inner, [&"plan", &"clear"])
+		_left = Rect2(MARGIN, top, SIDE_WIDE, at.y - top + pad - ROW_GAP * _squash)
 		# The right sheet: launch, what to tie with, and the rest.
 		var right: float = size.x - MARGIN - SIDE_WIDE
 		at = Vector2(right + pad, top + pad)
@@ -864,8 +1075,16 @@ class BenchCanvas:
 			tie_ids.append(StringName("tie_%d" % index))
 		at = _stack(at, inner, tie_ids)
 		at.y += ROW_GAP
-		at = _stack(at, inner, [&"paper", &"clear"])
-		_right = Rect2(right, top, SIDE_WIDE, at.y - top + pad - ROW_GAP)
+		at = _stack(at, inner, [&"paper"])
+		_right = Rect2(right, top, SIDE_WIDE, at.y - top + pad - ROW_GAP * _squash)
+		# Neither sheet may reach down onto the tray. If one would, every
+		# button on the sheets is made a little shorter and they are laid out again.
+		var floor: float = _bottom.position.y - Style.GRID_GAP
+		var deepest: float = maxf(_left.end.y, _right.end.y)
+		if deepest > floor and _squash > 0.62:
+			_squash = maxf(_squash * (floor - top) / (deepest - top) - 0.01, 0.62)
+			lay_out()
+			return
 		var sheets: Array[Rect2] = [_left, _right, _bottom]
 		for index: int in _blocks.size():
 			_blocks[index].position = sheets[index].position
@@ -887,6 +1106,21 @@ class BenchCanvas:
 			used += pick.size.x + Style.CHIP_GAP
 		return rows
 
+	## Puts buttons side by side in one row, sharing the width, and says where the next thing goes.
+	func _row(from: Vector2, wide: float, ids: Array) -> Vector2:
+		var gap: float = Style.CHIP_GAP * 0.6
+		var each: float = (wide - gap * float(ids.size() - 1)) / float(ids.size())
+		var high: float = 0.0
+		for place: int in ids.size():
+			var button: UiButton = _parts[ids[place]]
+			button.custom_minimum_size.x = 0.0
+			button.narrow = true
+			button.update_minimum_size()
+			button.size = Vector2(each, button.get_combined_minimum_size().y)
+			button.position = from + Vector2(float(place) * (each + gap), 0.0)
+			high = button.size.y
+		return from + Vector2(0.0, high + ROW_GAP * _squash)
+
 	## Puts buttons one under the next, each the full width, and says where the next thing goes.
 	func _stack(from: Vector2, wide: float, ids: Array) -> Vector2:
 		var at: Vector2 = from
@@ -894,7 +1128,7 @@ class BenchCanvas:
 			var button: UiButton = _parts[id]
 			button.size = Vector2(wide, button.get_combined_minimum_size().y)
 			button.position = at
-			at.y += button.size.y + ROW_GAP
+			at.y += button.size.y + ROW_GAP * _squash
 		return at
 
 	func _draw() -> void:

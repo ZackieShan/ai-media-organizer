@@ -17,12 +17,28 @@ enum Shape {
 	CORK,
 	## Something thin standing up on a short mast: a leaf for a sail.
 	SAIL,
+	## Something that stands on its own feet: a toy soldier, a candle.
+	FIGURE,
 }
 
 ## How hard a kind of part is to come by.
 enum Rarity { COMMON, UNCOMMON, RARE, SUPER_RARE }
 
 const RARITY_WORDS: Array[String] = ["Common", "Uncommon", "Rare", "Super rare"]
+
+## The six ways a part can be set down: as it comes, upside down, rolled
+## onto either side, and stood on either end. Each is how the part is
+## turned from the way it comes.
+const WAYS_UP: Array[Basis] = [
+	Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0)),
+	Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, 1.0)),
+	Basis(Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)),
+	Basis(Vector3(0.0, -1.0, 0.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)),
+	Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, -1.0, 0.0)),
+	Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0)),
+]
+## Which of those is upside down.
+const UPSIDE_DOWN: int = 1
 
 ## Name shown on the build bench and in the report.
 @export var display_name: String = "Part"
@@ -86,8 +102,19 @@ const RARITY_WORDS: Array[String] = ["Common", "Uncommon", "Rare", "Super rare"]
 ## How hard it drives the boat along while it lasts, in newtons: a sliver
 ## of soap, spreading on the water behind it.
 @export_range(0.0, 0.05, 0.0001, "suffix:N") var push: float = 0.0
+## It pushes by letting its air out, in the water or out of it: a balloon.
+@export var jet: bool = false
 ## One thing a kid can learn from it, said on the bench and in the report.
 @export_multiline var lesson: String = ""
+
+
+@export_group("Riders and flames")
+## Street cred for getting it to the storm drain still aboard: a passenger.
+## Something that burns pays only if it is still alight.
+@export_range(0.0, 30.0, 0.5) var fare: float = 0.0
+## It is alight when the boat is launched: a candle. Rain, spray, wind
+## and a dunking put it out.
+@export var burns: bool = false
 
 
 ## True for a kind that comes by the pocketful every day, and is not counted one by one.
@@ -113,11 +140,32 @@ func displaced(flooded: bool, left: float = 1.0, clumped: bool = false) -> float
 	return displaces * 0.000001 * left
 
 
-## Its outline lying on the bench, around its own middle, before it is turned.
-func outline(grow: float = 0.0) -> PackedVector2Array:
-	var half_width: float = width * 0.5 + grow
-	var half_length: float = length * 0.5 + grow
-	if shape == Shape.CAP:
+## How far across, how tall and how long it is, set down one of the six ways.
+func extent(way_up: int = 0) -> Vector3:
+	if way_up >= 4:
+		return Vector3(width, length, height)
+	if way_up >= 2:
+		return Vector3(height, width, length)
+	return Vector3(width, height, length)
+
+
+## Splits the way a part sits into which of the six ways up it is and how
+## far it is turned on the bench. Returns the two as [way up, turn].
+static func way_up_of(sits: Basis) -> Array:
+	for way: int in WAYS_UP.size():
+		var rest: Basis = sits * WAYS_UP[way].inverse()
+		if rest.y.dot(Vector3.UP) > 0.99:
+			return [way, atan2(rest.x.z, rest.x.x)]
+	return [0, 0.0]
+
+
+## Its outline on the bench, around its own middle, before it is turned,
+## set down one of the six ways.
+func outline(grow: float = 0.0, way_up: int = 0) -> PackedVector2Array:
+	var size: Vector3 = extent(way_up)
+	var half_width: float = size.x * 0.5 + grow
+	var half_length: float = size.z * 0.5 + grow
+	if shape == Shape.CAP and way_up < 2:
 		var round_outline: PackedVector2Array = PackedVector2Array()
 		for corner: int in 10:
 			var angle: float = TAU * float(corner) / 10.0

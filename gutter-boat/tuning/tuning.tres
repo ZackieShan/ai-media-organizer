@@ -98,6 +98,218 @@ soak_rate = 0.0
 _data = [Vector2(0, 0.3), 1.4285713, 1.4285713, 0, 0, Vector2(0.14, 0.5), 1.8055555, 1.8055555, 0, 0, Vector2(0.36, 0.95), 1.3888888, 1.3888888, 0, 0, Vector2(0.5, 1), -0.4999999, -0.4999999, 0, 0, Vector2(0.66, 0.8), -1.8888888, -1.8888888, 0, 0, Vector2(0.86, 0.32), -2.3529413, -2.3529413, 0, 0, Vector2(1, 0), -2.2857144, -2.2857144, 0, 0]
 point_count = 7
 
+[sub_resource type="Resource" id="Part_army_man"]
+script = ExtResource("3_part")
+display_name = "Army man"
+shape = 5
+length = 0.016
+width = 0.024
+height = 0.05
+weight = 0.0026
+displaces = 2.75
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.5
+color = Color(0.2, 0.36, 0.16, 1)
+look = &"soldier"
+pocket = 2
+find_chance = 0.5
+lesson = "A passenger standing up makes a boat top heavy. Give him something wide to stand on."
+fare = 5.0
+
+[sub_resource type="Resource" id="Part_candle"]
+script = ExtResource("3_part")
+display_name = "Birthday candle"
+shape = 5
+length = 0.006
+width = 0.006
+height = 0.06
+weight = 0.0015
+displaces = 1.65
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.5
+color = Color(0.95, 0.5, 0.68, 1)
+look = &"candle"
+pocket = 3
+from_the_start = false
+comes_daily = true
+find_chance = 0.0
+lesson = "A flame needs dry air. Rain, spray and wind put it out, so give it a roof."
+fare = 4.0
+burns = true
+
+[sub_resource type="Resource" id="Part_tea_light"]
+script = ExtResource("3_part")
+display_name = "Tea light"
+shape = 2
+length = 0.038
+width = 0.038
+height = 0.016
+weight = 0.012
+displaces = 18.0
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.7
+color = Color(0.96, 0.95, 0.9, 1)
+look = &"tealight"
+pocket = 1
+from_the_start = false
+comes_daily = true
+rarity = 1
+find_chance = 0.0
+lesson = "A tea light floats in its own little dish. It sits low, so the spray finds it sooner."
+fare = 6.0
+burns = true
+
+[sub_resource type="Resource" id="Part_balloon"]
+script = ExtResource("3_part")
+display_name = "Balloon"
+shape = 3
+length = 0.075
+width = 0.07
+height = 0.07
+weight = 0.0012
+displaces = 190.0
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.5
+color = Color(0.85, 0.12, 0.15, 1)
+look = &"balloon"
+pocket = 1
+from_the_start = false
+comes_daily = true
+find_chance = 0.0
+melt_rate = 0.22
+melt_dry = 1.0
+melt_word = "ran out of air"
+push = 0.04
+jet = true
+lesson = "The air rushes out of the back and the boat goes the other way. Every push has a push back."
+
+[sub_resource type="Resource" id="Part_marble"]
+script = ExtResource("3_part")
+display_name = "Marble"
+shape = 3
+length = 0.016
+width = 0.016
+height = 0.016
+weight = 0.0054
+displaces = 2.14
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.6
+color = Color(0.1, 0.35, 0.8, 1)
+look = &"marble"
+pocket = 2
+from_the_start = false
+rarity = 1
+find_chance = 1.8
+lesson = "Glass is heavier than water, so a marble sinks on its own. Low in a boat, its weight helps keep the boat upright."
+
+[sub_resource type="Resource" id="Part_bark"]
+script = ExtResource("3_part")
+display_name = "Bark"
+shape = 1
+length = 0.09
+width = 0.04
+height = 0.012
+weight = 0.011
+displaces = 27.0
+soak_rate = 0.006
+soak_gain = 0.5
+strength = 1.1
+color = Color(0.3, 0.2, 0.13, 1)
+look = &"bark"
+pocket = 1
+from_the_start = false
+rarity = 1
+find_chance = 2.2
+lesson = "Bark is full of tiny pockets of air. That is why a tree's coat makes a good boat."
+
+[sub_resource type="Resource" id="Part_snail"]
+script = ExtResource("3_part")
+display_name = "Snail"
+shape = 5
+length = 0.03
+width = 0.016
+height = 0.018
+weight = 0.004
+displaces = 3.3
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 1.2
+color = Color(0.55, 0.4, 0.22, 1)
+look = &"snail"
+pocket = 1
+from_the_start = false
+rarity = 1
+find_chance = 1.6
+lesson = "A snail holds on with its foot. Its shell is made of the same stuff as chalk."
+fare = 7.0
+
+[sub_resource type="Resource" id="Part_ladybird"]
+script = ExtResource("3_part")
+display_name = "Ladybird"
+shape = 5
+length = 0.008
+width = 0.007
+height = 0.004
+weight = 5e-05
+displaces = 0.04
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.4
+color = Color(0.8, 0.07, 0.05, 1)
+look = &"ladybird"
+pocket = 1
+from_the_start = false
+rarity = 1
+find_chance = 1.6
+lesson = "A ladybird weighs next to nothing. The smallest raft will carry one."
+fare = 4.0
+
+[sub_resource type="Resource" id="Part_dinosaur"]
+script = ExtResource("3_part")
+display_name = "Toy dinosaur"
+shape = 5
+length = 0.06
+width = 0.02
+height = 0.04
+weight = 0.009
+displaces = 8.2
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.55
+color = Color(0.85, 0.45, 0.12, 1)
+look = &"dinosaur"
+pocket = 1
+from_the_start = false
+rarity = 2
+find_chance = 0.7
+lesson = "A heavy passenger wants a big boat under it. More boat pushes aside more water."
+fare = 10.0
+
+[sub_resource type="Resource" id="Part_glow_stick"]
+script = ExtResource("3_part")
+display_name = "Glow stick"
+shape = 0
+length = 0.1
+width = 0.007
+height = 0.007
+weight = 0.0032
+displaces = 3.8
+soak_rate = 0.0
+soak_gain = 0.0
+strength = 0.8
+color = Color(0.45, 1, 0.35, 1)
+look = &"glow"
+pocket = 1
+from_the_start = false
+rarity = 2
+find_chance = 0.7
+lesson = "Bend a glow stick and two liquids mix inside it. They make light without any heat."
+
 [sub_resource type="Resource" id="Part_twig"]
 script = ExtResource("3_part")
 display_name = "Twig"
@@ -1003,6 +1215,7 @@ color = Color(0.95, 0.8, 0.2, 1)
 [sub_resource type="Resource" id="Binder_super_glue"]
 script = ExtResource("5_binder")
 display_name = "Super glue"
+seals = true
 weight = 5e-05
 strength = 1.8
 brittle = true
@@ -1043,6 +1256,7 @@ parts = Dictionary[StringName, ExtResource("3_part")]({
 &"balsa": SubResource("Part_balsa"),
 &"paper": SubResource("Part_paper"),
 &"paper_sail": SubResource("Part_paper_sail"),
+&"army_man": SubResource("Part_army_man"),
 &"tissue": SubResource("Part_tissue"),
 &"ice_cube": SubResource("Part_ice_cube"),
 &"sugar_cube": SubResource("Part_sugar_cube"),
@@ -1053,5 +1267,14 @@ parts = Dictionary[StringName, ExtResource("3_part")]({
 &"pencil": SubResource("Part_pencil"),
 &"jar_lid": SubResource("Part_jar_lid"),
 &"ping_pong": SubResource("Part_ping_pong"),
-&"umbrella": SubResource("Part_umbrella")
+&"umbrella": SubResource("Part_umbrella"),
+&"candle": SubResource("Part_candle"),
+&"balloon": SubResource("Part_balloon"),
+&"tea_light": SubResource("Part_tea_light"),
+&"bark": SubResource("Part_bark"),
+&"marble": SubResource("Part_marble"),
+&"snail": SubResource("Part_snail"),
+&"ladybird": SubResource("Part_ladybird"),
+&"dinosaur": SubResource("Part_dinosaur"),
+&"glow_stick": SubResource("Part_glow_stick")
 })

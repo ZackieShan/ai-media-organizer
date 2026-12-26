@@ -16,12 +16,16 @@ var elapsed: float = 0.0
 ## False while the storm is held at a fixed strength by the debug keys.
 var auto: bool = true
 
+## How hard it is raining right now, for anything that has no storm to ask.
+static var now: float = 0.0
+
 var intensity: float = 0.0:
 	set(value):
 		var clamped: float = clampf(value, 0.0, 1.0)
 		if is_equal_approx(clamped, intensity):
 			return
 		intensity = clamped
+		now = clamped
 		intensity_changed.emit(intensity)
 
 var _over: bool = false

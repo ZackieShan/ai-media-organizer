@@ -22,6 +22,8 @@ signal swamped_part(member: int)
 signal melted_away(member: int)
 ## A sheet of tissue has fallen into a clump.
 signal clumped_part(member: int)
+## A candle on the boat went out.
+signal snuffed(member: int)
 
 ## Knocks softer than this are just the boat resting on something.
 const FAINT_KNOCK: float = 0.2
@@ -63,6 +65,8 @@ var _part_wet: Dictionary[int, float] = {}
 var _part_slip: Dictionary[int, float] = {}
 ## How far each melting part had got when the boat was last put together, in eighths.
 var _melt_step: Dictionary[int, int] = {}
+## The cups whose mouths are glued shut, so that they cannot fill.
+var _sealed: Dictionary[int, bool] = {}
 
 
 ## A fresh boat built to a design.
@@ -108,6 +112,7 @@ func _physics_process(delta: float) -> void:
 	if members.is_empty():
 		return
 	_push_along()
+	_tend_flames(delta)
 	_check_swamping(delta)
 	_check_knock(delta)
 
@@ -229,7 +234,7 @@ func _assemble() -> void:
 		solid.shape = PartLook.shape(kind, shrunk)
 		solid.transform = Transform3D(turned, at)
 		add_child(solid)
-		var look: Node3D = PartLook.build(kind, member)
+		var look: Node3D = PartLook.build(kind, member, true)
 		look.transform = Transform3D(turned, at)
 		add_child(look)
 		_looks[member] = look
@@ -237,6 +242,7 @@ func _assemble() -> void:
 		PartLook.show_loose(look, look.transform, ship.loose[member] != 0, member, tuning.loose_lean)
 		PartLook.show_flooded(look, kind, ship.flooded[member] != 0)
 		PartLook.show_melt(look, left)
+		PartLook.show_flame(look, ship.lit[member] != 0)
 		if is_clump:
 			PartLook.show_clumped(look, kind)
 		_melt_step[member] = int(ship.melted[member] * 8.0)
@@ -244,17 +250,27 @@ func _assemble() -> void:
 		var displaced: float = kind.displaced(ship.flooded[member] != 0, left, is_clump)
 		holds_out += displaced
 		var spots: PackedVector3Array = PackedVector3Array()
-		var tall: float = kind.height
+		# How it is set down: flat, upside down, on its side or on its end.
+		var way_up: int = design.ways[member]
+		var size: Vector3 = design.extent(member)
+		var tall: float = size.y
+		_sealed[member] = design.is_sealed(member, ship.holding)
 		# What the water meets: the length of a stick broadside, its width end on.
-		var meets_side: float = kind.length
-		var meets_end: float = kind.width
+		var meets_side: float = maxf(size.z, size.x)
+		var meets_end: float = minf(size.z, size.x)
 		match kind.shape:
-			BoatPart.Shape.CAP:
+			BoatPart.Shape.CAP when way_up <= BoatPart.UPSIDE_DOWN:
 				for corner: int in 3:
 					var angle: float = TAU * float(corner) / 3.0
 					spots.append(Vector3(cos(angle), 0.0, sin(angle)) * kind.width * 0.3)
 				# Round: as blunt one way as another.
 				meets_side = kind.width
+			BoatPart.Shape.SAIL when way_up != 0:
+				# A sail lying down is only a leaf on the deck.
+				spots.append(Vector3.ZERO)
+			_ when way_up >= 4 or kind.shape == BoatPart.Shape.CAP:
+				# Stood on end, or a cup on its edge: one column of it, as tall as it stands.
+				spots.append(Vector3.ZERO)
 			BoatPart.Shape.SAIL:
 				# Only the foot of the mast is ever in the water.
 				tall = 0.01
@@ -265,10 +281,10 @@ func _assemble() -> void:
 			_:
 				spots.append(Vector3(0.0, 0.0, -kind.length * 0.3))
 				spots.append(Vector3(0.0, 0.0, kind.length * 0.3))
-		if kind.shape != BoatPart.Shape.SAIL:
-			catches_wind += kind.length * kind.height * 0.6
-			lowest = minf(lowest, at.y - kind.height * 0.5)
-			highest = maxf(highest, at.y + kind.height * 0.5)
+		if kind.shape != BoatPart.Shape.SAIL or way_up != 0:
+			catches_wind += maxf(size.z, size.x) * size.y * 0.6
+			lowest = minf(lowest, at.y - size.y * 0.5)
+			highest = maxf(highest, at.y + size.y * 0.5)
 		for spot: Vector3 in spots:
 			float_points.append(at + turned * spot)
 			point_footprints.append(displaced / float(spots.size()) / tall)
@@ -386,7 +402,8 @@ func _push_along() -> void:
 	var design: BoatDesign = ship.design
 	for member: int in members:
 		var kind: BoatPart = design.kinds[member]
-		if kind.push <= 0.0 or _part_wet.get(member, 0.0) <= 0.0:
+		# Soap only works in the water. A balloon lets its air out wherever it is.
+		if kind.push <= 0.0 or (not kind.jet and _part_wet.get(member, 0.0) <= 0.0):
 			continue
 		var at: Vector3 = global_transform * (_offsets[member] as Vector3)
 		var away: Vector3 = (global_transform * center_of_mass - at).slide(Vector3.UP)
@@ -394,6 +411,46 @@ func _push_along() -> void:
 			# Soap in the middle of the boat drives it bow first.
 			away = (-global_basis.z).slide(Vector3.UP)
 		apply_central_force(away.normalized() * kind.push * (1.0 - ship.melted[member]))
+
+
+## A candle stays alight until rain, spray, a hard gust or a dunking puts
+## it out. Under a roof (a culvert) no rain reaches it, and a sail or a
+## parasol standing close by keeps most of the rain off.
+func _tend_flames(delta: float) -> void:
+	var design: BoatDesign = ship.design
+	for member: int in members:
+		var kind: BoatPart = design.kinds[member]
+		if not kind.burns or ship.lit[member] == 0:
+			continue
+		var out: bool = global_basis.y.y < tuning.flame_tip_over or _part_wet.get(member, 0.0) > tuning.flame_dunk
+		# The splash of being set down does not count: it was lit after that.
+		if not out and _age > tuning.flame_grace:
+			var rain: float = Storm.now
+			var cover: Vector3 = Wind.shelter
+			if cover.y > cover.x and course.x > cover.x and course.x < cover.y and course.y < cover.z:
+				rain = 0.0
+			elif _is_sheltered(member):
+				rain *= tuning.flame_shelter
+			var gust: float = maxf(flow.air_velocity(global_transform * (_offsets[member] as Vector3)).length() - tuning.flame_wind_from, 0.0)
+			var odds: float = tuning.flame_rain * rain + tuning.flame_splash * splashed + tuning.flame_wind * gust
+			out = randf() < odds * delta
+		if out:
+			ship.lit[member] = 0
+			ship.note(member, ShipLog.SNUFFED, course.x)
+			if _looks.has(member):
+				PartLook.show_flame(_looks[member], false)
+			snuffed.emit(member)
+
+
+## True if a sail stands close enough to a part to keep the rain off it.
+func _is_sheltered(member: int) -> bool:
+	var design: BoatDesign = ship.design
+	for other: int in members:
+		if other == member or design.kinds[other].shape != BoatPart.Shape.SAIL or ship.clumped[other] != 0:
+			continue
+		if design.spots[other].distance_to(design.spots[member]) < tuning.flame_shelter_reach:
+			return true
+	return false
 
 
 ## Every part has melted or dissolved away. The run is over.
@@ -417,16 +474,26 @@ func _assemble_nothing() -> void:
 func _check_swamping(delta: float) -> void:
 	var over: Dictionary[int, bool] = {}
 	var upside_down: bool = global_basis.y.y < 0.2 and wet_fraction > 0.0
+	# A cup set mouth down holds its air until the boat leans far enough to let it out.
+	var leaning: bool = global_basis.y.y < tuning.air_spill_lean and wet_fraction > 0.0
 	for point: int in _point_part.size():
 		var member: int = _point_part[point]
-		if not ship.design.kinds[member].swamps or ship.flooded[member] != 0:
+		if not ship.design.kinds[member].swamps or ship.flooded[member] != 0 or _sealed.get(member, false):
 			continue
-		if point_wet[point] >= 1.0 or (upside_down and point_wet[point] > 0.0):
+		var way_up: int = ship.design.ways[member]
+		if way_up == BoatPart.UPSIDE_DOWN:
+			if leaning and point_wet[point] > 0.0:
+				over[member] = true
+		elif way_up >= 2:
+			# On its edge the mouth faces sideways, and the water walks straight in.
+			if point_wet[point] > 0.35:
+				over[member] = true
+		elif point_wet[point] >= 1.0 or (upside_down and point_wet[point] > 0.0):
 			over[member] = true
 	var filled: bool = false
 	for member: int in over:
 		_over_rim[member] = _over_rim.get(member, 0.0) + delta
-		if _over_rim[member] >= tuning.swamp_time or upside_down:
+		if _over_rim[member] >= tuning.swamp_time or (upside_down and ship.design.ways[member] == 0):
 			ship.flooded[member] = 1
 			ship.note(member, ShipLog.SWAMPED, course.x)
 			filled = true
