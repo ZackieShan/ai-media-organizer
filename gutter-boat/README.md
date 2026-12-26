@@ -532,6 +532,27 @@ hold the button to scrap it. Scrapping gives back every part in it that
 is kept for good, and a boat that has reached the drain gives a bonus
 part for every two drains, three at most.
 
+## The wind in the world
+
+The world moves with the weather. One wind blows over the whole street,
+and everything light reads it: trees, hedges, grass and flowers lean and
+shake harder as a gust passes, dead leaves on the road shiver, skitter
+and pile against the curb, and a leaf or a crisp packet on the water
+lifts at its windward edge, flips, or takes off and comes down somewhere
+else. Wet things are heavier. Rain soaks a leaf where it lies, so late in
+a storm only fresh leaves and foil still fly. A leaf can land on your
+boat and ride along until the next gust. The kid's breath is the same
+air, so it does all of this up close. Finds caught in the water tip to
+the slope of the water under them and swing with its speed. The numbers
+are in the Flutter group of `tuning/tuning.gd`.
+
+Measured with real water: in calm air (about 1 m/s) a floating leaf's
+edge lifts at most 1.3 degrees and nothing takes off. In a 12 m/s gust
+its edge lifts about 10 degrees, leaves take off and stay up for one to
+four seconds and come down as much as 10 m away, and up to 57 of the 70
+road leaves are on the move at once. The whole of it costs under a
+millisecond a frame.
+
 ## Things that happen
 
 Every so often while a boat is out, something happens on the street. Which
