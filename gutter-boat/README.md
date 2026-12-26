@@ -258,7 +258,8 @@ choose, part by part, and every lashing adds its weight to the boat:
 | Fishing line | 0.03 g | Light and strong, but slippery: its knots work loose easily |
 | Butcher's twine | 0.12 g | Grips well, so it takes a lot to work loose. Cotton, so it soaks up its own weight in water |
 | Yo-yo string | 0.25 g | The strongest string and the heaviest. Only one yo-yo's worth |
-| Super glue | 0.05 g | Strongest of all and never works loose. It holds, or it snaps clean off |
+| Sticky tape | 0.04 g | Stuck, not tied. Holds firmly while it is dry and never works loose, but water gets under it: a join that is under water peels in about twelve seconds, and rain, spray and wet wood get there in the end. Thirty strips |
+| Super glue | 0.05 g | Strongest of all. It never works loose and water cannot pull it off. It goes only if a hard knock snaps it, or if what it is stuck to gives way: wet paper tears, and ice and sugar shrink out of it |
 
 When what you are tying with runs out, the parts still sit where you put
 them but are not tied, and the bench says so. The more parts something is lashed to,
@@ -282,17 +283,55 @@ clock, and fingers that work the worst held part loose (a paper boat gets
 soggier in the hand instead). The report says how many lifts it took.
 Space leaves the boat where it lies and ends the run.
 
+Only string works loose in the hand. A boat that is all tape or glue
+comes out of a lift as it went in.
+
 ## Damage and the report
 
-Two things break a boat. A knock against something solid (the curb, a rock,
-the tire, a can) lands hardest on the part nearest the blow. And water
-tearing past faster than the boat can follow wrenches at every part it
-touches: a car's wave, the foot of the driveway fall, or the boat hung up
-on something with the current pouring over it. A part takes this according
-to how strong it is and how many lashings hold it. Past a point its
-lashings work loose, and it is weaker from then on. Past its limit it is
-torn off, and it floats away with whatever was tied only to it. The biggest
-piece left is still your boat.
+Nothing comes off a boat without a cause. What is tied or stuck on stays
+on through ordinary sailing, the drop into the water, and the bumps of a
+gentle gutter: a knock softer than 0.6 m/s is only a bump, and shifts
+nothing. What takes a boat apart depends on what holds it together.
+
+String is tied, and knots work loose. A hard knock against something solid
+(the curb, a rock, the tire, a can) lands hardest on the part nearest the
+blow, and the rest of the boat feels half of it. A knock near what a part
+can take works its knots looser. The first one hard enough to take a sound
+part off leaves it loose instead: it hangs askew, further the looser it
+gets, and the game says it is coming loose. The next hard knock takes it
+off. Water tearing at one part harder than at the rest (a hydrant or a hose
+pouring on it, the foot of a fall) does the same work slowly: it cannot
+take a sound lashing off, but while it keeps pulling the knots get looser,
+and when they are undone the part goes. A boat that has just been set
+down in a current, or let go by a rock, lags the water all of a piece, and
+that pulls at nothing.
+
+Sticky tape does not work loose. It holds until the join is wet. A taped
+join gets wet under water (soaked in twelve seconds), under falling water,
+slowly in the rain (four minutes of the heaviest), from spray when it is
+close to the waterline, and from wet things it is stuck to. Its hold
+falls as it gets wetter, the game says when it is going soggy, and when it
+is soaked it peels off. A parasol or a sail close by keeps most of the rain
+off it. So tape is fine for what rides high and dry, and hopeless for a
+deck that is awash.
+
+Super glue sets hard. Water does not pull it off and it never works loose.
+A glued part comes off only if it takes a knock hard enough to snap the
+glue, about two and a half times what the same part takes tied with
+twine, or if what it is glued to gives way.
+
+Whatever holds it, a lashing is only as good as what it is holding. Paper
+gets weaker as it soaks and, soaked right through, tears away from glue,
+tape and string alike ("The glue held. The paper did not."). An ice cube,
+a sugar cube or a sliver of soap slips out of its lashings once two
+thirds of it is gone.
+
+A part that goes floats away with whatever was held on only by it, and the
+biggest piece left is still your boat. The report says for each lost part
+whether it was knocked off, came unstuck, slipped its knots, tore away
+wet, shrank out of its lashing or snapped off at the glue, and "What you
+found out" says what that teaches. The numbers are in the tuning
+resource under Ship building, How lashings let go, and on each binder.
 
 At the end of a run the report lists how far the boat got and how fast,
 what was lost, where, and whether it was knocked off or torn off by the
@@ -450,8 +489,9 @@ Candles and passengers in the tuning resource. How bright a flame and a
 glow stick are, how far their light reaches and how much shows by day
 are under Candle light.
 
-A part that melts or dissolves is cut loose from its lashings as it
-goes, so whatever it was holding together comes apart. These are
+A part that melts or dissolves slips out of its lashings once two thirds
+of it is gone (`melt_lets_go`), and floats off to finish melting by
+itself, so whatever it was holding together comes apart then. These are
 numbers on the part (`wicks`, `clumps`, `melt_rate`, `melt_dry`,
 `push`, `lesson`), so a new thing to try is a new part in the tuning
 resource.
@@ -1094,7 +1134,7 @@ After milestone one:
 - [x] Rocks as real dams
 - [x] Wind gusts, a fire hydrant that lets go, a burst water main
 - [x] Lifting a stranded boat back in, at a price
-- [x] Things to tie with: fishing line, butcher's twine, yo-yo string, super glue
+- [x] Things to tie with: fishing line, butcher's twine, yo-yo string, sticky tape, super glue
 - [x] First pass at a realistic look: street, water, boat parts, leaves, lens
 - [x] Blender models for what was still blocks: houses, flowers, grass, lamps, hydrant, tyre, car, frog, rocks, junk
 - [ ] Sculpted or scanned models and painted textures, where the built-by-script ones fall short

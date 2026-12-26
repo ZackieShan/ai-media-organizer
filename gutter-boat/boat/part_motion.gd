@@ -82,6 +82,8 @@ class Rig:
 	var node: Node3D = null
 	var home: Transform3D = Transform3D.IDENTITY
 	var hangs_loose: bool = false
+	## How far askew it hangs when loose, in radians.
+	var hangs: float = 0.0
 	var cloth: Node3D = null
 	var cloth_home: Transform3D = Transform3D.IDENTITY
 	var tatters: Node3D = null
@@ -326,14 +328,19 @@ func show(
 		if rig.mover == Mover.NONE:
 			continue
 		var is_loose: bool = ship.loose[member] != 0
-		if rig.node != look or rig.hangs_loose != is_loose:
+		# A part on string hangs further askew the slacker its knots are
+		# (the same lean BuiltBoat gives the parts that do not move in the wind).
+		var hangs: float = tuning.loose_lean * (0.6 + 0.9 * ship.slack[member]) if is_loose else 0.0
+		if rig.node != look or rig.hangs_loose != is_loose or absf(rig.hangs - hangs) > 0.005:
 			# The boat has been built anew, or this part has just worked
-			# loose: find its moving pieces, and where it stands when the air is still.
-			_dress(rig, look)
+			# loose or looser: find its moving pieces, and where it stands when the air is still.
+			if rig.node != look or rig.hangs_loose != is_loose:
+				_dress(rig, look)
 			rig.hangs_loose = is_loose
+			rig.hangs = hangs
 			rig.home = Transform3D(design.basis(member), offsets[member])
 			if is_loose:
-				rig.home = PartLook.askew(rig.home, member, tuning.loose_lean)
+				rig.home = PartLook.askew(rig.home, member, hangs)
 		var speed: float = rig.air.length()
 		var soak: float = ship.soak[member]
 		var pose: Transform3D = rig.home

@@ -916,6 +916,8 @@ func _slacken(member: int, by: float, felt: float, by_water: bool) -> void:
 
 
 ## How far over a part hangs: further the looser it is.
+## How far askew a loose part hangs. PartMotion works out the same lean
+## for the parts it moves in the wind.
 func _lean(member: int) -> float:
 	return tuning.loose_lean * (0.6 + 0.9 * ship.slack[member])
 
