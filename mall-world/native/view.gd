@@ -40,13 +40,18 @@ func follow(src: Environment, cheap := true) -> void:
 	env.tonemap_white = 1.0
 	env.background_energy_multiplier = src.background_energy_multiplier
 	env.ambient_light_energy = src.ambient_light_energy
+	env.ambient_light_sky_contribution = src.ambient_light_sky_contribution
+	env.ambient_light_color = src.ambient_light_color
+	env.reflected_light_source = src.reflected_light_source
 	env.fog_light_color = src.fog_light_color
 	env.fog_depth_end = src.fog_depth_end
 	env.fog_density = src.fog_density
 
 
 func fit(main: Viewport, main_cam: Camera3D) -> void:
-	var want := Vector2i((Vector2(main.get_visible_rect().size) * main.scaling_3d_scale * scale).max(Vector2(64, 36)))
+	# the window's real pixels, not the size the menus are laid out at
+	var px := Vector2((main as Window).size) if main is Window else main.get_visible_rect().size
+	var want := Vector2i((px * main.scaling_3d_scale * scale).max(Vector2(64, 36)))
 	if size != want:
 		size = want
 	cam.fov = main_cam.fov

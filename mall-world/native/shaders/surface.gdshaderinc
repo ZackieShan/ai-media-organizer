@@ -7,6 +7,8 @@
 //   SUNLIT       with VLIGHT, out of doors: the bake holds the sky only, and the sun is added as you watch
 //   neither      things that move: lit by the room's reflection probe and its lamps
 //
+// The lift is baked with its own lamp only, and takes the light of the room it stands in from room_light.
+//
 // and what it is made of with: ALBEDO_TEX, ORM_TEX, NORMAL_TEX, DETAIL (grain where Blender left a flat colour),
 // MACRO (slow blotches on big textured surfaces), TRANS (thin: light comes through), WAVE (flags),
 // POOL (the fountain's light), SHORE (wet sand, light under the sea), SCISSOR (cut out by the texture's alpha).
@@ -22,7 +24,7 @@ uniform float rim = 0.0;
 uniform vec4 detail = vec4(0.07, 0.10, 0.0005, 5.5);     // albedo, roughness, bump (m), grain (1/m)
 uniform float macro = 0.0;
 uniform vec3 trans = vec3(0.0);
-uniform float room_light = 0.0;                             // the glass lift: how much of the room outside falls on it
+uniform vec3 room_light = vec3(0.0);                        // the glass lift: the light of whatever room it stands in
 #ifdef ALBEDO_TEX
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
@@ -139,7 +141,7 @@ void fragment() {
 	base.rgb *= 1.0 + macro * (vnoise(v_local * 0.37) + vnoise(v_local * 1.31 + 5.0) - 1.0);
 #endif
 
-	vec3 extra = vec3(0.0);                // light this surface gets that the bake does not hold, as irradiance
+	vec3 extra = room_light;               // light this surface gets that the bake does not hold, as irradiance
 #ifdef POOL
 	{
 		// the fountain: light gathered into moving lines on the basin floor, and a faint echo of it thrown on whatever is near

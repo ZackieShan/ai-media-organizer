@@ -176,7 +176,6 @@ func set_quality(level: String) -> void:
 	RenderingServer.environment_set_ssao_quality(maxi(q.ssao, 0), q.ssao_half, 0.7, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(q.ssil, 0), true, 0.6, 4, 50.0, 300.0)
 	RenderingServer.environment_set_ssr_half_size(q.ssr_half)
-	RenderingServer.environment_set_ssr_roughness_quality(RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_HIGH if not q.ssr_half else RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_MEDIUM)
 	if q.fog > 0:
 		RenderingServer.environment_set_volumetric_fog_volume_size(q.fog, q.fog if q.fog < 128 else 128)
 	RenderingServer.environment_set_volumetric_fog_filter_active(true)
@@ -294,6 +293,20 @@ func _update_grade(dt: float) -> void:
 	e.volumetric_fog_emission_energy = 0.6
 	e.glow_intensity = _now.bloom * 0.42
 	e.glow_hdr_threshold = 1.1 / maxf(_now.exposure, 0.05)
+	if World.lite.has("clay"):
+		# a measuring picture: light in, light out, nothing in between
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		e.tonemap_exposure = float(args.get("ev", "1.0"))
+		e.glow_enabled = false
+		e.fog_enabled = false
+		_now.grain = 0.0
+		_now.sat = 1.0
+		_now.warp = 0.0
+		_now.tint = Color.WHITE
+		ui.post.set_shader_parameter("vignette", 0.0)
+		ui.post.set_shader_parameter("lift", Vector3.ZERO)
+		ui.post.set_shader_parameter("ca", 0.0)
+		ui.post.set_shader_parameter("distort", 0.0)
 	mirror.sync_env(e)
 	var p := ui.post
 	var tint: Color = _now.tint
@@ -497,7 +510,11 @@ func _apply_stage_sky(st: Dictionary) -> void:
 	var outdoors: bool = st.get("shadows", false)
 	world.sun.visible = outdoors or st.get("mirror", "") == "sea"
 	world.sky_mat.set_shader_parameter("gain", 1.25 * st.get("sky_gain", 1.0))
+	# indoors the sky lights nothing: the room's own probe is all the light there is on what moves
 	world.env.ambient_light_energy = 1.0 if world.sun.visible else 0.0
+	world.env.ambient_light_sky_contribution = 1.0 if world.sun.visible else 0.0
+	world.env.ambient_light_color = Color.BLACK
+	world.env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if world.sun.visible else Environment.REFLECTION_SOURCE_DISABLED
 	world.env.background_energy_multiplier = 1.0 if st.get("sky", false) else 0.0
 	mirror.set_plane(world.data.shore.sea.level if st.get("mirror", "") == "sea" else null)
 	set_grade({ "haze": st.get("haze", 1.0) })
@@ -583,6 +600,41 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------------------------- test screenshots
 ## --shot=path.png [--stage=name --o.key=value --go=x,z,yaw[,pitch] --wait=seconds --frames=n --ui]
+## A grey card on the floor and a grey ball above it, lit like a person would be: for checking the lamps against the bake.
+func _test_card(at: Array) -> void:
+	for c in get_tree().get_nodes_in_group("test_card"):
+		c.queue_free()
+	var mat := world.live_material("test_card", World.CLAY, 0.0, 1.0)
+	var quad := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.0, 1.0)
+	quad.mesh = pm
+	var ball := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.3
+	sm.height = 0.6
+	ball.mesh = sm
+	var i := 0
+	for n in [quad, ball]:
+		n.material_override = mat
+		n.layers = World.L_DYN
+		n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_to_group("test_card")
+		world.add_child(n)
+		n.global_position = Vector3(at[0], float(at[1]) + (0.02 if i == 0 else 1.3), at[2])
+		i += 1
+	ball.global_position += Vector3(0.9, 0.0, 0.0)
+	var mirror_ball := MeshInstance3D.new()
+	mirror_ball.mesh = sm
+	mirror_ball.material_override = world.live_material("test_mirror", Color.WHITE, 1.0, 0.0)
+	mirror_ball.layers = World.L_DYN
+	mirror_ball.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mirror_ball.add_to_group("test_card")
+	world.add_child(mirror_ball)
+	mirror_ball.global_position = Vector3(at[0] - 0.9, float(at[1]) + 1.3, at[2])
+
+
 func _run_shots() -> void:
 	var t0 := Time.get_ticks_msec()
 	var path: String = args.shot
@@ -597,8 +649,21 @@ func _run_shots() -> void:
 		if st.has("stage"):
 			go_stage(st.stage, st.get("o", {}).merged({ "instant": true }))
 			sync()
+			if not st.get("fade", false):
+				fade(0.0, Color.BLACK, 0)          # a picture of the place, not of the way in
 		if st.has("call"):
 			stages.debug(st.call)
+		if st.has("card"):
+			if st.card == null:
+				for c in get_tree().get_nodes_in_group("test_card"):
+					c.queue_free()
+			else:
+				_test_card(st.card)
+		match st.get("ui", ""):
+			"pause": set_paused(true)
+			"resume": set_paused(false)
+			"end": end_dream()
+			"again": dream_again()
 		var go: String = st.get("go", "")
 		if go != "":
 			var g := go.split(",")
@@ -613,11 +678,12 @@ func _run_shots() -> void:
 		test_move = Vector2(wk[0], wk[1])
 		var until := time + float(st.get("wait", wait))
 		var n := 0
-		while time < until or n < int(args.get("frames", "3")):
+		while (time < until and not paused) or n < int(st.get("frames", args.get("frames", "3"))):
 			await get_tree().process_frame
 			n += 1
 		await RenderingServer.frame_post_draw
 		var out := path if st.get("name", "") == "" else path.replace(".png", "_%s.png" % st.name)
 		get_viewport().get_texture().get_image().save_png(out)
-		print("shot ", out, " at ", Time.get_ticks_msec() - t0, " ms  player ", [player.x, player.y, player.z, player.yaw], " stage ", stage_name)
+		print("shot ", out, " at ", Time.get_ticks_msec() - t0, " ms  player ", [player.x, player.y, player.z, player.yaw], " stage ", stage_name,
+			"  sky light ", world.env.ambient_light_energy, " sun ", world.sun.visible)
 	get_tree().quit()

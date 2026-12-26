@@ -34,8 +34,48 @@ The people have no faces. Captions are short and in the game's own words.
 
 ## Play
 
-The game is static files, but browsers won't load modules from `file://`, so
-serve the game's folder (the one with `index.html` in it):
+There are two versions of the same dream, built from the same Blender world.
+
+### The desktop version (Godot 4)
+
+This is the one to play on a PC with a real graphics card. It was set up for a
+fast one (an RTX 4090 class card) and starts at its highest picture quality.
+
+1. Install **Godot 4.8** (standard build, not .NET) from godotengine.org.
+2. Open `project.godot` with it. The first time, Godot imports the models,
+   textures and sounds; that takes a minute or two.
+3. Press **F5**.
+
+Or from a terminal, in this folder:
+
+    godot --path . --import      # once
+    godot --path .
+
+| | |
+|---|---|
+| walk | `W A S D` or arrow keys, or a gamepad's left stick |
+| look | mouse (click to capture it), or the right stick |
+| use | `E`, `Enter`, a click, or the gamepad's A button |
+| hurry | `Shift`, or the right trigger |
+| pause | `Esc`, or Start |
+| full screen | `F11` |
+
+**Picture quality** is a row of links on the title screen: Ultra, High, Medium,
+Low. The choice is remembered. Ultra is full-resolution screen-space
+reflections, the heaviest ambient occlusion and indirect light settings, an
+8192 sun shadow map, fine volumetric fog and a full-size water mirror.
+
+Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school>`
+(start somewhere else), `--quality=<ultra|high|medium|low>`, `--scale=0.75`
+(render the 3-D view at a fraction of the window), `--auto` (skip the title).
+
+To make a stand-alone program, use Godot's *Project > Export* (it downloads the
+export templates the first time).
+
+### The browser version (three.js)
+
+The first version, and still here. It is static files, but browsers won't load
+modules from `file://`, so serve this folder (the one with `index.html` in it):
 
     python3 -m http.server 8000
     # open http://localhost:8000
@@ -83,29 +123,53 @@ stand up, applaud, drive).
     git clone https://github.com/makehumancommunity/makehuman
     python3 blender/people.py --mh /path/to/makehuman
 
-**three.js draws it** (`engine.js`), as a physically based renderer with the
-light baked in:
+**Godot draws the desktop version** (`native/`, Forward+ on Vulkan). The light
+is still Blender's: the Cycles lightmaps are handed to the engine as its own
+lightmaps, so everything the engine adds works on top of path-traced light.
 
 | | |
 |---|---|
-| Procedural noise | Any surface that left Blender as one flat colour is broken up by 3-D noise in the shader, and tiled textures get a slow large-scale drift so they do not repeat. |
-| Normal mapping | Textured surfaces carry normal maps made from their height; flat-coloured ones get relief from the same noise as their grain (weave on cloth, pores on skin, pitting on rust). |
-| Roughness maps | Textured surfaces carry roughness maps; the grain also shifts roughness, so chrome smears and rust goes dull. Wet sand at the waterline turns glossy. |
-| Ambient occlusion | The baked light already darkens corners; a screen-space pass adds contact shading where things meet (and under the people, who are not in the bake). |
-| Soft sun shadows | On the beach the sun is live: a 2048² shadow map with a blocker search, so shadows are sharp where they touch and soft far from what casts them. |
-| Light through thin things | Flags, parasols, leaves, paper and skin pass some of the light that falls on their far side. |
-| Planar reflection | The sea and the fountain are mirrors: the scene is drawn a second time from under the water and shown by Fresnel. |
+| Procedural noise | Any surface that left Blender as one flat colour is broken up by 3-D noise in the shader (`native/shaders/surface.gdshaderinc`), and tiled textures get a slow large-scale drift so they do not repeat. |
+| Normal mapping | Textured surfaces carry normal maps made from their height; flat-coloured ones get relief from the same noise as their grain. |
+| Roughness maps | Textured surfaces carry roughness maps; the grain also shifts roughness. Wet sand at the waterline turns glossy. |
+| Ambient occlusion | Baked into the lightmaps, plus the engine's screen-space ambient occlusion and screen-space indirect light for contact shading and for the people, who are not in the bake. |
+| Soft sun shadows | On the beach the sun is a real light with cascaded, soft-edged shadows. |
+| Light through thin things | Flags, parasols, leaves and paper pass the light that falls on their far side; skin scatters it under the surface. |
+| Reflections | One box-projected reflection probe per room, screen-space reflections on top, and a planar mirror (a second camera under the water) for the sea and the fountain. |
 | Water caustics | The sand under the shallows and the fountain's basin are lit by a caustic pattern computed from the curvature of a rippled surface. |
 | Fresnel rim light | People and loose objects pick up the room's light along their edges. |
-| Emissive bloom | Lamps, signs, screens and windows are brighter than white and bloom. |
-| ACES tone mapping | The frame is kept in linear HDR and tone-mapped with the ACES filmic curve (Hill's fit), then graded, grained and vignetted. |
+| Emissive bloom | Lamps, signs, screens and windows are brighter than white and glow. Every lamp in the build is also a real area light for whatever moves under it. |
+| ACES tone mapping | The frame is kept in linear HDR, tone-mapped with the ACES curve, then graded, grained and vignetted (`native/shaders/post.gdshader`). |
+| Volumetric fog | The haze in the long rooms is a lit volume, not a colour fade. |
 
-Other parts: box-projected reflections per room, portals (the stall door really
-does open on the hospital), endless spaces drawn as instanced cells (the
-concourse, the bathroom), signs whose letters turn into shapes as you look.
+Other parts: the stall door really does open on the hospital (a second camera
+drawn into the doorway), endless spaces are the same cell laid out again and
+again around you, and the signs' letters turn into shapes as you look.
 
-`stages.js` is the dream itself: one stage per place, in order. `people.js`
-moves the people. `audio.js` mixes the room tone, footsteps and voices.
+| file | what |
+|---|---|
+| `native/main.gd` | the game: player, camera, grade, stages, picture quality |
+| `native/world.gd` | loads `mall.glb`, the lightmaps, lamps and probes; makes the materials |
+| `native/stages.gd` | the dream itself: one stage per place, in order |
+| `native/people.gd` | the people |
+| `native/ui.gd` | the title screen, menus and captions, in system fonts |
+| `native/audio.gd` | room tone, footsteps, voices |
+| `native/mirror.gd`, `native/view.gd` | the water mirror and the doorway camera |
+| `native/signs.gd` | the signs you cannot read |
+| `tools/make_audio.py` | makes the synthesised sounds in `assets/audio/synth_*.wav` (`python3 tools/make_audio.py`, needs numpy) |
+| `blender/fixtures.py` | lists every lamp in the build as `assets/lights.json` |
+
+The desktop version has so far only been run with a software renderer, without a
+graphics card: it starts, every stage loads and draws, but the screen-space
+effects, the volumetric fog and the anti-aliasing have not been seen running,
+and brightness and fog were matched to the browser version by eye from still
+frames. Expect to tune the numbers in `native/stages.gd` (each stage's `grade`)
+and `native/world.gd` on a real card.
+
+**three.js draws the browser version** (`engine.js`), as a physically based
+renderer with the same baked light, and the same list of effects done by hand in
+its shaders. `stages.js` is the dream, `people.js` moves the people, `audio.js`
+mixes the sound.
 
 ## Credits
 
@@ -114,5 +178,6 @@ moves the people. `audio.js` mixes the room tone, footsteps and voices.
   period props (chairs, clocks, signs, plants and the like), a curtain texture
   and the ambient sound samples in `assets/audio/` are taken from its asset
   packs and converted. The licence is in `licenses/Fio-LICENSE.txt`.
+- **Godot Engine** (godotengine.org), MIT licence: the desktop version runs on it.
 - **three.js** (threejs.org), MIT licence, in `vendor/three/`.
 - The ACES tone-mapping fit is Stephen Hill's.

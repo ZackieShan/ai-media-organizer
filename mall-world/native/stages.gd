@@ -228,6 +228,7 @@ func mall_enter(_o: Dictionary) -> void:
 	p.y = 0.0
 	M = { "t": 0.0, "walked": 0.0, "leaving": 0.0, "frozen": false }
 	lift_want = 0.0
+	w.set_room_light(Vector3(0.26, 0.25, 0.22))
 	lift_open = 0.0
 	lift_home()
 	sleeve.visible = false
@@ -307,6 +308,7 @@ func ride_enter(o: Dictionary) -> void:
 	if not o.get("keep", false): into_car()
 	R = { "t": 0.0 }
 	lift_want = 0.0
+	w.set_room_light(Vector3.ZERO)
 	lift_open = 0.0
 	sleeve.visible = true
 	drop = 0.0
@@ -467,6 +469,7 @@ func hall_enter(o: Dictionary) -> void:
 	lift_open = 0.0
 	H = { "t": 0.0, "far": 0.0, "opened": false }
 	layout_hall(0)
+	w.set_room_light(Vector3(0.22, 0.22, 0.2))
 	if o.has("escalator"):
 		place_esc(5)
 		p.x = hall_x

@@ -87,9 +87,9 @@ func load_all() -> void:
 			var m := ShaderMaterial.new()
 			m.resource_name = sm.resource_name
 			m.shader = shader
-			m.set_shader_parameter("albedo", sm.albedo_color)
+			m.set_shader_parameter("albedo", World.CLAY if World.lite.has("clay") else sm.albedo_color)
 			m.set_shader_parameter("roughness", sm.roughness)
-			m.set_shader_parameter("detail", part.detail)
+			m.set_shader_parameter("detail", Vector4(0, 0, 0, 1) if World.lite.has("clay") else part.detail)
 			m.set_shader_parameter("rim", part.rim)
 			m.set_shader_parameter("trans", part.get("trans", Vector3.ZERO))
 			m.set_shader_parameter("sss", part.get("sss", 0.0))

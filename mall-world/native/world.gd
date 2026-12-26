@@ -50,6 +50,7 @@ var ocean: ShaderMaterial
 var waters: Array[ShaderMaterial] = []
 var mirror_sheets: Array[MeshInstance3D] = []
 var lights := {}
+var room_mats: Array[ShaderMaterial] = []          # the lift's surfaces: they take the light of the room the lift is in
 
 var _lightmap: RID
 var _lightmap_inst: RID
@@ -61,6 +62,7 @@ var _flip := false
 
 ## Switches for testing without a graphics card (set before load_all): nolamps, noprobes, nofog, nossr, nossil, nossao, nodetail
 static var lite := {}
+const CLAY := Color(0.735, 0.735, 0.735)       # half-grey, as a display colour
 
 
 # ------------------------------------------------------------------------------------------ loading
@@ -123,7 +125,10 @@ func load_all(on_progress: Callable) -> void:
 	images.clear()
 	_lightmap = RenderingServer.lightmap_create()
 	RenderingServer.lightmap_set_textures(_lightmap, _lightmap_tex.get_rid(), false)
+	# the baked light belongs to every room, wherever it is: without bounds the engine drops it when the origin is out of sight
+	RenderingServer.lightmap_set_probe_bounds(_lightmap, AABB(Vector3(-4000, -400, -4000), Vector3(8000, 1200, 8000)))
 	_lightmap_inst = RenderingServer.instance_create2(_lightmap, get_world_3d().scenario)
+	RenderingServer.instance_set_ignore_culling(_lightmap_inst, true)
 	RenderingServer.lightmaps_set_bicubic_filter(true)
 	await get_tree().process_frame
 
@@ -170,7 +175,7 @@ func _build_zone(zname: String, def: Dictionary, root: Node, atlases: Array) -> 
 	z.group = Node3D.new()
 	z.group.name = zname
 	z.outdoors = def.cluster == "shore"
-	z.dynamic = zname == "lift"          # the lift travels: it is lit by wherever it is, not by its bake
+	z.dynamic = zname == "lift"          # the lift travels: its bake holds its own lamp, and the room it is in adds to that
 	add_child(z.group)
 	var slice := atlases.find(def.atlas)
 	for part in def.parts:
@@ -191,7 +196,7 @@ func _build_zone(zname: String, def: Dictionary, root: Node, atlases: Array) -> 
 ## Give a mesh from the build its materials, layers and light.
 func _dress(node: MeshInstance3D, part: String, z: Zone, slice: int) -> void:
 	var mesh := node.mesh
-	var lightmapped := part == "baked" and not z.dynamic
+	var lightmapped := part == "baked"
 	for i in mesh.get_surface_count():
 		var src := mesh.surface_get_material(i) as BaseMaterial3D
 		if src == null:
@@ -202,9 +207,9 @@ func _dress(node: MeshInstance3D, part: String, z: Zone, slice: int) -> void:
 		RenderingServer.instance_geometry_set_lightmap(node.get_instance(), _lightmap_inst, Rect2(0, 0, 1, 1), slice)
 	match part:
 		"baked":
-			node.layers = L_DYN if z.dynamic else L_STATIC
+			node.layers = L_STATIC
 		"props", "object":
-			node.layers = L_DYN if z.dynamic else (L_PROPS | L_SUN if z.outdoors else L_PROPS)
+			node.layers = L_PROPS | L_SUN if z.outdoors else L_PROPS
 		"emit":
 			node.layers = L_STATIC | L_SUN if z.outdoors else L_STATIC
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -250,6 +255,8 @@ static func surface_of(mat_name: String) -> Dictionary:
 		return false
 	if n.contains("flag"):
 		return { "detail": Vector4(0.10, 0.06, 0.0010, 70), "trans": Vector3(0.75, 0.75, 0.75), "wave": true }
+	if n == "glass_dark":
+		return { "roughness": 0.3 }          # smoked glass: a glow of the room in it, not a picture of it
 	if rx.call(["plant", "leaf", "leaves", "frond", "palm", "foliage", "yucca", "fern"]):
 		return { "detail": Vector4(0.30, 0.22, 0.0015, 16), "trans": Vector3(0.30, 0.50, 0.10) }
 	if rx.call(["chrome", "metal", "pole", "brass", "steel", "alumin", "iron", "copper"]) or n.ends_with("coaster"):
@@ -286,8 +293,18 @@ func surface_material(src: BaseMaterial3D, mode: String, opts := {}) -> ShaderMa
 	else:
 		o = surface_of(mname)
 	o.merge(opts, true)
+	if lite.has("clay") and not o.get("scissor", false) and mname != "test_mirror":
+		# everything one grey: what is left is the light, to check the lamps against the bake
+		var clay := StandardMaterial3D.new()
+		clay.resource_name = mname
+		clay.albedo_color = CLAY
+		clay.roughness = 1.0
+		src = clay
+		o = { "room": o.get("room", false) }
 	var m := ShaderMaterial.new()
 	m.resource_name = mname
+	if o.get("room", false):
+		room_mats.append(m)
 	if src.albedo_texture != null:
 		defs.append("ALBEDO_TEX")
 	if src.roughness_texture != null or src.metallic_texture != null:
@@ -324,11 +341,9 @@ func _convert(src: BaseMaterial3D, part: String, z: Zone) -> Material:
 	var mname := src.resource_name
 	var pool := z.name == "court"
 	if part == "baked" or part == "props" or part == "object":
-		if z.dynamic:
-			return surface_material(src, "live", { "rim": 0.1 })
 		if part == "baked":
-			return surface_material(src, "lightmap", { "pool": pool })
-		var o := { "pool": pool }
+			return surface_material(src, "lightmap", { "pool": pool, "room": z.dynamic })
+		var o := { "pool": pool, "room": z.dynamic }
 		var s := surface_of(mname) if src.albedo_texture == null else {}
 		o["rim"] = 0.0 if s.get("wave", false) else 0.16
 		return surface_material(src, "sun" if z.outdoors else "vertex", o)
@@ -443,7 +458,7 @@ func adopt(node: Node3D, zone_name: String) -> Node3D:
 		list.append(c)
 	for mi in list:
 		var mesh := mi.mesh
-		var has_light: bool = (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0 and not (z != null and z.dynamic)
+		var has_light: bool = (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0
 		for i in mesh.get_surface_count():
 			var src := mesh.surface_get_material(i) as BaseMaterial3D
 			if src == null:
@@ -451,12 +466,18 @@ func adopt(node: Node3D, zone_name: String) -> Node3D:
 			if src.emission_enabled and src.emission_texture == null and src.albedo_texture == null:
 				mi.set_surface_override_material(i, emit_material(src))
 			elif has_light:
-				mi.set_surface_override_material(i, surface_material(src, "vertex", { "rim": 0.16 }))
+				mi.set_surface_override_material(i, surface_material(src, "vertex", { "rim": 0.16, "room": z != null and z.dynamic }))
 			else:
 				mi.set_surface_override_material(i, surface_material(src, "live", { "rim": 0.12 }))
 		mi.layers = L_DYN
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return node
+
+
+## The light of the room the lift stands in (as irradiance, in the bake's units).
+func set_room_light(c: Vector3) -> void:
+	for m in room_mats:
+		m.set_shader_parameter("room_light", c)
 
 
 func show_zone(zname: String, on: bool) -> void:
@@ -578,7 +599,7 @@ func _build_probes() -> void:
 		rp.name = "probe_" + pname
 		var c := (lo + hi) * 0.5
 		rp.position = c
-		rp.size = (hi - lo) + Vector3(0.1, 0.1, 0.1)
+		rp.size = (hi - lo) + Vector3(0.3, 0.3, 0.3)       # a little past the walls, so what stands on the floor is well inside
 		rp.origin_offset = pos - c
 		rp.box_projection = true
 		rp.interior = true
@@ -586,7 +607,7 @@ func _build_probes() -> void:
 		rp.cull_mask = L_STATIC | L_PROPS
 		rp.update_mode = ReflectionProbe.UPDATE_ONCE
 		rp.max_distance = (hi - lo).length() + 20.0
-		rp.blend_distance = 1.5
+		rp.blend_distance = 0.05                           # the room's light right up to its walls: nothing else lights what moves
 		rp.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
 		z.group.add_child(rp)
 		z.probe = rp
@@ -636,11 +657,11 @@ func _build_lamps() -> void:
 		var z: Zone = zones[zname]
 		if not lights.has(zname) or z.outdoors:
 			continue
-		z.lamps = make_lamps(lights[zname], z.dynamic)
+		z.lamps = make_lamps(lights[zname], z.dynamic, zone_aabb(z).position.y)
 		z.group.add_child(z.lamps)
 
 
-func make_lamps(list: Array, cab := false) -> Node3D:
+func make_lamps(list: Array, cab := false, floor_y := 0.0) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "lamps"
 	var seen := {}
@@ -660,7 +681,8 @@ func make_lamps(list: Array, cab := false) -> Node3D:
 			var ext := hi - lo
 			var size := Vector2(ext.x, ext.z) if absf(n.y) > 0.5 else (Vector2(ext.z, ext.y) if absf(n.x) > 0.5 else Vector2(ext.x, ext.y))
 			al.area_size = Vector2(maxf(size.x, 0.1), maxf(size.y, 0.1))
-			al.area_range = 4.0 + sqrt(area) * 5.0 if not cab else 3.5
+			# far enough to light the floor below it, however high the ceiling
+			al.area_range = maxf(4.0 + sqrt(area) * 5.0, (c.y - floor_y) * 2.4 + sqrt(area) * 2.0) if not cab else 3.5
 			al.position = c + n * 0.03
 			# an area light shines along its own -z
 			var up := Vector3.UP if absf(n.y) < 0.9 else Vector3.BACK
@@ -697,7 +719,9 @@ func make_lamps(list: Array, cab := false) -> Node3D:
 
 
 static func lamp_energy(m: String, strength: float) -> float:
-	return strength * (0.085 if m.begins_with("daylight") else 0.22)
+	# measured against the bake with a grey card on the floor (--lite=clay): the room's probe gives what moves about
+	# 40% of the light the bake puts on the floor, and the lamps are set to bring the rest
+	return strength * (0.075 if m.begins_with("daylight") else 0.055)
 
 
 # ---------------------------------------------------------------------------------------------- sky
