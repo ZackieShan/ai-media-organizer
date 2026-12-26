@@ -532,6 +532,43 @@ hold the button to scrap it. Scrapping gives back every part in it that
 is kept for good, and a boat that has reached the drain gives a bonus
 part for every two drains, three at most.
 
+## Sails, parasols and passengers in the wind
+
+Everything standing on the boat leans on its foot by the force the wind
+puts on it: a sail bellies out downwind and flaps when the wind runs
+along it, a feather trembles, a parasol leans and shivers, a flame leans
+over. The lean feeds back. A leaning sail spills wind and pushes lower
+down, so the boat heels and turns differently than with a stiff one.
+Past set wind speeds things give way. A paper parasol blows inside out
+at 2.8 m/s and then catches less than half the wind and keeps no rain
+off a candle. Paper tears at 6 m/s dry and 3 m/s wet through, and the
+torn piece flies off, lands, soaks and drifts. A sail is pulled out of
+its lashings when the push passes what they hold. A loose passenger is
+pushed over, and a candle that falls goes out. The kid's breath counts
+as wind: from 12 cm it leans a parasol 17 degrees, from 5 cm it turns it
+inside out. Each of these shows a line on screen ("The paper parasol
+blew inside out.", "The wind tore the paper sail.", "The army man fell
+over.") and a line with a lesson in the report under "Changed in the
+water". The numbers are in the "Sails and parasols" group of
+`tuning/tuning.gd`, and the model is in `boat/part_motion.gd`.
+
+Measured with real water, wind from astern:
+
+| Wind at the part | Parasol | Paper sail | Leaf sail | Feather |
+| --- | --- | --- | --- | --- |
+| 0.7 m/s | 1° | 2° | 1° | 3° |
+| 1.7 m/s | 4° | 11° | 7° | 14° |
+| 2.7 m/s | 17° | 25° | 16° | 31° |
+| 3.7 m/s | inside out, 8° | 39° | 28° | 46° |
+| 4.7 m/s | 13° | 51° | 39° | 55° |
+
+In a rising wind the feather was taken at 5.2 m/s, the paper sail at
+5.7, a dry parasol tore at 6.2 and the leaf sail was taken at 6.8. Loose
+passengers: the birthday candle fell and went out at 3.8 m/s, the army
+man at 5.2, and the dinosaur stood through 7. Natural gusts at parasol
+height rarely pass 2.8 m/s on the calmer gutters, so there a flip mostly
+comes from the breath or the biggest gust.
+
 ## The wind in the world
 
 The world moves with the weather. One wind blows over the whole street,
