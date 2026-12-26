@@ -412,7 +412,8 @@ func _build_sampan() -> PackedVector3Array:
 	# The decks: the ends are covered over.
 	for end: float in [-1.0, 1.0]:
 		_face(Vector3(0.0, rim, half * end), Vector3(wide, rim, half * 0.56 * end), Vector3(-wide, rim, half * 0.56 * end), Vector3.UP)
-	_float_in(top, PaperSheet.area(foot))
+	# Flat bottomed and nearly as wide below as above: it stands on the water right out to its sides.
+	_float_in(top, PaperSheet.area(foot), 0.9)
 	var corners: PackedVector3Array = _ring(foot, bottom)
 	corners.append_array(_ring(top, rim))
 	return corners
@@ -427,7 +428,7 @@ func _build_box() -> PackedVector3Array:
 	])
 	_walls(_ring(square, bottom), _ring(square, rim))
 	_floor(_ring(square, bottom), Vector3.DOWN)
-	_float_in(square, PaperSheet.area(square))
+	_float_in(square, PaperSheet.area(square), 0.85)
 	var corners: PackedVector3Array = _ring(square, bottom)
 	corners.append_array(_ring(square, rim))
 	return corners

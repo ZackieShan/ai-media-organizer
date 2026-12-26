@@ -467,7 +467,7 @@ here can fold it at the table.
 | --- | --- | --- | --- |
 | Paper boat | A whole sheet | Rides high, the peak catches the wind. Folds lock fairly well | In the book from the start |
 | Paper hat | A whole sheet | Set down on its brim, riding on the air caught under it. Tall, light and tippy, and its folds are the first to go | Caught in gutter 1 |
-| Paper cup | A square | Tall and narrow: keeps a lot of water out and falls over easily | Caught in gutter 3 |
+| Paper cup | A square | Tall and narrow: keeps a lot of water out, and a gust or a knock can put it on its side | Caught in gutter 3 |
 | Paper box | A square | Square, straight sided, very hard to tip. Its folds tuck into each other and hold the longest | Caught in gutter 5 |
 | Sampan | A square | Long and low with a deck over each end. Steady, and the wind hardly finds it | Caught in gutter 7 |
 
