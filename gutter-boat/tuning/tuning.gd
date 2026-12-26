@@ -1217,7 +1217,7 @@ extends Resource
 @export_range(5.0, 1200.0, 5.0, "suffix:s") var join_touch_time: float = 150.0
 ## How soaked paper has to be before it tears away from whatever is
 ## holding it: glue, tape or string.
-@export_range(0.3, 1.0, 0.01) var paper_tear_soak: float = 0.95
+@export_range(0.3, 1.0, 0.01) var paper_join_tear_soak: float = 0.95
 ## How much of a lashing's hold is left on paper that is soaked, just before it tears.
 @export_range(0.0, 1.0, 0.01) var paper_wet_hold: float = 0.25
 ## How much of an ice cube, a sugar cube or a sliver of soap has to be

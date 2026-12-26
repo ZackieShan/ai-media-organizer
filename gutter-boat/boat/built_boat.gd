@@ -867,7 +867,7 @@ func _wear_lashings(delta: float) -> bool:
 		var over: int = lashing.y
 		for part: int in [lashing.y, lashing.x]:
 			var kind: BoatPart = design.kinds[part]
-			if kind.wicks and not kind.clumps and ship.soak[part] >= tuning.paper_tear_soak:
+			if kind.wicks and not kind.clumps and ship.soak[part] >= tuning.paper_join_tear_soak:
 				why = ShipLog.TORE
 				over = part
 			elif kind.melt_rate > 0.0 and not kind.jet and ship.melted[part] >= tuning.melt_lets_go:
