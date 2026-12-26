@@ -1,10 +1,13 @@
-# Gutter Boat
+# Rainy Day Regatta Club
 
-A kid sails homemade boats down a rain gutter. This is the prototype: one
-block, one storm, a pocketful of twigs, matchsticks and bottle caps to build
-a boat from, a lungful of air and a pocket of rocks, on water that is really
+A kid sails homemade boats down a rain gutter. Five streets and a storm
+over each, a pocketful of twigs, matchsticks and bottle caps to build a
+boat from, a lungful of air and a pocket of rocks, on water that is really
 simulated. You build a boat, sail it, see what the gutter did to it, mend it
-and go again.
+and go again. You win new parts, find others caught in the gutter, and can
+make a gutter of your own.
+
+The folder is still called `gutter-boat`.
 
 ## How to run
 
@@ -20,11 +23,11 @@ steady flow and the readout says so.
 ### A build to hand to someone
 
 `export_presets.cfg` has one preset, Windows Desktop, which makes a single
-`GutterBoat.exe` with the game's files inside it. In the editor: Project,
+`RainyDayRegattaClub.exe` with the game's files inside it. In the editor: Project,
 Export, Export Project (it offers to download the export templates the
 first time). From the command line, with the templates installed:
 
-    godot --headless --path . --export-release "Windows Desktop" build/GutterBoat.exe
+    godot --headless --path . --export-release "Windows Desktop" build/RainyDayRegattaClub.exe
 
 `build/` is not kept in git.
 
@@ -41,31 +44,47 @@ water's path by putting things in it.
 | Click on a rock | Pick it back up |
 | Click on the leaf dam | Pull it apart. The pool behind it goes all at once and a surge runs down the gutter |
 | Click on the fire hydrant | Open it, or shut it |
+| Click on a part with a tag over it | Pick it out of the water. It is yours for good (see Prizes and finds) |
 | Click your stranded boat, or N | Lift it back into the water. It costs you (see Stranded, below) |
 | R | Gather all your rocks. Whatever they were holding back lets go |
 | Space | During a run or at the report: go back to the bench. Rocks stay where you put them |
 
 A lungful lasts three seconds and takes two to get back. You have twelve rocks.
-You can only reach about a metre and a half from where you are.
+You can only reach about a metre and a half from where you are. A
+see-through rock sits under the pointer wherever a click would set one down.
+
+The game runs fullscreen with a big pointer that cannot leave the window.
+The first time out, a line at the bottom says how to blow, and then how to
+set a rock.
 
 At the build bench:
 
 | Input | What it does |
 | --- | --- |
-| The row of buttons along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket |
-| The Tie with row above it | Pick what parts are tied or stuck on with. Each shows how many lashings' worth is left |
+| The pictures along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket. A kind you have not won or found yet is greyed out |
+| The Tie with row | Pick what parts are tied or stuck on with. Each shows how many lashings' worth is left |
+| Move over the cardboard | A ghost of the part shows where it would go |
 | Press on the cardboard | Set one down |
 | Drag a part | Move it. It comes to the top of the pile, and is tied on afresh with whatever is picked |
-| Click a part | Turn it an eighth of a turn |
-| Drag a part off the cardboard | Put it back in your pocket |
+| Turn it, Turn it back, or the mouse wheel, or Q and E | Turn the part last touched an eighth of a turn |
+| Put it back, or Delete, or drag it off the cardboard | Put it back in your pocket |
+| Turn left, Turn right, or the arrow keys | Turn the cardboard round to see the boat from another side |
+| From the side | Tip the view down to look at the boat side on, and back |
 | Click a red outline | Put a new part where one was lost |
 | Space, or Launch | Put the boat in the water |
-| Next gutter, Gutter before | Take the boat on the bench to another gutter you have opened |
 | P, or Paper boat | Fold a paper boat and launch that |
+| Start again | Clear the cardboard |
+| Club | Go to the front page |
+
+The front of the boat is marked on the cardboard with an arrow. One line
+at the bottom says what to do next, and a tag by the heading says whether
+the boat will float.
 
 | Key | What it does |
 | --- | --- |
+| Esc | Have a rest: keep playing, go back to the club's front page, or hold the button to stop |
 | F11 | Toggle fullscreen |
+| F3 | Show or hide the line of numbers for tuning by |
 
 Debug keys, for feeling out the water:
 
@@ -82,7 +101,10 @@ It is a stormy day, seen from a child's height. The storm lasts three
 minutes. It starts as a sun shower, with warm light, glints on the water and
 a rainbow down the street. It builds to a downpour under swollen grey clouds,
 with lightning at its height, and eases off until the sun is back.
-The game opens at the build bench, a flattened cardboard box on the sidewalk
+The game opens on the club's front page: Sail puts the boat on your bench
+in the water, Build goes to the bench, Gutters is a page with a card for
+each street, and Make a gutter is a page for designing your own. The
+build bench is a flattened cardboard box on the sidewalk
 by the top of the block, with a small raft already laid out. Change it or
 clear it and build your own, then launch it and follow it down the block.
 The storm clock waits while you build. A run ends when the boat sinks,
@@ -210,6 +232,76 @@ Back at the bench the boat is as the run left it. Lost parts are red
 outlines: click one to put a new part there. Parts lost are gone from your
 pocket until the next day. Parts that worked loose are yellow and stay
 weak until you pick them up and set them down again.
+
+While the boat is out, the HUD shows it part by part: a round green mark
+for a part that is sound, a half-filled one for a part that has worked
+loose, a diamond for one that is full of water and an empty square for one
+that is gone, with the count in words beside them. On the boat itself a
+loose part hangs askew, a swamped cap has water in it, a part that tears
+off goes with a splash, and a line says which part it was. A boat that
+sinks is watched going under before the report comes up.
+
+## Prizes and finds
+
+Each gutter has a prize. Get a boat you built to its storm drain and a new
+kind of part comes in your pocket every day from then on:
+
+| Gutter | Prize | What it is |
+| --- | --- | --- |
+| Our street | 3 corks | Lots of float in a small space |
+| The back alley | 6 straws | A stick as long as a lolly stick that weighs a third as much and never soaks |
+| The park road | 4 walnut shells | A little hull, bigger than a bottle cap. Fills if a wave comes over the rim |
+| The hill | 2 feathers | A sail half as big again as a leaf at a third of the weight. Weak, and it soaks fast |
+| The bottom road | 3 balsa planks | A deck: 15 cm by 3 cm, as light as a twig and the strongest part there is |
+
+Two parts are also caught somewhere down every gutter at the start of each
+run, each with a paper tag over it. Sail within a hand's width of one, or
+click it, and it is yours for good: one more of that kind in your pocket
+every day. Kinds you have never had turn up three times as often. What you
+have won and found lasts until you close the game.
+
+A part is data, like a boat material: an entry under Parts in the tuning
+resource. `from_the_start` says whether it is in the pocket on the first
+day, `find_chance` how often it turns up in a gutter, and a gutter's
+`prize` names the part it gives.
+
+## Things that happen
+
+Every so often while a boat is out, something happens on the street. Which
+thing, and when, is down to chance, so no two runs are the same:
+
+| | What happens |
+| --- | --- |
+| A car | Comes down the road and throws a wave at the curb |
+| A wave | Someone upstream empties a bucket: 14 litres land in the gutter behind the boat and run down on it |
+| A cloudburst | The rain comes down a third harder for nine seconds, and the gutter rises with it |
+| A flurry | A hard gust from any quarter, and four twigs blown into the water ahead |
+| A ball | Rolls in off the road just ahead and across the channel |
+| A duck | A rubber one, dropped in ahead |
+| The hydrant | Lets go early, for half its usual time |
+
+Each goes through the same water, wind and junk as everything else, so
+what it does to the boat is whatever that does. A short line on the HUD
+says what has started. How long between them, and how likely each is, are
+under "Things that happen" in the tuning resource, and a street can have
+its own. Things come thicker the harder it rains.
+
+## Make a gutter
+
+The fourth tile on the front page. Pick how long the gutter is (20, 36 or
+56 m), how steep, whether it is straight, has one bend or wiggles, which
+of the club's streets it looks like, and how hard it rains. The gutter is
+drawn from above. Press a thing in the tray under it to drop it into the
+biggest gap, drag it along the gutter to move it, and press it again or
+drag it out to take it away: leaves, a tire, a driveway, gravel, a
+pothole, two cracks, a hose, a downspout, a grate, the hydrant and a burst
+pipe. Cars, frogs and junk are switches. Sail it puts the boat on your
+bench straight into it.
+
+The page makes a gutter exactly like the club's own (a path, the numbers
+that differ and the things it does without), so anything a made gutter
+does, a gutter in the tuning resource can do too. What was made is kept
+until you close the game, and has its own card on the Gutters page.
 
 ## The block
 
@@ -467,7 +559,9 @@ in that folder are ready but not placed yet.
 | `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
 | `boat/` | Floating bodies and boat materials, the kinds of part, a boat's design, the boat built from one, and the record of what a run did to it |
 | `bench/` | The build bench |
-| `storm/` | The storm clock, the rain and the lightning |
+| `storm/` | The storm clock, the rain, the wind, the lightning, and the things that happen by chance |
+| `finds/` | Parts caught in the gutter to find, and the pocket that remembers what has been won and found |
+| `ui/` | The look of every page and panel: the style's colours, sizes and fonts, the pill button, the tile, the chunky shapes, the club's front page and the make-a-gutter page |
 | `input/` | The pointer input layer: position, press, drag and release |
 | `kid/` | The player: blowing, and rocks set down in the gutter |
 | `obstacles/` | Everything in the table above, and what each does to the bed |
@@ -476,7 +570,7 @@ in that folder are ready but not placed yet.
 | `effects/` | Spray: drops and mist |
 | `art/` | The Blender scene script, the saved scene and the exported models |
 | `camera/` | The camera that runs beside the boat |
-| `game/` | The main scene, the thin game loop and the end of run report |
+| `game/` | The main scene, the thin game loop, the HUD, the rest panel and the end of run report |
 | `tools/` | Command line checks |
 
 ## Checking from the command line
@@ -517,7 +611,25 @@ water carrying it, and how hard the wind pushes a leaf sail at different
 angles. Run it after changing any number under Water, Floating or Wind.
 
 All of them run on the first gutter. Set `GUTTER` to 2, 3, 4 or 5 in the
-environment to run them, or the game, on another.
+environment to run them, or the game, on another. Set `TITLE=0` to start
+the game at the bench without the front page, and `HAPPENINGS=0` to keep
+the street quiet, so a run can be repeated.
+
+## The pages and panels
+
+The front page, the bench, the HUD, the report and the make-a-gutter page
+follow one style guide: a cream page, ink outlines, pastel blocks with one
+chunky shape each, pill buttons that spring under the pointer, hard offset
+shadows only on things that lift, no gradients, and a dark theme (the
+Dark button on the front page). `ui/style.gd` holds its colours, sizes and
+radii under the guide's own names, scaled from the guide's pixels to the
+3840 by 2160 base. Headings are set in Fraunces and everything else in DM
+Sans, both under the SIL Open Font Licence, with the licence texts beside
+the font files in `art/ui/fonts/`. Words on the pages are short plain
+sentences in sentence case.
+
+A panel that draws itself redraws only when something it shows has
+changed, not every frame.
 
 ## Build order
 
