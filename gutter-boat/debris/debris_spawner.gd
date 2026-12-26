@@ -90,6 +90,7 @@ func _spawn(distance: float, offset: float, chosen: int = -1) -> Debris:
 			Debris.Kind.TWIG, Debris.Kind.TWIG, Debris.Kind.TWIG, Debris.Kind.LEAF, Debris.Kind.LEAF, Debris.Kind.LEAF,
 			Debris.Kind.BALL, Debris.Kind.CAN, Debris.Kind.CAN, Debris.Kind.CUP, Debris.Kind.CUP,
 			Debris.Kind.BOTTLE, Debris.Kind.BOTTLE, Debris.Kind.CARTON, Debris.Kind.FLIP_FLOP,
+			Debris.Kind.CRISP_PACKET, Debris.Kind.CRISP_PACKET, Debris.Kind.FEATHER,
 		]
 		piece.kind = pool[_random.randi() % pool.size()]
 	_made += 1

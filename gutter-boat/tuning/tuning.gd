@@ -998,6 +998,115 @@ extends Resource
 ## How hard the air pushes on a leaf sail held square to it. About 1.2 for a small flat plate.
 @export_range(0.0, 3.0, 0.05) var sail_force: float = 1.2
 
+@export_group("Flutter")
+## Everything here is about light things moving in the wind: a leaf on
+## the water, a crisp packet, a feather, the leaves along the road, the
+## trees. All of them take the wind from the same place the boats do.
+##
+## A leaf, a crisp packet or a feather is a thin plate. Air meeting it at
+## an angle pushes square to it, harder the bigger the angle, up to this
+## much of the full push of the wind on its area.
+@export_range(0.2, 3.0, 0.05) var plate_push_most: float = 1.2
+## How fast that push builds as the plate tilts into the wind. A thin flat
+## plate gains about 6.3 for a tilt of one radian.
+@export_range(0.5, 8.0, 0.1) var plate_push_slope: float = 6.3
+## The push lands ahead of the plate's middle, toward the edge the wind
+## meets first, by this share of its length. That is what lifts the
+## windward edge, and what turns a leaf over. About a quarter for a flat plate.
+@export_range(0.0, 0.5, 0.01) var plate_push_ahead: float = 0.25
+## How much a dry leaf curls up at its edges, as a tilt in radians. The
+## curl is what lets wind get under a leaf that is lying flat.
+@export_range(0.0, 0.6, 0.01, "suffix:rad") var leaf_curl: float = 0.22
+## How much of that curl is left when the leaf is soaked through and limp.
+@export_range(0.0, 1.0, 0.01) var leaf_curl_soaked: float = 0.15
+## The air breaks away from an edge in beats: so many for each length of
+## the plate that the wind blows past it (about 0.2 for a flat plate). At
+## 2 m/s a 10 cm leaf trembles four times a second.
+@export_range(0.02, 1.0, 0.01) var flutter_beat: float = 0.2
+## How much the push swells and slackens with each beat, as a share of itself.
+@export_range(0.0, 1.5, 0.05) var flutter_depth: float = 0.6
+## How hard each beat rocks the plate from side to side, as a share of the
+## wind's push on it times its width.
+@export_range(0.0, 1.0, 0.01) var flutter_rock: float = 0.2
+## How hard each beat twists it round, the same way.
+@export_range(0.0, 0.5, 0.005) var flutter_twist: float = 0.03
+## Water holds on to a thing lying on it, by its skin: so many newtons for
+## each metre of edge the wind has to peel up. For clean water it is 0.07,
+## for the dirty water in a gutter rather less. With this a dry leaf on
+## the water turns over when the air at it passes about 2.5 m/s: a breath
+## from a hand's width away, or the peak of a gust in a downpour.
+@export_range(0.0, 0.3, 0.005, "suffix:N/m") var water_skin_hold: float = 0.045
+## Trembling you can see even when the water holds the leaf flat: the
+## edge that is clear of the water bends up and shakes. How far it lifts
+## for each pascal of wind pressure on it, in radians, when dry.
+@export_range(0.0, 0.5, 0.005, "suffix:rad/Pa") var leaf_edge_give: float = 0.09
+## The most the edge bends.
+@export_range(0.0, 1.5, 0.01, "suffix:rad") var leaf_edge_most: float = 0.6
+## How high leaves let go by a tree start out above the water.
+@export_range(0.1, 6.0, 0.1, "suffix:m") var leaf_fall_from_min: float = 0.5
+@export_range(0.1, 6.0, 0.1, "suffix:m") var leaf_fall_from_max: float = 1.8
+
+@export_subgroup("Leaves on the road")
+## How many dead leaves lie about on the road and the sidewalk.
+@export_range(0, 400, 1) var road_leaves: int = 90
+## How far up and down the street from where the camera looks they are kept.
+@export_range(1.0, 30.0, 0.5, "suffix:m") var road_leaf_range: float = 7.0
+## Weight of one dry leaf, and how much heavier it is wet.
+@export_range(0.0001, 0.005, 0.0001, "suffix:kg") var road_leaf_weight: float = 0.0006
+@export_range(0.0, 4.0, 0.05) var road_leaf_wet_gain: float = 0.8
+## Area of one, flat.
+@export_range(0.0005, 0.02, 0.0001, "suffix:m²") var road_leaf_area: float = 0.003
+## How much it grips the ground: dry on dry, and stuck down wet. With
+## these a dry leaf goes when the wind at head height passes about
+## 4.5 m/s, a half-wet one at 7 and a sodden one only in the peak of the
+## worst gusts, near 10.
+@export_range(0.0, 2.0, 0.01) var road_leaf_grip_dry: float = 0.35
+@export_range(0.0, 6.0, 0.01) var road_leaf_grip_wet: float = 0.6
+## How fast a leaf wets in a downpour, and how fast it dries when it has
+## stopped. Shares a second. A leaf in the open wets right through, one
+## under a tree or against a wall only a fifth of the way.
+@export_range(0.0, 1.0, 0.005) var road_leaf_wetting: float = 0.05
+@export_range(0.0, 1.0, 0.005) var road_leaf_drying: float = 0.02
+## How much of the wind's speed a tumbling leaf loses to the ground each second.
+@export_range(0.0, 20.0, 0.1) var road_leaf_scuff: float = 3.0
+## The share of a skittering leaf's speed that goes into hops off the ground.
+@export_range(0.0, 1.0, 0.01) var road_leaf_hop: float = 0.3
+## How far above the ground a leaf's middle is when it lies flat, and the
+## height its wind is taken at when it stands on edge.
+@export_range(0.001, 0.05, 0.001, "suffix:m") var road_leaf_lie: float = 0.004
+@export_range(0.005, 0.1, 0.001, "suffix:m") var road_leaf_stand: float = 0.03
+
+@export_subgroup("Trees and grass")
+## How far the top of a tree leans in a wind of 5 m/s at head height. It
+## goes with the square of the wind: a 10 m/s gust leans it four times as far.
+@export_range(0.0, 1.0, 0.005, "suffix:m") var sway_tree_lean: float = 0.12
+## How many times a second it rocks.
+@export_range(0.05, 5.0, 0.05, "suffix:Hz") var sway_tree_rate: float = 0.45
+## How far each leaf shivers for each metre a second of wind.
+@export_range(0.0, 0.05, 0.0005, "suffix:m") var sway_tree_shiver: float = 0.005
+## The same for the hedge, the grass and the flowers.
+@export_range(0.0, 0.3, 0.001, "suffix:m") var sway_hedge_lean: float = 0.02
+@export_range(0.05, 8.0, 0.05, "suffix:Hz") var sway_hedge_rate: float = 1.3
+@export_range(0.0, 0.05, 0.0005, "suffix:m") var sway_hedge_shiver: float = 0.003
+@export_range(0.0, 0.2, 0.001, "suffix:m") var sway_grass_lean: float = 0.02
+@export_range(0.05, 8.0, 0.05, "suffix:Hz") var sway_grass_rate: float = 2.4
+@export_range(0.0, 0.02, 0.0001, "suffix:m") var sway_grass_shiver: float = 0.0008
+@export_range(0.0, 0.2, 0.001, "suffix:m") var sway_flower_lean: float = 0.035
+@export_range(0.05, 8.0, 0.05, "suffix:Hz") var sway_flower_rate: float = 1.7
+@export_range(0.0, 0.02, 0.0001, "suffix:m") var sway_flower_shiver: float = 0.0006
+## How many times a second leaves shiver in still air, and how much
+## faster for each metre a second of wind.
+@export_range(0.0, 10.0, 0.1, "suffix:Hz") var sway_shiver_rate: float = 1.5
+@export_range(0.0, 5.0, 0.05) var sway_shiver_quicken: float = 0.9
+
+@export_subgroup("Finds and the leaf dam")
+## How far a find caught in the water tips with the slope of the water under it.
+@export_range(0.0, 3.0, 0.05) var find_tip: float = 1.0
+## How far it swings round for each metre a second of water going past.
+@export_range(0.0, 3.0, 0.05, "suffix:rad") var find_swing: float = 0.5
+## How many of the leaf dam's leaves lie on top, where the wind can get at them.
+@export_range(0, 260, 1) var leaf_dam_loose: int = 70
+
 @export_group("Fire hydrant")
 @export_range(0.0, 200.0, 0.1, "suffix:m") var hydrant_distance: float = 25.0
 ## How far back from the curb it stands.
@@ -1096,6 +1205,11 @@ extends Resource
 @export var flip_flop: BoatMaterial
 ## An empty juice carton.
 @export var juice_carton: BoatMaterial
+## An empty crisp packet. Foil that weighs next to nothing: it rides on
+## the skin of the water and goes where the wind sends it.
+@export var crisp_packet: BoatMaterial
+## A feather off a pigeon. Lighter still.
+@export var lost_feather: BoatMaterial
 
 ## How much the sun is out at this storm strength, from 0 (gone) to 1 (a sun shower).
 ## The part kind with this name, or null.

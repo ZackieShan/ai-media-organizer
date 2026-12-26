@@ -133,7 +133,12 @@ func start(what: StringName) -> bool:
 			for index: int in tuning.leaf_fall_count:
 				var ahead: float = along + _random.randf_range(0.4, tuning.leaf_fall_reach)
 				if ahead < street.drain_start() - 1.0:
-					debris.drop(Debris.Kind.LEAF, ahead, tuning.channel_offset + _random.randf_range(-0.05, 0.45))
+					# Let go by the tree overhead: each comes down through the wind on its own.
+					var leaf: Debris = debris.drop(Debris.Kind.LEAF, ahead, tuning.channel_offset + _random.randf_range(-0.05, 0.45))
+					leaf.global_position.y += _random.randf_range(tuning.leaf_fall_from_min, tuning.leaf_fall_from_max)
+					leaf.global_basis = Basis.from_euler(Vector3(_random.randf_range(-1.0, 1.0), _random.randf() * TAU, _random.randf_range(-1.0, 1.0)))
+					leaf.linear_velocity = Vector3.ZERO
+					leaf.reset_physics_interpolation()
 			happened.emit("Leaves are coming down.")
 		&"thunder":
 			_flash()

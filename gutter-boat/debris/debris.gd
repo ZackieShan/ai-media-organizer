@@ -7,7 +7,7 @@ extends FloatingBody
 ## material from the tuning resource, so it bumps, jams, spins and strands by
 ## the same rules they do.
 
-enum Kind { TWIG, BALL, CAN, CUP, DUCK, BOTTLE, LEAF, FLIP_FLOP, CARTON, PAPER_BOAT }
+enum Kind { TWIG, BALL, CAN, CUP, DUCK, BOTTLE, LEAF, FLIP_FLOP, CARTON, PAPER_BOAT, CRISP_PACKET, FEATHER }
 
 static var _paints: Dictionary[String, StandardMaterial3D] = {}
 
@@ -22,6 +22,8 @@ const MATERIAL_IDS: Dictionary[Kind, StringName] = {
 	Kind.FLIP_FLOP: &"flip_flop",
 	Kind.CARTON: &"juice_carton",
 	Kind.PAPER_BOAT: &"paper",
+	Kind.CRISP_PACKET: &"crisp_packet",
+	Kind.FEATHER: &"lost_feather",
 }
 const BOTTLE_COLORS: Array[Color] = [Color(0.75, 0.9, 0.85), Color(0.3, 0.6, 0.35), Color(0.55, 0.75, 0.95)]
 const LEAF_COLORS: Array[Color] = [Color(0.62, 0.36, 0.08), Color(0.55, 0.18, 0.07), Color(0.7, 0.55, 0.1), Color(0.35, 0.42, 0.12)]
@@ -32,6 +34,7 @@ const TWIG_COLORS: Array[Color] = [Color(0.2, 0.14, 0.09), Color(0.15, 0.11, 0.0
 const BALL_COLORS: Array[Color] = [Color(0.7, 0.1, 0.08), Color(0.85, 0.62, 0.08), Color(0.1, 0.36, 0.62)]
 const CAN_COLORS: Array[Color] = [Color(0.08, 0.42, 0.4), Color(0.6, 0.08, 0.1), Color(0.8, 0.4, 0.06)]
 const CUP_COLORS: Array[Color] = [Color(0.86, 0.84, 0.78), Color(0.65, 0.16, 0.12), Color(0.12, 0.3, 0.5)]
+const PACKET_COLORS: Array[Color] = [Color(0.8, 0.1, 0.12), Color(0.1, 0.35, 0.7), Color(0.95, 0.75, 0.1), Color(0.15, 0.55, 0.25)]
 
 ## Rounded and smooth (the diorama look) or flat facets (the low-poly look).
 static var soft: bool = true
@@ -41,6 +44,9 @@ var kind: Kind = Kind.TWIG
 var _folded: ShaderMaterial = null
 ## Picks the size and colour, so the same number always gives the same piece.
 var variety: int = 0
+## For a leaf, a crisp packet or a feather: what the air does to a thin
+## light thing (see Flutterer). Null for everything else.
+var flutter: Flutterer = null
 
 
 func _ready() -> void:
@@ -68,7 +74,18 @@ func _ready() -> void:
 			_build_carton()
 		Kind.PAPER_BOAT:
 			_build_paper_boat()
+		Kind.CRISP_PACKET:
+			_build_crisp_packet(random)
+		Kind.FEATHER:
+			_build_feather()
 	super._ready()
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	# A leaf left high and dry still feels the wind. One on its way down the drain does not.
+	if flutter != null and not freeze:
+		flutter.step(self, delta)
 
 
 func _process(_delta: float) -> void:
@@ -259,6 +276,97 @@ func _build_leaf(random: RandomNumberGenerator) -> void:
 		Vector3(half_width * 0.6, 0.0, tall * 0.3), Vector3(-half_width * 0.6, 0.0, tall * 0.3),
 		Vector3(half_width * 0.6, 0.0, -tall * 0.3), Vector3(-half_width * 0.6, 0.0, -tall * 0.3),
 	])
+	flutter = Flutterer.new(tall, half_width * 2.0, 1.0)
+	flutter.edge = leaf
+	flutter.edge_rest = leaf.transform
+
+
+## An empty crisp packet: crumpled foil that weighs next to nothing. It
+## rides on the skin of the water, shivers in every breath of wind and
+## scoots off across the gutter in a gust.
+func _build_crisp_packet(random: RandomNumberGenerator) -> void:
+	var long: float = random.randf_range(0.13, 0.17)
+	var wide: float = long * 0.68
+	var color: Color = PACKET_COLORS[variety % PACKET_COLORS.size()]
+	# A sheet with a few hard creases in it, printed outside and silver inside.
+	var sheet: SurfaceTool = SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var across: int = 6
+	var along: int = 8
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	for row: int in along + 1:
+		for column: int in across + 1:
+			var pinch: float = 1.0 - 0.25 * sin(float(row) / float(along) * PI)
+			heights.append(random.randf_range(-0.004, 0.007) + 0.004 * absf(float(column) / float(across) - 0.5) / pinch)
+	for row: int in along:
+		for column: int in across:
+			var corners: Array[Vector3] = []
+			for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var c: int = column + step.x
+				var r: int = row + step.y
+				var pinch: float = 1.0 - 0.25 * sin(float(r) / float(along) * PI)
+				corners.append(Vector3(
+					(float(c) / float(across) - 0.5) * wide * pinch, heights[r * (across + 1) + c], (float(r) / float(along) - 0.5) * long
+				))
+			for triangle: Array in [[0, 2, 1], [0, 3, 2]]:
+				var facing: Vector3 = (corners[triangle[2]] - corners[triangle[0]]).cross(corners[triangle[1]] - corners[triangle[0]]).normalized()
+				for corner: int in triangle:
+					sheet.set_normal(facing)
+					sheet.set_color(color if (row > 0 and row < along - 1) else color.lerp(Color(0.85, 0.86, 0.88), 0.7))
+					sheet.add_vertex(corners[corner])
+	var foil: StandardMaterial3D = StandardMaterial3D.new()
+	foil.vertex_color_use_as_albedo = true
+	foil.metallic = 0.55
+	foil.roughness = 0.28
+	foil.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sheet.set_material(foil)
+	var packet: MeshInstance3D = MeshInstance3D.new()
+	packet.mesh = sheet.commit()
+	add_child(packet)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(wide * 0.8, 0.008, long * 0.9)
+	_add_shape(shape, Transform3D.IDENTITY)
+	float_depth = 0.008
+	volume = wide * long * 0.004
+	windage = wide * long * 0.25
+	float_points = PackedVector3Array([
+		Vector3(wide * 0.3, 0.0, long * 0.32), Vector3(-wide * 0.3, 0.0, long * 0.32),
+		Vector3(wide * 0.3, 0.0, -long * 0.32), Vector3(-wide * 0.3, 0.0, -long * 0.32),
+	])
+	flutter = Flutterer.new(long, wide, 0.7)
+	flutter.fill = 0.85
+	flutter.edge = packet
+	flutter.edge_rest = packet.transform
+
+
+## A feather a pigeon lost. The lightest thing in the gutter: it lies on
+## the water without wetting, lifts in any wind worth the name and comes
+## down see-sawing.
+func _build_feather() -> void:
+	var kind: BoatPart = tuning.parts.get(&"feather") as BoatPart
+	var long: float = 0.085
+	var wide: float = 0.022
+	var shown: Node3D = null
+	if kind != null:
+		long = kind.height
+		# The part stands up, as it does on a boat. Lay it down along the body.
+		shown = PartLook.build(kind, variety)
+		shown.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 0.0, long * 0.5))
+		add_child(shown)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(wide, 0.004, long)
+	_add_shape(shape, Transform3D.IDENTITY)
+	float_depth = 0.004
+	volume = wide * long * 0.003
+	windage = wide * long * 0.5
+	float_points = PackedVector3Array([
+		Vector3(wide * 0.3, 0.0, long * 0.35), Vector3(-wide * 0.3, 0.0, long * 0.35),
+		Vector3(wide * 0.3, 0.0, -long * 0.35), Vector3(-wide * 0.3, 0.0, -long * 0.35),
+	])
+	flutter = Flutterer.new(long, wide, 0.9)
+	if shown != null:
+		flutter.edge = shown
+		flutter.edge_rest = shown.transform
 
 
 ## Somebody's flip flop: a slab of foam with a strap. It floats flat and

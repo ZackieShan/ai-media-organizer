@@ -431,6 +431,16 @@ func air_velocity(at: Vector3) -> Vector3:
 	return wind.at(at, under.distance, under.offset, height) + _breath_at(at)
 
 
+## True while the kid is blowing.
+func breath_blowing() -> bool:
+	return _wind_velocity != Vector3.ZERO
+
+
+## How fast the kid's breath is moving the air at a world position, on top of the wind.
+func breath_at(at: Vector3) -> Vector3:
+	return _breath_at(at)
+
+
 func _breath_at(at: Vector3) -> Vector3:
 	var speed: float = _wind_velocity.length()
 	if speed < 0.001:

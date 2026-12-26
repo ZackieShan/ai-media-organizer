@@ -9,6 +9,12 @@ extends RefCounted
 
 const FOLDER: String = "res://art/models/props/"
 
+## The models that grow, and so move in the wind (see Sway).
+const SWAYS: Dictionary[StringName, Sway.Plant] = {
+	&"tree_a": Sway.Plant.TREE, &"tree_b": Sway.Plant.TREE, &"tree_c": Sway.Plant.TREE,
+	&"hedge": Sway.Plant.HEDGE, &"grass_tuft": Sway.Plant.GRASS,
+}
+
 static var _meshes: Dictionary[StringName, Mesh] = {}
 
 
@@ -25,6 +31,16 @@ static func mesh(prop: StringName) -> Mesh:
 			var dressed: ShaderMaterial = PhotoSurface.dressed(prop, shared.surface_get_material(index))
 			if dressed != null:
 				shared.surface_set_material(index, dressed)
+		# Trees, hedges and grass move in the wind: leaves, boughs and all.
+		if SWAYS.has(prop):
+			var plant: Sway.Plant = SWAYS[prop]
+			var height: float = shared.get_aabb().end.y
+			for index: int in shared.get_surface_count():
+				var given: Material = shared.surface_get_material(index)
+				if given is ShaderMaterial:
+					Sway.join(given as ShaderMaterial, plant, height)
+				else:
+					shared.surface_set_material(index, Sway.swaying(given, plant, height))
 	return _meshes[prop]
 
 

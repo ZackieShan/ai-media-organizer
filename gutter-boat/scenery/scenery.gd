@@ -255,6 +255,8 @@ func _build_flowers() -> void:
 			petals.albedo_color = Color.WHITE
 			petals.vertex_color_use_as_albedo = true
 			bloom.surface_set_material(Props.surface(bloom, "petal"), petals)
+			# Stalk, leaves and petals nod in the wind.
+			Sway.dress(bloom, Sway.Plant.FLOWER)
 			var patch: MultiMesh = MultiMesh.new()
 			patch.transform_format = MultiMesh.TRANSFORM_3D
 			patch.use_colors = true

@@ -44,6 +44,9 @@ uniform vec3 colour_check : source_color = vec3(0.5);
 varying vec3 laid_at;
 varying vec3 laid_normal;
 
+// A tree's trunk and boughs move in the wind with its leaves. Nothing else leans.
+#include "sway.gdshaderinc"
+
 void vertex() {
 	if (on_model > 0.5) {
 		laid_at = VERTEX;
@@ -51,6 +54,10 @@ void vertex() {
 	} else {
 		laid_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		laid_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	}
+	// The photograph stays where it was laid: the bark does not swim as the bough moves.
+	if (sway_lean > 0.0) {
+		VERTEX = sway_vertex(MODEL_MATRIX, VERTEX);
 	}
 }
 

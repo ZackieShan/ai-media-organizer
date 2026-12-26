@@ -24,6 +24,9 @@ var variety: int = 0
 
 var _age: float = 0.0
 var _look: Node3D = null
+## How far round the water's tugging has run, and the air's shaking.
+var _turn: float = 0.0
+var _beat: float = 0.0
 
 
 func _ready() -> void:
@@ -51,7 +54,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
-	_settle()
+	_settle(delta)
 	for node: Node in get_tree().get_nodes_in_group(&"player_boat"):
 		if (node as Node3D).global_position.distance_to(global_position) <= tuning.find_reach:
 			taken.emit()
@@ -104,13 +107,32 @@ func poke(_at: Vector3) -> void:
 	taken.emit()
 
 
-## Rides the water where it is caught, rocking and turning a little.
-func _settle() -> void:
+## Rides the water where it is caught. It lies to the slope of the water
+## under it, so a wave tips it as it passes. The water going by tugs it
+## round, harder and quicker the faster and rougher the water is. And the
+## air shakes it, the more the lighter it is: a feather shivers in a
+## breeze that a marble does not notice.
+func _settle(delta: float = 0.0) -> void:
 	var water: FlowSample = flow.sample_course(course.x, course.y)
 	var at: Vector3 = street.to_world(course.x, course.y)
 	var high: float = PAGE_SIZE.y if kind == null else kind.height
 	at.y = maxf(water.surface_y, water.ground_y + high * 0.3) + high * 0.15
-	at.y += sin(_age * 2.3) * 0.0015
+	var running: float = water.velocity.length()
+	_turn += (0.6 + running * 2.0 + water.churn * 25.0) * delta
+	var swing: float = running * tuning.find_swing * (sin(_turn) + 0.4 * sin(_turn * 2.7 + float(variety)))
 	var heading: Basis = Basis.looking_at(street.tangent_at(course.x), Vector3.UP)
-	heading = heading.rotated(Vector3.UP, float(variety) * 1.3 + sin(_age * 0.7) * 0.25)
-	global_transform = Transform3D(heading.rotated(heading.x, sin(_age * 1.9) * 0.06), at)
+	heading = heading.rotated(Vector3.UP, float(variety) * 1.3 + swing)
+	var tipped: Vector3 = (Vector3.UP - water.slope * tuning.find_tip).normalized()
+	heading = Basis(Quaternion(Vector3.UP, tipped)) * heading
+	if flow.wind != null:
+		var air: Vector3 = flow.wind.air_at(at, course.x, course.y, maxf(high * 0.5, 0.005))
+		var speed: float = air.length()
+		if speed > 0.05:
+			# The same shake a leaf on the water gets (see Flutterer), scaled by how light the thing is.
+			var long: float = PAGE_SIZE.z if kind == null else maxf(maxf(kind.length, kind.height), 0.01)
+			_beat += TAU * tuning.flutter_beat * speed / long * delta
+			var pressure: float = 0.5 * tuning.air_density * speed * speed
+			var light: float = clampf(0.0006 / maxf(0.0008 if kind == null else kind.weight, 0.0001), 0.0, 2.0)
+			var shake: float = minf(pressure * tuning.leaf_edge_give * light, tuning.leaf_edge_most) * (0.55 + 0.45 * sin(_beat))
+			heading = Basis((air / speed).cross(Vector3.UP).normalized(), shake) * heading
+	global_transform = Transform3D(heading, at)

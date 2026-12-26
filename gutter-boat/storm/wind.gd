@@ -18,9 +18,13 @@ extends Node3D
 ## and wind off the road piles up against the curb's face.
 ##
 ## The wind pushes on whatever stands up out of the water (see
-## BuiltBoat._blow), drags on the water itself, leans the rain and sends
-## leaves skittering along the ground so you can see it coming.
+## BuiltBoat._blow), drags on the water itself, leans the rain, sways the
+## trees and the grass (Sway), flutters and lifts the leaves and litter
+## on the water (Flutterer) and sends the dead leaves on the road
+## skittering along the ground (BlownLeaves), so you can see it coming.
 
+## The wind joins this group, so that anything in the street can ask it what the air is doing.
+const GROUP: StringName = &"wind"
 const LEAVES: int = 110
 ## Height the wind speeds in the tuning resource are given at.
 const HEAD_HEIGHT: float = 2.0
@@ -55,11 +59,15 @@ var _steady: Vector3 = Vector3.ZERO
 var _carried: Vector3 = Vector3.ZERO
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _flurries: FastNoiseLite = FastNoiseLite.new()
+## The dead leaves on the road and the sidewalk. Null if the tuning resource asks for none.
+var road_leaves: BlownLeaves = null
+
 var _leaves: GPUParticles3D = null
 var _leaf_flight: ParticleProcessMaterial = null
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_random.seed = 77
 	_wait = tuning.wind_first_wait
 	_flurries.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -69,6 +77,15 @@ func _ready() -> void:
 		street = flow.street
 	flow.wind = self
 	_build_leaves()
+	if tuning.road_leaves > 0:
+		# The dead leaves lying about the street, which this wind shifts.
+		road_leaves = BlownLeaves.new()
+		road_leaves.tuning = tuning
+		road_leaves.flow = flow
+		road_leaves.street = street
+		road_leaves.storm = storm
+		road_leaves.wind = self
+		add_child(road_leaves)
 
 
 func _exit_tree() -> void:
@@ -156,6 +173,12 @@ func at(spot: Vector3, distance: float, offset: float, height: float) -> Vector3
 	return blowing + outward * across * (kept - 1.0)
 
 
+## The air at a spot, with the kid's breath as well as the wind: what a
+## leaf lying there feels.
+func air_at(spot: Vector3, distance: float, offset: float, height: float) -> Vector3:
+	return at(spot, distance, offset, height) + flow.breath_at(spot)
+
+
 ## How much of the wind at head height is left at [param height] above the
 ## ground: the logarithmic law of the wind over rough ground.
 func low_down(height: float) -> float:
@@ -167,6 +190,11 @@ func _storm_speed() -> float:
 	return lerpf(tuning.wind_speed_drizzle, tuning.wind_speed_downpour, storm.intensity)
 
 
+## Where the camera is looking, on the ground: the spot [member velocity] is the wind at.
+func focus() -> Vector3:
+	return _focus()
+
+
 func _focus() -> Vector3:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:
@@ -176,8 +204,11 @@ func _focus() -> Vector3:
 	return camera.global_position + ahead.normalized() * 1.2
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var speed: float = velocity.length()
+	# The trees, the hedge and the grass lean to the same wind, and the gust
+	# crossing the street reaches them one after another.
+	Sway.blow(tuning, _steady, _peak if _left > 0.0 else Vector3.ZERO, _front, _spread, speed, delta)
 	_leaves.emitting = speed > tuning.wind_leaves_from
 	var storm_rain: Node = storm.get_node_or_null(^"Rain")
 	if storm_rain != null and storm_rain.has_method(&"lean"):
