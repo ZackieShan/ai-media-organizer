@@ -458,6 +458,27 @@ extends Resource
 ## Share of new pieces that are rubber ducks.
 @export_range(0.0, 1.0, 0.01) var duck_share: float = 0.1
 
+@export_group("Street cred")
+## Street cred for each metre of gutter a boat got down, when it reaches the drain.
+@export_range(0.0, 5.0, 0.05) var cred_per_metre: float = 0.5
+## How much of that is for bringing the whole boat home: a boat that
+## arrives as one twig earns the rest.
+@export_range(0.0, 1.0, 0.05) var cred_whole_share: float = 0.5
+## Each gutter after the first is worth this much more.
+@export_range(0.0, 2.0, 0.05) var cred_gutter_step: float = 0.25
+## A bonus the first time a gutter's drain is reached, and what each lift back into the water costs.
+@export_range(0, 200, 1) var cred_first_clear: int = 20
+@export_range(0, 50, 1) var cred_nudge_cost: int = 2
+## The ranks, lowest first, and the street cred each takes.
+@export var cred_ranks: Array[String] = [
+	"Puddle jumper", "Deck hand", "Bosun", "Skipper", "Captain", "Commodore", "Admiral of the gutter",
+]
+@export var cred_rank_at: PackedInt32Array = PackedInt32Array([0, 40, 110, 220, 400, 650, 1000])
+## How likely a kid from the street is to hand over a part after a boat reaches the drain.
+@export_range(0.0, 1.0, 0.05) var gift_chance: float = 0.6
+## How many boats the hall of fame has room for.
+@export_range(1, 30, 1) var hall_room: int = 12
+
 @export_group("Make a gutter")
 ## How long a short, a medium and a long gutter are.
 @export var maker_lengths: PackedFloat32Array = PackedFloat32Array([20.0, 36.0, 56.0])
@@ -810,6 +831,18 @@ extends Resource
 ## The part kind with this name, or null.
 func binder(id: StringName) -> Binder:
 	return binders.get(id)
+
+
+## The name a kind of part goes by in [member parts], or empty.
+func part_id(kind: BoatPart) -> StringName:
+	var id: Variant = parts.find_key(kind)
+	return id if id != null else &""
+
+
+## The name something to tie with goes by in [member binders], or empty.
+func binder_id(tie: Binder) -> StringName:
+	var id: Variant = binders.find_key(tie)
+	return id if id != null else &""
 
 
 func part(id: StringName) -> BoatPart:

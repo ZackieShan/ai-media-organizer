@@ -19,6 +19,11 @@ enum Shape {
 	SAIL,
 }
 
+## How hard a kind of part is to come by.
+enum Rarity { COMMON, UNCOMMON, RARE, SUPER_RARE }
+
+const RARITY_WORDS: Array[String] = ["Common", "Uncommon", "Rare", "Super rare"]
+
 ## Name shown on the build bench and in the report.
 @export var display_name: String = "Part"
 @export var shape: Shape = Shape.STICK
@@ -51,11 +56,18 @@ enum Shape {
 @export var look: StringName = &""
 ## How many of these the kid has in a pocket at the start of a day.
 @export_range(0, 60, 1) var pocket: int = 10
-## In the pocket from the first day. If not, it has to be earned by getting
-## a boat to the end of a gutter, or found floating in one.
+## A pocketful every day, from the first day. If not, each one has to be
+## won, found or given, is kept for good, and is gone if it is lost.
 @export var from_the_start: bool = true
+## How hard it is to come by. Rarer kinds turn up less often.
+@export var rarity: Rarity = Rarity.COMMON
 ## How likely one of these is to turn up floating in a gutter, against the others.
 @export_range(0.0, 10.0, 0.1) var find_chance: float = 1.0
+
+
+## "Rare", "Common" and so on.
+func rarity_word() -> String:
+	return RARITY_WORDS[rarity]
 
 
 ## Volume of water it pushes aside right now, in cubic metres.

@@ -1,6 +1,6 @@
 class_name BuildBench
 extends Node3D
-## Where the kid builds a boat: a sheet of cardboard on the sidewalk and a
+## Where the kid builds a boat: a green cutting mat on the sidewalk and a
 ## pocketful of small things to build with. It is made for someone who
 ## cannot read much yet.
 ##
@@ -26,7 +26,10 @@ signal paper_boat_requested
 ## The kid wants the club's front page.
 signal club_requested
 
-const CARDBOARD: Color = Color(0.72, 0.58, 0.4)
+## A green cutting mat: nothing the kid builds with is that colour, so
+## every part stands out on it.
+const MAT: Color = Color(0.13, 0.36, 0.33)
+const MAT_LINE: Color = Color(0.56, 0.78, 0.72)
 const LOST_TINT: Color = Color(1.0, 0.15, 0.1)
 const LOOSE_TINT: Color = Color(1.0, 0.75, 0.1)
 const CAMERA_FOV: float = 32.0
@@ -80,16 +83,18 @@ func _ready() -> void:
 	var along: Vector3 = street.tangent_at(tuning.launch_distance)
 	along = Vector3(along.x, 0.0, along.z).normalized()
 	var right: Vector3 = along.cross(Vector3.UP)
-	# A flattened cardboard box, thick enough to lie level on the tilted sidewalk.
+	# A cutting mat, thick enough to lie level on the tilted sidewalk.
 	var at: Vector3 = street.to_world(tuning.launch_distance, -0.5, street.profile_height(-0.5) + 0.014)
 	# The bench's own -Z is the bow, the same as a boat's.
 	global_transform = Transform3D(Basis(right, Vector3.UP, -along), at)
 
 	var sheet: BoxMesh = BoxMesh.new()
 	sheet.size = Vector3(tuning.bench_width, 0.02, tuning.bench_length)
-	var card: StandardMaterial3D = StandardMaterial3D.new()
-	card.albedo_color = CARDBOARD
-	card.roughness = 0.95
+	var card: ShaderMaterial = ShaderMaterial.new()
+	card.shader = preload("res://bench/cutting_mat.gdshader")
+	card.set_shader_parameter(&"mat_color", MAT)
+	card.set_shader_parameter(&"line_color", MAT_LINE)
+	card.set_shader_parameter(&"mat_size", Vector2(tuning.bench_width, tuning.bench_length))
 	sheet.material = card
 	var mat: MeshInstance3D = MeshInstance3D.new()
 	mat.mesh = sheet
@@ -122,7 +127,12 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 	_lost = lost
 	for gone: Array in lost:
 		var kind: BoatPart = gone[0]
-		spent[kind] = spent.get(kind, 0) + 1
+		if kind.from_the_start:
+			# Out of today's pocketful.
+			spent[kind] = spent.get(kind, 0) + 1
+		else:
+			# It floated away, and it was the kid's only one of those.
+			Pocket.lose(kind)
 	_is_open = true
 	_held = -1
 	_picked = -1
@@ -390,6 +400,8 @@ func _refresh() -> void:
 
 	for kind: BoatPart in _tray:
 		_tray[kind].caption = "%d left" % left(kind)
+		if kind.rarity != BoatPart.Rarity.COMMON:
+			_tray[kind].caption += ", %s" % kind.rarity_word().to_lower()
 		_tray[kind].disabled = left(kind) <= 0 and kind != _tool
 	for tie: Binder in _tie_tray:
 		_tie_tray[tie].caption = "%d left" % (tie.supply - design.used_tie(tie))
@@ -422,13 +434,13 @@ func _refresh() -> void:
 	elif design.loose.count(1) > 0:
 		_canvas.hint = "Yellow parts are loose. Pick one up and put it down to tie it again."
 	elif _held >= 0:
-		_canvas.hint = "Let go to put it down. Off the cardboard, it goes back in your pocket."
+		_canvas.hint = "Let go to put it down. Off the mat, it goes back in your pocket."
 	elif in_hand:
 		_canvas.hint = "Drag it to move it. Turn it with the Turn buttons or the mouse wheel."
 	elif design.count() == 0:
-		_canvas.hint = "Pick a part at the bottom. Then click on the cardboard."
+		_canvas.hint = "Pick a part at the bottom. Then click on the green mat."
 	elif _tool != null and left(_tool) > 0:
-		_canvas.hint = "Click on the cardboard to put a %s down." % _tool.display_name.to_lower()
+		_canvas.hint = "Click on the mat to put a %s down." % _tool.display_name.to_lower()
 	else:
 		_canvas.hint = "Pick a part at the bottom."
 	_canvas.queue_redraw()
@@ -437,7 +449,7 @@ func _refresh() -> void:
 ## An arrow painted on the cardboard, and the word, to say which end is the front.
 func _build_front_mark() -> void:
 	var paint: StandardMaterial3D = StandardMaterial3D.new()
-	paint.albedo_color = CARDBOARD.darkened(0.28)
+	paint.albedo_color = MAT_LINE
 	paint.roughness = 1.0
 	var stem: BoxMesh = BoxMesh.new()
 	stem.size = Vector3(0.008, 0.0004, 0.03)
@@ -461,7 +473,7 @@ func _build_front_mark() -> void:
 	word.font = Style.sans(700.0)
 	word.font_size = 96
 	word.pixel_size = 0.00011
-	word.modulate = CARDBOARD.darkened(0.28)
+	word.modulate = MAT_LINE
 	word.outline_size = 0
 	word.shaded = true
 	word.transform = Transform3D(

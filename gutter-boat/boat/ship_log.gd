@@ -70,6 +70,7 @@ func what_is_left(lost: Array[Array]) -> BoatDesign:
 			continue
 		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part])
 		left.loose[index] = loose[part]
+	left.take_record(design)
 	return left
 
 

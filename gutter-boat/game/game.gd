@@ -71,6 +71,9 @@ var _finds: Finds = null
 var _happenings: Happenings = null
 ## Counts runs, so something waited for knows if its run is still the one going on.
 var _run: int = 0
+## Street cred won by the run that is ending, for the report.
+var _cred_won: int = 0
+var _chance: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The line of numbers for tuning by. F3 shows it.
 var _numbers_shown: bool = false
 ## The club's front page.
@@ -82,6 +85,9 @@ func _notification(what: int) -> void:
 	# Before anything in the scene has built itself from the tuning.
 	if what == NOTIFICATION_SCENE_INSTANTIATED:
 		_become_gutter()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		if _tuning_kept != null and is_instance_valid(tuning):
+			keep_player()
 
 
 func _ready() -> void:
@@ -127,6 +133,8 @@ func _ready() -> void:
 	_title.build_requested.connect(_title.close)
 	_title.gutter_picked.connect(_on_title_gutter)
 	_title.design_requested.connect(_on_title_design)
+	_title.player_picked.connect(change_player)
+	_title.hall_requested.connect(_on_title_hall)
 	_title.own_gutter = own_gutter
 	_title.home_path = _home_path
 	add_child(_title)
@@ -155,7 +163,49 @@ func _ready() -> void:
 func show_title() -> void:
 	if not _bench.is_open():
 		_open_bench()
+	keep_player()
 	_title.open(gutter_index, mini(gutters_open, tuning.gutters.size()))
+
+
+## Sets the game up as a player left it: their pocket, the gutters they
+## have opened, the gutter they made and how they like the pages.
+func _take_player(player: Profile) -> void:
+	Pocket.take_from(player, tuning)
+	gutters_open = clampi(player.gutters_open, 1, maxi(tuning.gutters.size(), 1))
+	gutter_index = mini(gutter_index, gutters_open - 1)
+	own_gutter = null
+	_design_kept = null
+	_spent_kept = {}
+	Style.dark = player.dark
+	GutterMaker.take_from(player.maker)
+
+
+## Writes down everything about whoever is playing.
+func keep_player() -> void:
+	var player: Profile = Profile.current
+	if player == null:
+		return
+	Pocket.keep_in(player, tuning)
+	player.gutters_open = gutters_open
+	player.dark = Style.dark
+	player.maker = GutterMaker.to_keep()
+	player.save()
+
+
+## Somebody else sits down to play, or somebody new gives their name.
+func change_player(who: String) -> void:
+	keep_player()
+	if Profile.current != null and Profile.current.name.is_empty():
+		# The first player on this computer: the game so far is theirs.
+		Profile.current.name = who
+		keep_player()
+		_title.show_page(TitlePage.Page.HOME)
+		return
+	_take_player(Profile.open(who))
+	keep_player()
+	gutter_index = gutters_open - 1
+	_title_seen = false
+	get_tree().reload_current_scene()
 
 
 func _on_title_sail() -> void:
@@ -167,6 +217,10 @@ func _on_title_gutter(index: int) -> void:
 	_title.close()
 	if index != gutter_index:
 		go_to_gutter(index)
+
+
+func _on_title_hall() -> void:
+	pass
 
 
 func _on_title_design() -> void:
@@ -202,6 +256,7 @@ func go_to_gutter(index: int, sail_at_once: bool = false) -> void:
 func _on_gutter_made(made: Gutter) -> void:
 	own_gutter = made
 	_maker.close()
+	keep_player()
 	go_to_gutter(tuning.gutters.size(), true)
 
 
@@ -219,7 +274,10 @@ func change_gutter(step: int, even_if_shut: bool = false) -> void:
 ## path and takes out what this street does not have.
 func _become_gutter() -> void:
 	if _tuning_kept == null:
-		# The first time through. GUTTER=2 in the environment starts on the
+		# The first time through: whoever played last is playing again.
+		# TITLE=0 in the environment plays as a passer-by nothing is kept for.
+		_take_player(Profile.passer_by() if OS.get_environment("TITLE") == "0" else Profile.start())
+		# GUTTER=2 in the environment starts on the
 		# second gutter, for the command line checks.
 		var asked: String = OS.get_environment("GUTTER")
 		if asked.is_valid_int():
@@ -412,9 +470,13 @@ func _end_run(outcome: String) -> void:
 		return
 	_outcome = outcome
 	var built: BuiltBoat = _boat as BuiltBoat
+	Profile.current.voyages += 1
 	if built != null:
-		_report.show_run(built.ship, outcome, _news, tuning.nudge_time_cost)
+		built.ship.design.voyages += 1
+		_report.show_run(built.ship, outcome, _news, tuning.nudge_time_cost, _cred_won)
 	_news = ""
+	_cred_won = 0
+	keep_player()
 
 
 ## A sinking boat is watched going under, in a froth of bubbles, before the report comes up.
@@ -512,16 +574,76 @@ func _on_drain_swallowed(body: Node3D) -> void:
 		return
 	_boats_down_drain += 1
 	_boat.go_down_drain(_drain.throat())
-	# Getting a boat to the end of a gutter opens the next one, and wins what this one has to give.
+	_news = " ".join(_reward_voyage())
+	_end_run("Your boat went down the storm drain.")
+
+
+## A boat has reached the storm drain. A boat the kid built earns street
+## cred for it, wins the gutter's prize the first time, may be handed a
+## part by another kid, and opens the next gutter. Returns what to say.
+func _reward_voyage() -> PackedStringArray:
 	var told: PackedStringArray = PackedStringArray()
-	var prize: BoatPart = tuning.parts.get(gutter().prize) as BoatPart
-	if _boat is BuiltBoat and Pocket.earn(prize):
-		told.append("You won %s for your pocket." % Pocket.some(prize))
-	if gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
+	var player: Profile = Profile.current
+	var built: BuiltBoat = _boat as BuiltBoat
+	var is_club_gutter: bool = gutter_index < tuning.gutters.size()
+	var first_time: bool = is_club_gutter and not player.cleared.has(gutter_index)
+	player.drains += 1
+	if built != null:
+		var ship: ShipLog = built.ship
+		var whole: float = float(ship.kept()) / float(maxi(ship.design.count(), 1))
+		var cred: float = _street.length * tuning.cred_per_metre * (1.0 - tuning.cred_whole_share * (1.0 - whole))
+		cred *= 1.0 + tuning.cred_gutter_step * float(mini(gutter_index, tuning.gutters.size()))
+		_cred_won = maxi(int(round(cred)) - ship.nudges * tuning.cred_nudge_cost, 1)
+		if first_time:
+			_cred_won += tuning.cred_first_clear
+		var rank_before: String = player.rank(tuning)
+		player.cred += _cred_won
+		ship.design.drains += 1
+		ship.design.cred += _cred_won
+		if ship.design.best <= 0.0 or ship.time < ship.design.best:
+			ship.design.best = ship.time
+		if is_club_gutter and (not player.best.has(gutter_index) or ship.time < player.best[gutter_index]):
+			if player.best.has(gutter_index):
+				told.append("Your quickest run here.")
+			player.best[gutter_index] = ship.time
+		var prize: BoatPart = tuning.parts.get(gutter().prize) as BoatPart
+		if first_time and prize != null:
+			Pocket.give(prize, prize.pocket)
+			told.append("You won %s." % Pocket.some(prize))
+		elif _chance.randf() < tuning.gift_chance:
+			var gift: BoatPart = _pick_gift()
+			if gift != null:
+				Pocket.give(gift)
+				told.append("A kid from the street gave you %s." % Pocket.some(gift, 1))
+		if player.rank(tuning) != rank_before:
+			told.append("You are %s %s now." % [Pocket.a(player.rank(tuning)), _lower_first(player.rank(tuning))])
+			var rare: BoatPart = _pick_gift(BoatPart.Rarity.RARE)
+			if rare != null:
+				Pocket.give(rare)
+				told.append("Here is %s to go with it." % Pocket.some(rare, 1))
+	if first_time and built != null:
+		player.cleared[gutter_index] = true
+		if player.cleared_count(tuning.gutters.size()) >= tuning.gutters.size():
+			told.append("That is every gutter. You can make your own now.")
+	if is_club_gutter and gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
 		gutters_open += 1
 		told.append("You know the way to %s now." % _lower_first(tuning.gutters[gutter_index + 1].display_name))
-	_news = " ".join(told)
-	_end_run("Your boat went down the storm drain.")
+	return told
+
+
+## A part for another kid to hand over: one that is kept for good, rarer
+## kinds less often. With [param at_least], nothing more common than that.
+func _pick_gift(at_least: BoatPart.Rarity = BoatPart.Rarity.COMMON) -> BoatPart:
+	var kinds: Array[BoatPart] = []
+	var chances: PackedFloat32Array = PackedFloat32Array()
+	for kind: BoatPart in tuning.parts.values():
+		if kind.from_the_start or kind.find_chance <= 0.0 or kind.rarity < at_least:
+			continue
+		kinds.append(kind)
+		chances.append(kind.find_chance)
+	if kinds.is_empty():
+		return null
+	return kinds[_chance.rand_weighted(chances)]
 
 
 func _lower_first(text: String) -> String:

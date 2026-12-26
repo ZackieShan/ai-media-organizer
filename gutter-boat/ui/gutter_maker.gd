@@ -81,6 +81,45 @@ func close() -> void:
 	get_viewport().disable_3d = false
 
 
+## What is on the page, as plain data for a player's file.
+static func to_keep() -> Dictionary:
+	var kept: Dictionary = {"choice": {}, "placed": {}, "extras": {}}
+	for id: StringName in choice:
+		(kept["choice"] as Dictionary)[String(id)] = choice[id]
+	for id: StringName in placed:
+		(kept["placed"] as Dictionary)[String(id)] = placed[id]
+	for id: StringName in extras:
+		(kept["extras"] as Dictionary)[String(id)] = extras[id]
+	return kept
+
+
+## Sets the page up from a player's file, or as new if they have none.
+static func take_from(kept: Dictionary) -> void:
+	choice = {&"long": 1, &"steep": 1, &"bends": 2, &"where": 0, &"rain": 1}
+	placed = {&"leaves": 0.3, &"pipe": 0.55, &"tire": 0.75}
+	extras = {&"cars": true, &"frogs": true, &"junk": true}
+	if kept.is_empty():
+		return
+	var chosen: Dictionary = kept.get("choice", {})
+	for id: StringName in choice:
+		if chosen.has(String(id)):
+			var options: int = 3
+			for picking: Dictionary in CHOICES:
+				if picking[&"id"] == id:
+					options = (picking[&"options"] as Array).size()
+			choice[id] = clampi(int(chosen[String(id)]), 0, options - 1)
+	placed.clear()
+	var things: Dictionary = kept.get("placed", {})
+	for thing: Dictionary in THINGS:
+		var id: StringName = thing[&"id"]
+		if things.has(String(id)):
+			placed[id] = clampf(float(things[String(id)]), 0.0, 1.0)
+	var switches: Dictionary = kept.get("extras", {})
+	for id: StringName in extras:
+		if switches.has(String(id)):
+			extras[id] = bool(switches[String(id)])
+
+
 ## How long the gutter on the page is.
 func length() -> float:
 	return tuning.maker_lengths[choice[&"long"]]

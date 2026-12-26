@@ -13,7 +13,7 @@ signal bench_requested
 ## A part this soaked or more is worth a mention.
 const WORTH_SAYING: float = 0.3
 const PAGE_MAX: float = 1200.0 * Style.U
-const HEAD_HIGH: float = 118.0 * Style.U
+const HEAD_HIGH: float = 128.0 * Style.U
 const STAT_HIGH: float = 98.0 * Style.U
 
 ## What each lift back into the water adds to the time, to say so.
@@ -21,6 +21,8 @@ var _nudge_cost: float = 5.0
 var _ship: ShipLog = null
 var _outcome: String = ""
 var _news: String = ""
+## Street cred the run earned.
+var _cred: int = 0
 var _text: RichTextLabel = null
 var _back: UiButton = null
 
@@ -57,8 +59,9 @@ func restyle() -> void:
 
 
 ## Shows what became of a boat.
-func show_run(ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0) -> void:
+func show_run(ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0, cred: int = 0) -> void:
 	_ship = ship
+	_cred = cred
 	_nudge_cost = nudge_cost
 	_outcome = outcome
 	_news = news
@@ -122,11 +125,13 @@ func _draw() -> void:
 	var at: Vector2 = head.position + Vector2(Style.BLOCK_PAD * 1.2, HEAD_HIGH * 0.5 + Style.T_PAGE * 0.12)
 	if _news.is_empty():
 		at.y += Style.T_PAGE * 0.2
+	else:
+		at.y -= Style.T_PAGE * 0.1
 	draw_string(title, at, _outcome, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
 	if not _news.is_empty():
-		draw_string(
-			Style.sans(), at + Vector2(0.0, 26.0 * Style.U), _news, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * Style.U),
-			Style.soft(tint),
+		draw_multiline_string(
+			Style.sans(), at + Vector2(0.0, 24.0 * Style.U), _news, HORIZONTAL_ALIGNMENT_LEFT, head.size.x - Style.BLOCK_PAD * 2.4 - HEAD_HIGH,
+			int(16.0 * Style.U), 2, Style.soft(tint),
 		)
 	var across: float = HEAD_HIGH - Style.BLOCK_PAD * 0.9
 	Shapes.draw(
@@ -141,6 +146,7 @@ func _draw() -> void:
 		["How far", "%d m" % int(_ship.distance)], ["How long", "%d:%02d" % [seconds / 60, seconds % 60]],
 		["Fastest", "%.1f" % _ship.top_speed], ["Average", "%.1f" % average],
 		["Came home", "%d of %d" % [_ship.kept(), design.count()]], ["Hardest bump", "%.1f" % _ship.worst_knock],
+		["Street cred", "+%d" % _cred],
 	]
 	var stat_wide: float = (page.size.x - Style.GRID_GAP * float(stats.size() - 1)) / float(stats.size())
 	var figure: Font = Style.display(44.0)

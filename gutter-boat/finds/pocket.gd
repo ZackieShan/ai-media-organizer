@@ -1,44 +1,52 @@
 class_name Pocket
 extends RefCounted
-## What the kid has to build with beyond what a day hands out: the kinds of
-## part that have been earned by getting a boat to the end of a gutter, and
-## the odd one fished out of the water on the way. It lasts for as long as
-## the game is open.
+## What the kid has to build with. Ordinary parts (twigs, matchsticks,
+## bottle caps) come by the pocketful every day. Everything else is kept
+## for good and counted one by one: won at a storm drain, found in a
+## gutter, given by another kid. A part that tears off a boat and floats
+## away is gone, and a part in a boat kept in the hall of fame stays with
+## that boat until the boat is scrapped.
+##
+## The pocket belongs to whoever is playing, and is written to their file.
 
-## Kinds of part earned, which now come in the pocket every day.
-static var earned: Dictionary[BoatPart, bool] = {}
-## Single parts found in a gutter, by kind. These are kept for good.
-static var found: Dictionary[BoatPart, int] = {}
+## Parts kept for good, by kind.
+static var owned: Dictionary[BoatPart, int] = {}
+## Kinds of part the kid has ever had.
+static var known: Dictionary[BoatPart, bool] = {}
 ## What has turned up since the bench was last open, to say so there.
 static var news: PackedStringArray = PackedStringArray()
 
 
 ## True if the kid has ever had one of these.
 static func has(kind: BoatPart) -> bool:
-	return kind.from_the_start or earned.has(kind) or found.get(kind, 0) > 0
+	return kind.from_the_start or known.has(kind)
 
 
-## How many of a kind a fresh day starts with.
+## How many of a kind there are to build with today.
 static func holds(kind: BoatPart) -> int:
-	var count: int = found.get(kind, 0)
-	if kind.from_the_start or earned.has(kind):
-		count += kind.pocket
-	return count
+	return (kind.pocket if kind.from_the_start else 0) + owned.get(kind, 0)
 
 
-## A kind of part earned for good. False if the kid had it already.
-static func earn(kind: BoatPart) -> bool:
-	if kind == null or kind.from_the_start or earned.has(kind):
-		return false
-	earned[kind] = true
-	news.append("New in your pocket: %s." % some(kind))
-	return true
+## Puts some of a kind in the pocket for good, without a word.
+static func give(kind: BoatPart, count: int = 1) -> void:
+	if kind == null or count <= 0:
+		return
+	owned[kind] = owned.get(kind, 0) + count
+	known[kind] = true
+
+
+## Takes some of a kind out of the pocket for good: lost down a gutter, or
+## gone into a boat that is being kept.
+static func lose(kind: BoatPart, count: int = 1) -> void:
+	if kind == null or not owned.has(kind):
+		return
+	owned[kind] = maxi(owned[kind] - count, 0)
 
 
 ## One part fished out of the water.
 static func find(kind: BoatPart) -> void:
-	found[kind] = found.get(kind, 0) + 1
-	news.append("You found %s %s. It is in your pocket." % [a(kind.display_name), kind.display_name.to_lower()])
+	give(kind)
+	news.append("You found %s %s." % [a(kind.display_name), kind.display_name.to_lower()])
 
 
 ## Hands over what there is to tell, and forgets it.
@@ -48,14 +56,42 @@ static func take_news() -> PackedStringArray:
 	return told
 
 
+## Empties the pocket and fills it from a player's file.
+static func take_from(player: Profile, tuning: Tuning) -> void:
+	owned.clear()
+	known.clear()
+	news.clear()
+	for id: StringName in player.owned:
+		var kind: BoatPart = tuning.parts.get(id)
+		if kind != null and player.owned[id] > 0:
+			owned[kind] = player.owned[id]
+	for id: StringName in player.known:
+		var kind: BoatPart = tuning.parts.get(id)
+		if kind != null:
+			known[kind] = true
+
+
+## Writes the pocket into a player's file.
+static func keep_in(player: Profile, tuning: Tuning) -> void:
+	player.owned.clear()
+	player.known.clear()
+	for id: StringName in tuning.parts:
+		var kind: BoatPart = tuning.parts[id]
+		if owned.get(kind, 0) > 0:
+			player.owned[id] = owned[kind]
+		if known.has(kind):
+			player.known[id] = true
+
+
 ## "a" or "an", whichever goes before a name.
 static func a(name: String) -> String:
 	return "an" if name.left(1).to_lower() in "aeiou" else "a"
 
 
-## "3 corks", "2 feathers": what a kind earned puts in the pocket each day.
-static func some(kind: BoatPart) -> String:
+## "3 corks", "a feather": some of a kind, in words.
+static func some(kind: BoatPart, count: int = -1) -> String:
 	var name: String = kind.display_name.to_lower()
-	if kind.pocket == 1:
+	var many: int = kind.pocket if count < 0 else count
+	if many == 1:
 		return "%s %s" % [a(name), name]
-	return "%d %s" % [kind.pocket, name + ("es" if name.ends_with("s") else "s")]
+	return "%d %s" % [many, name + ("es" if name.ends_with("s") else "s")]

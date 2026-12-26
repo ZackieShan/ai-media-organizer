@@ -29,6 +29,13 @@ var lashing_ties: Array[Binder] = []
 ## How many places parts touch but are not tied, because what the upper one
 ## was to be tied with has run out. Worked out by [method settle].
 var untied: int = 0
+## The boat's name, once it has one, and its record: runs, storm drains
+## reached, street cred earned and its quickest run in seconds.
+var name: String = ""
+var voyages: int = 0
+var drains: int = 0
+var cred: int = 0
+var best: float = 0.0
 
 
 func count() -> int:
@@ -80,8 +87,52 @@ func copy() -> BoatDesign:
 	twin.turns = turns.duplicate()
 	twin.ties = ties.duplicate()
 	twin.loose = loose.duplicate()
+	twin.take_record(self)
 	twin.settle()
 	return twin
+
+
+## Takes on another design's name and record.
+func take_record(from: BoatDesign) -> void:
+	name = from.name
+	voyages = from.voyages
+	drains = from.drains
+	cred = from.cred
+	best = from.best
+
+
+## The design as plain data, to write to a player's file.
+func to_data(tuning: Tuning) -> Dictionary:
+	var parts: Array[Dictionary] = []
+	for index: int in count():
+		parts.append({
+			"kind": String(tuning.part_id(kinds[index])), "x": spots[index].x, "y": spots[index].y, "turn": turns[index],
+			"tie": String(tuning.binder_id(ties[index])),
+		})
+	return {"name": name, "voyages": voyages, "drains": drains, "cred": cred, "best": best, "parts": parts}
+
+
+## A design read back from a player's file. Parts of a kind the game no longer has are left out.
+static func from_data(data: Dictionary, tuning: Tuning) -> BoatDesign:
+	var design: BoatDesign = BoatDesign.new()
+	design.name = str(data.get("name", ""))
+	design.voyages = int(data.get("voyages", 0))
+	design.drains = int(data.get("drains", 0))
+	design.cred = int(data.get("cred", 0))
+	design.best = float(data.get("best", 0.0))
+	for part: Variant in data.get("parts", []):
+		if not part is Dictionary:
+			continue
+		var kind: BoatPart = tuning.parts.get(StringName(str(part.get("kind", ""))))
+		if kind == null:
+			continue
+		design.kinds.append(kind)
+		design.spots.append(Vector2(float(part.get("x", 0.0)), float(part.get("y", 0.0))))
+		design.turns.append(float(part.get("turn", 0.0)))
+		design.ties.append(tuning.binders.get(StringName(str(part.get("tie", "")))))
+		design.loose.append(0)
+	design.settle()
+	return design
 
 
 ## Total dry weight, in kilograms.

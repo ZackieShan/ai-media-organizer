@@ -16,12 +16,18 @@ signal build_requested
 signal gutter_picked(index: int)
 ## Go and make a gutter.
 signal design_requested
+## Go and look at the boats that have been kept.
+signal hall_requested
+## Somebody sat down to play: this is their name.
+signal player_picked(who: String)
 
-enum Page { HOME, GUTTERS }
+enum Page { HOME, GUTTERS, PLAYERS }
 
 const NAME: String = "Rainy Day Regatta Club"
 ## The widest the page content gets, and where the top bar sits.
 const PAGE_MAX: float = 1200.0 * Style.U
+## The page of gutters is wider, to get five cards across.
+const PAGE_WIDE: float = 1400.0 * Style.U
 const BAR_TOP: float = 22.0 * Style.U
 
 var tuning: Tuning
@@ -39,6 +45,8 @@ var _cards: Array[UiTile] = []
 var _back: UiButton = null
 var _theme: UiButton = null
 var _quit: UiButton = null
+var _who: UiButton = null
+var _name_sheet: NameSheet = null
 
 
 func _ready() -> void:
@@ -61,12 +69,18 @@ func _ready() -> void:
 	_back = UiButton.new("← Back")
 	_back.pressed.connect(show_page.bind(Page.HOME))
 	_canvas.add_child(_back)
+	_who = UiButton.new("")
+	_who.tint = 3
+	_who.pressed.connect(show_page.bind(Page.PLAYERS))
+	_canvas.add_child(_who)
 
 	var made: Array[Array] = [
 		["Sail", Shapes.Kind.BOAT, "Sail", func() -> void: sail_requested.emit()],
 		["Build", Shapes.Kind.BOXES, "Build", func() -> void: build_requested.emit()],
 		["Gutters", Shapes.Kind.BARS, "Open", show_page.bind(Page.GUTTERS)],
+		["Hall of fame", Shapes.Kind.DROP, "Visit", func() -> void: hall_requested.emit()],
 		["Make a gutter", Shapes.Kind.BEND, "Make", func() -> void: design_requested.emit()],
+		["Players", Shapes.Kind.DOOR, "Swap", show_page.bind(Page.PLAYERS)],
 	]
 	for index: int in made.size():
 		var tile: UiTile = UiTile.new()
@@ -79,6 +93,9 @@ func _ready() -> void:
 		tile.pressed.connect(made[index][3] as Callable)
 		_canvas.add_child(tile)
 		_tiles.append(tile)
+	_name_sheet = NameSheet.new()
+	_canvas.add_child(_name_sheet)
+	_name_sheet.named.connect(_on_named)
 	_canvas.resized.connect(_lay_out)
 	visible = false
 
@@ -95,6 +112,25 @@ func open(gutter_index: int, gutters_open: int) -> void:
 	get_viewport().disable_3d = true
 	show_page(Page.HOME)
 	_canvas.arrive()
+	if Profile.current.name.is_empty():
+		ask_name(false)
+
+
+## Asks who is playing. The very first player cannot put the sheet away.
+func ask_name(can_drop: bool = true) -> void:
+	_name_sheet.ask(
+		"Who is playing?", "Type your name. The club keeps a book for each player.", "", "That is me", "Skipper", Callable(),
+		can_drop,
+	)
+
+
+func _on_named(who: String) -> void:
+	player_picked.emit(who)
+
+
+## How wide the page's content is.
+func page_wide(across: float) -> float:
+	return minf(PAGE_WIDE if _page == Page.GUTTERS else PAGE_MAX, across - Style.GUTTER * 2.0)
 
 
 func close() -> void:
@@ -114,10 +150,23 @@ func show_page(page: Page) -> void:
 	_tiles[2].line = "%d of %d open. Reach the drain to open the next." % [
 		mini(_gutters_open, tuning.gutters.size()), tuning.gutters.size(),
 	]
-	_tiles[3].line = "Bend it, tip it and fill it with trouble."
+	var player: Profile = Profile.current
+	var kept: int = player.hall.size()
+	_tiles[3].line = "No boats kept yet. Keep one from the bench." if kept == 0 else (
+		"%d of your boats float here. Sail one again or scrap it." % kept if kept > 1 else "One boat floats here. Sail it again or scrap it."
+	)
+	var to_go: int = tuning.gutters.size() - player.cleared_count(tuning.gutters.size())
+	_tiles[4].disabled = to_go > 0
+	_tiles[4].action = "Make" if to_go == 0 else "Shut"
+	_tiles[4].line = "Bend it, tip it and fill it with trouble." if to_go == 0 else (
+		"Reach every storm drain to open this. %d to go." % to_go
+	)
+	_tiles[5].line = "%s is playing. Each player has their own book." % ("Nobody" if player.name.is_empty() else player.name)
+	_who.text = "%s: %d cred" % [player.name, player.cred]
+	_who.visible = not player.name.is_empty()
 	for tile: UiTile in _tiles:
 		tile.visible = page == Page.HOME
-	_back.visible = page == Page.GUTTERS
+	_back.visible = page != Page.HOME
 	_build_cards()
 	_lay_out()
 	_canvas.queue_redraw()
@@ -134,10 +183,12 @@ func _build_cards() -> void:
 	for card: UiTile in _cards:
 		card.queue_free()
 	_cards.clear()
+	if _page == Page.PLAYERS:
+		_build_player_cards()
 	if _page != Page.GUTTERS:
 		return
-	var count: int = tuning.gutters.size() + (1 if own_gutter != null else 0)
-	for index: int in count:
+	var player: Profile = Profile.current
+	for index: int in tuning.gutters.size():
 		var gutter: Gutter = _gutter(index)
 		var card: UiTile = UiTile.new()
 		card.card = true
@@ -145,33 +196,74 @@ func _build_cards() -> void:
 		card.heading = gutter.display_name
 		card.line = gutter.blurb
 		card.arrives_after = 0.07 * float(index)
-		var is_open_now: bool = index < _gutters_open or index >= tuning.gutters.size()
+		var is_open_now: bool = index < _gutters_open
 		card.status_ok = is_open_now
-		if index == _gutter_index:
+		if player.cleared.has(index) and player.best.has(index):
+			card.status = "Cleared in %d s" % int(round(player.best[index]))
+		elif index == _gutter_index:
 			card.status = "You are here"
 		elif is_open_now:
 			card.status = "Open"
 		else:
-			card.status = "Shut. Reach the drain in the one before."
+			card.status = "Shut"
 			card.disabled = true
 		var path: Curve3D = gutter.path if gutter.path != null else home_path
 		if path != null:
 			var long: float = path.get_baked_length()
 			var drop: float = path.get_point_position(0).y - path.get_point_position(path.point_count - 1).y
-			card.tags = PackedStringArray(["%d m" % int(round(long)), "%.1f%% steep" % (drop / maxf(long, 1.0) * 100.0)])
+			card.tags = PackedStringArray(["%d m" % int(round(long)), "%.1f%%" % (drop / maxf(long, 1.0) * 100.0)])
 		var prize: BoatPart = tuning.parts.get(gutter.prize) as BoatPart
 		if prize != null:
-			card.tags.append(("Won: %s" if Pocket.earned.has(prize) else "Wins %s") % Pocket.some(prize))
+			card.tags.append(("Won: %s" if Profile.current.cleared.has(index) else "Wins %s") % Pocket.some(prize))
 		card.pressed.connect(func() -> void: gutter_picked.emit(index))
 		_canvas.add_child(card)
 		_cards.append(card)
+
+
+## A card for everyone the club keeps a book for, and one for somebody new.
+func _build_player_cards() -> void:
+	var everyone: Array[Dictionary] = Profile.everyone()
+	for index: int in mini(everyone.size(), 5):
+		var who: Dictionary = everyone[index]
+		var card: UiTile = UiTile.new()
+		card.card = true
+		card.tint = clampi(who[&"tint"] as int, 1, 4)
+		card.heading = who[&"name"]
+		card.line = "%s. %d street cred." % [Profile.rank_for(who[&"cred"] as int, tuning), who[&"cred"] as int]
+		card.tags = PackedStringArray(["%d of %d gutters" % [who[&"cleared"] as int, tuning.gutters.size()], "%d kept" % (who[&"boats"] as int)])
+		card.arrives_after = 0.07 * float(index)
+		var is_playing: bool = (who[&"name"] as String) == Profile.current.name
+		card.status = "Playing now" if is_playing else "Play"
+		card.status_ok = true
+		var name: String = who[&"name"]
+		card.pressed.connect(func() -> void:
+			if is_playing:
+				show_page(Page.HOME)
+			else:
+				player_picked.emit(name)
+		)
+		_canvas.add_child(card)
+		_cards.append(card)
+	var new: UiTile = UiTile.new()
+	new.card = true
+	new.tint = Style.tint(_cards.size())
+	new.heading = "Somebody new"
+	new.line = "Start a book of your own: your gutters, your parts, your boats."
+	new.status = "Add a player"
+	new.status_ok = false
+	new.arrives_after = 0.07 * float(_cards.size())
+	new.pressed.connect(ask_name)
+	_canvas.add_child(new)
+	_cards.append(new)
+	# The sheet stays on top of the cards.
+	_canvas.move_child(_name_sheet, -1)
 
 
 func _lay_out() -> void:
 	if _canvas == null:
 		return
 	var page: Vector2 = _canvas.size
-	var wide: float = minf(PAGE_MAX, page.x - Style.GUTTER * 2.0)
+	var wide: float = page_wide(page.x)
 	var left: float = (page.x - wide) * 0.5
 	# The top bar: the theme button and the hold button at the right.
 	_quit.size = _quit.get_combined_minimum_size()
@@ -183,27 +275,29 @@ func _lay_out() -> void:
 	)
 	_back.size = _back.get_combined_minimum_size()
 	_back.position = Vector2(left, BAR_TOP + Style.CONTROL_HEIGHT + Style.GRID_GAP)
-	# Tiles, two across.
-	var tile_wide: float = (wide - Style.GRID_GAP) * 0.5
+	_who.size = _who.get_combined_minimum_size()
+	_who.position = Vector2(_theme.position.x - Style.GRID_GAP - _who.size.x, _theme.position.y)
+	# Tiles, three across.
+	var tile_wide: float = (wide - Style.GRID_GAP * 2.0) / 3.0
 	var tiles_top: float = TitleCanvas.TILES_TOP
 	var tile_high: float = (page.y - tiles_top - Style.GUTTER - Style.GRID_GAP) * 0.5
 	for index: int in _tiles.size():
 		@warning_ignore("integer_division")
-		var row: int = index / 2
+		var row: int = index / 3
 		_tiles[index].position = Vector2(
-			left + float(index % 2) * (tile_wide + Style.GRID_GAP), tiles_top + float(row) * (tile_high + Style.GRID_GAP)
+			left + float(index % 3) * (tile_wide + Style.GRID_GAP), tiles_top + float(row) * (tile_high + Style.GRID_GAP)
 		)
 		_tiles[index].size = Vector2(tile_wide, tile_high)
-	# Cards, three across, under the page head.
-	var card_wide: float = (wide - Style.GRID_GAP * 2.0) / 3.0
+	# Cards under the page head: five across for the gutters, three for the players.
+	var across: int = 5 if _page == Page.GUTTERS else 3
+	var gap: float = Style.GRID_GAP * (0.7 if across > 3 else 1.0)
+	var card_wide: float = (wide - gap * float(across - 1)) / float(across)
 	var cards_top: float = TitleCanvas.HEAD_TOP + TitleCanvas.HEAD_HIGH + Style.GRID_GAP
-	var card_high: float = (page.y - cards_top - Style.GUTTER - Style.GRID_GAP) * 0.5
+	var card_high: float = (page.y - cards_top - Style.GUTTER - gap) * 0.5
 	for index: int in _cards.size():
 		@warning_ignore("integer_division")
-		var row: int = index / 3
-		_cards[index].position = Vector2(
-			left + float(index % 3) * (card_wide + Style.GRID_GAP), cards_top + float(row) * (card_high + Style.GRID_GAP)
-		)
+		var row: int = index / across
+		_cards[index].position = Vector2(left + float(index % across) * (card_wide + gap), cards_top + float(row) * (card_high + gap))
 		_cards[index].size = Vector2(card_wide, card_high)
 
 
@@ -258,7 +352,7 @@ class TitleCanvas:
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Style.cream())
-		var wide: float = minf(TitlePage.PAGE_MAX, size.x - Style.GUTTER * 2.0)
+		var wide: float = page.page_wide(size.x)
 		var left: float = (size.x - wide) * 0.5
 		_draw_bar(left)
 		if shown == TitlePage.Page.HOME:
@@ -330,19 +424,22 @@ class TitleCanvas:
 
 	## The page head: a pastel block with the heading, one line and the shape.
 	func _draw_head(block: Rect2) -> void:
-		var tint: int = 3
+		var is_gutters: bool = shown == TitlePage.Page.GUTTERS
+		var tint: int = 3 if is_gutters else 2
 		Style.draw_box(self, block, Style.pale(tint), Style.RADIUS_BLOCK)
 		var title: Font = Style.display(54.0)
 		var at: Vector2 = block.position + Vector2(Style.BLOCK_PAD * 1.2, block.size.y * 0.5 + Style.T_PAGE * 0.12)
-		draw_string(title, at, "Gutters", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
+		draw_string(title, at, "Gutters" if is_gutters else "Players", HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_PAGE, Style.INK_ON_PASTEL)
 		draw_string(
-			Style.sans(), at + Vector2(0.0, 25.0 * Style.U), "Every street runs its own way. Reach the drain to open the next.",
+			Style.sans(), at + Vector2(0.0, 25.0 * Style.U),
+			"Every street runs its own way. Reach the drain to open the next." if is_gutters else
+			"Each player has their own gutters, parts, boats and street cred.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * Style.U), Style.soft(tint),
 		)
 		var across: float = block.size.y - Style.BLOCK_PAD
 		var bob: float = sin(_float * TAU) * 5.0 * Style.U
 		Shapes.draw(
-			self, Shapes.Kind.BARS,
+			self, Shapes.Kind.BARS if is_gutters else Shapes.Kind.DOOR,
 			Rect2(block.end - Vector2(Style.BLOCK_PAD * 1.4 + across, Style.BLOCK_PAD * 0.5 + across - bob), Vector2(across, across)),
 			Style.lit(tint), Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL, deg_to_rad(3.0) * sin(_float * TAU),
 		)

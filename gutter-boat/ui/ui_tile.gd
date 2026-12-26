@@ -128,11 +128,14 @@ func _draw() -> void:
 
 
 func _draw_tile(face: Rect2, lift: float) -> void:
-	Style.draw_box(self, face, Style.pale(tint), Style.RADIUS_BLOCK)
+	# A tile that cannot be pressed yet is paler, and says so in its pill.
+	Style.draw_box(self, face, Style.pale(tint).lerp(Style.cream(), 0.55) if disabled else Style.pale(tint), Style.RADIUS_BLOCK)
 	var pad: float = Style.BLOCK_PAD
 	var title: Font = Style.display(36.0)
 	var at: Vector2 = face.position + Vector2(pad, pad + title.get_ascent(Style.T_TILE))
-	draw_string(title, at, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_TILE, Style.INK_ON_PASTEL)
+	draw_string(
+		title, at, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_TILE, Style.MUTED_ON_PASTEL if disabled else Style.INK_ON_PASTEL
+	)
 	var body: Font = Style.sans()
 	var room: float = face.size.x * 0.62 - pad
 	draw_multiline_string(
@@ -140,7 +143,8 @@ func _draw_tile(face: Rect2, lift: float) -> void:
 		Style.soft(tint),
 	)
 	# The shape, on the right. It floats, and turns when the tile lifts.
-	var across: float = minf(face.size.y - pad * 1.2, face.size.x * 0.34)
+	# It keeps below the heading, which may run the whole width of the tile.
+	var across: float = minf(face.size.y - pad * 1.6 - float(Style.T_TILE) * 1.1, face.size.x * 0.34)
 	var bob: float = sin(_float * TAU) * 5.0 * Style.U
 	var where: Rect2 = Rect2(
 		face.end - Vector2(pad * 0.9 + across, pad * 0.6 + across) + Vector2(0.0, bob), Vector2(across, across)
@@ -150,21 +154,30 @@ func _draw_tile(face: Rect2, lift: float) -> void:
 	var shift: Vector2 = Vector2(0.0, 14.0 * Style.U * (1.0 - _arrived) - 8.0 * Style.U * lift)
 	var middle: Vector2 = size * 0.5 + shift + (where.get_center() * squeeze).rotated(base_turn)
 	Shapes.draw(
-		self, shape, Rect2(middle - where.size * squeeze * 0.5, where.size * squeeze), Style.lit(tint),
-		Style.INK_ON_PASTEL, Style.PAPER_ON_PASTEL, base_turn + deg_to_rad(8.0) * lift + deg_to_rad(3.0) * sin(_float * TAU),
+		self, shape, Rect2(middle - where.size * squeeze * 0.5, where.size * squeeze),
+		Style.pale2(tint) if disabled else Style.lit(tint), Style.MUTED_ON_PASTEL if disabled else Style.INK_ON_PASTEL,
+		Style.PAPER_ON_PASTEL, base_turn + deg_to_rad(8.0) * lift + deg_to_rad(3.0) * sin(_float * TAU),
 	)
 	draw_set_transform(size * 0.5 + shift, base_turn, Vector2(squeeze, squeeze))
 	# The arrow, which widens into its word.
 	var high: float = Style.BUTTON_HEIGHT
 	var word: Font = Style.sans(600.0)
 	var wide_word: float = word.get_string_size(action, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CONTROL).x
-	var open: float = clampf(lift, 0.0, 1.0)
+	var open: float = 1.0 if disabled else clampf(lift, 0.0, 1.0)
 	var pill: Rect2 = Rect2(
 		Vector2(face.position.x + pad, face.end.y - pad - high), Vector2(high + (wide_word + high * 0.5) * open, high)
 	)
-	Style.draw_box(self, pill, Style.INK_ON_PASTEL, high * 0.5)
+	Style.draw_box(self, pill, Style.MUTED_ON_PASTEL if disabled else Style.INK_ON_PASTEL, high * 0.5)
 	var tip: Vector2 = Vector2(pill.end.x - high * 0.5, pill.get_center().y)
-	_arrow(tip, high * 0.22, Style.PAPER_ON_PASTEL)
+	if disabled:
+		# Waiting on something: a diamond, and the word.
+		var reach: float = high * 0.17
+		draw_colored_polygon(
+			PackedVector2Array([tip + Vector2(0.0, -reach), tip + Vector2(reach, 0.0), tip + Vector2(0.0, reach), tip + Vector2(-reach, 0.0)]),
+			Style.PAPER_ON_PASTEL,
+		)
+	else:
+		_arrow(tip, high * 0.22, Style.PAPER_ON_PASTEL)
 	if open > 0.5:
 		var ink: Color = Color(Style.PAPER_ON_PASTEL, (open - 0.5) * 2.0)
 		draw_string(
@@ -182,26 +195,35 @@ func _draw_card(face: Rect2, _lift_now: float) -> void:
 	var named: float = title.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CARD).x
 	var title_size: int = int(float(Style.T_CARD) * minf((face.size.x - pad * 2.0) / maxf(named, 1.0), 1.0))
 	draw_string(title, at, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, Style.ink())
-	var body: Font = Style.sans()
-	draw_multiline_string(
-		body, at + Vector2(0.0, Style.T_CAPTION * 1.9), line, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - pad * 2.0,
-		Style.T_CAPTION + 2, 6, Style.muted(),
-	)
-	# Tags along the bottom, in the card's pastel.
+	# Tags along the bottom, in the card's pastel, on as many rows as they need.
 	var caption: Font = Style.sans(600.0)
-	var pen: Vector2 = Vector2(face.position.x + pad, face.end.y - pad - Style.T_CAPTION * 1.7)
+	var tag_high: float = Style.T_CAPTION * 1.7
+	var room: float = face.size.x - pad * 2.0
+	var rows: Array[PackedStringArray] = []
+	var used: float = 0.0
 	for tag: String in tags:
-		var wide: float = caption.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
-		var box: Rect2 = Rect2(pen, Vector2(wide + Style.T_CAPTION * 1.1, Style.T_CAPTION * 1.7))
-		Style.draw_box(self, box, Style.pale(tint), Style.RADIUS_TAG)
-		draw_string(
-			caption, box.position + Vector2(Style.T_CAPTION * 0.55, Style.T_CAPTION * 1.2), tag, HORIZONTAL_ALIGNMENT_LEFT,
-			-1.0, Style.T_CAPTION, Style.INK_ON_PASTEL,
-		)
-		pen.x += box.size.x + Style.CHIP_GAP
+		var wide: float = caption.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x + Style.T_CAPTION * 1.1
+		if rows.is_empty() or used + wide > room:
+			rows.append(PackedStringArray())
+			used = 0.0
+		rows[rows.size() - 1].append(tag)
+		used += wide + Style.CHIP_GAP
+	var row_step: float = tag_high + Style.CHIP_GAP * 0.7
+	var tags_top: float = face.end.y - pad - tag_high - row_step * float(maxi(rows.size() - 1, 0))
+	for row: int in rows.size():
+		var pen: Vector2 = Vector2(face.position.x + pad, tags_top + row_step * float(row))
+		for tag: String in rows[row]:
+			var wide: float = caption.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION).x
+			var box: Rect2 = Rect2(pen, Vector2(wide + Style.T_CAPTION * 1.1, tag_high))
+			Style.draw_box(self, box, Style.pale(tint), Style.RADIUS_TAG)
+			draw_string(
+				caption, box.position + Vector2(Style.T_CAPTION * 0.55, Style.T_CAPTION * 1.2), tag, HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0, Style.T_CAPTION, Style.INK_ON_PASTEL,
+			)
+			pen.x += box.size.x + Style.CHIP_GAP
 	# The status: a mark and its word, above the tags.
+	var mark: Vector2 = Vector2(face.position.x + pad + Style.T_CAPTION * 0.4, tags_top - Style.T_CAPTION * 1.1)
 	if not status.is_empty():
-		var mark: Vector2 = Vector2(face.position.x + pad + Style.T_CAPTION * 0.4, pen.y - Style.T_CAPTION * 1.1)
 		if status_ok:
 			draw_circle(mark, Style.T_CAPTION * 0.32, Style.up())
 		else:
@@ -212,6 +234,15 @@ func _draw_card(face: Rect2, _lift_now: float) -> void:
 		draw_string(
 			caption, mark + Vector2(Style.T_CAPTION * 0.8, Style.T_CAPTION * 0.36), status, HORIZONTAL_ALIGNMENT_LEFT,
 			-1.0, Style.T_CAPTION, Style.ink(),
+		)
+	# The line under the heading takes whatever room is left above that.
+	var body: Font = Style.sans()
+	var body_size: int = Style.T_CAPTION + 2
+	var body_top: float = at.y + Style.T_CAPTION * 1.9
+	var lines: int = int((mark.y - Style.T_CAPTION * 0.9 - (body_top - body.get_ascent(body_size))) / body.get_height(body_size))
+	if lines > 0:
+		draw_multiline_string(
+			body, Vector2(at.x, body_top), line, HORIZONTAL_ALIGNMENT_LEFT, room, body_size, lines, Style.muted(),
 		)
 
 

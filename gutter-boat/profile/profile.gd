@@ -1,0 +1,190 @@
+class_name Profile
+extends RefCounted
+## One player: who they are, how far they have got, what is in their
+## pocket for good, their street cred and the boats they have kept. Each
+## player is one small file under user://players, written whenever
+## something worth keeping happens, so every kid at the keyboard has their
+## own game.
+
+const FOLDER: String = "user://players"
+const LAST: String = "user://players/last.txt"
+
+## Who is playing now. Never null once the game has started.
+static var current: Profile = null
+
+## What the player is called. Empty until they have said.
+var name: String = ""
+## Which of the style's tints is theirs.
+var tint: int = 1
+## Street cred: earned by getting boats to the storm drain.
+var cred: int = 0
+## Boats put in the water, and boats that reached the drain.
+var voyages: int = 0
+var drains: int = 0
+## How many of the club's gutters are open, counting from the first.
+var gutters_open: int = 1
+## The gutters whose storm drain a boat of theirs has reached, by place in the list.
+var cleared: Dictionary[int, bool] = {}
+## The quickest run down each gutter, in seconds.
+var best: Dictionary[int, float] = {}
+## Parts kept for good, by their name in the tuning resource.
+var owned: Dictionary[StringName, int] = {}
+## Kinds of part they have ever had.
+var known: Dictionary[StringName, bool] = {}
+## The boats in the hall of fame: each as [method BoatDesign.to_data] makes it.
+var hall: Array[Dictionary] = []
+## What is on the make-a-gutter page.
+var maker: Dictionary = {}
+## True if they like the pages dark.
+var dark: bool = false
+## Not written to disk: for the command line checks.
+var passing: bool = false
+
+
+## Every player there is a file for, most cred first: name, cred, how many
+## gutters cleared and how many boats kept.
+static func everyone() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var folder: DirAccess = DirAccess.open(FOLDER)
+	if folder == null:
+		return found
+	for file: String in folder.get_files():
+		if not file.ends_with(".json"):
+			continue
+		var data: Dictionary = _read(FOLDER.path_join(file))
+		if data.is_empty():
+			continue
+		found.append({
+			&"name": str(data.get("name", "")), &"cred": int(data.get("cred", 0)), &"tint": int(data.get("tint", 1)),
+			&"cleared": (data.get("cleared", []) as Array).size(), &"boats": (data.get("hall", []) as Array).size(),
+		})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a[&"cred"] as int) > (b[&"cred"] as int))
+	return found
+
+
+## The player who was playing last time, or a new one with no name yet.
+static func start() -> Profile:
+	var last: FileAccess = FileAccess.open(LAST, FileAccess.READ)
+	if last != null:
+		var who: String = last.get_as_text().strip_edges()
+		if FileAccess.file_exists(_path(who)):
+			return open(who)
+	current = Profile.new()
+	return current
+
+
+## A player nothing is kept for, for the command line checks.
+static func passer_by() -> Profile:
+	current = Profile.new()
+	current.name = "Player"
+	current.passing = true
+	return current
+
+
+## Makes this player the one playing: read from their file if they have
+## one, and new if they do not.
+static func open(who: String) -> Profile:
+	var player: Profile = Profile.new()
+	player.name = who.strip_edges()
+	var data: Dictionary = _read(_path(player.name))
+	if not data.is_empty():
+		player.tint = int(data.get("tint", 1))
+		player.cred = int(data.get("cred", 0))
+		player.voyages = int(data.get("voyages", 0))
+		player.drains = int(data.get("drains", 0))
+		player.gutters_open = maxi(int(data.get("gutters_open", 1)), 1)
+		for index: Variant in data.get("cleared", []):
+			player.cleared[int(index)] = true
+		var bests: Dictionary = data.get("best", {})
+		for index: Variant in bests:
+			player.best[int(str(index))] = float(bests[index])
+		var parts: Dictionary = data.get("owned", {})
+		for id: Variant in parts:
+			player.owned[StringName(str(id))] = int(parts[id])
+		for id: Variant in data.get("known", []):
+			player.known[StringName(str(id))] = true
+		for boat: Variant in data.get("hall", []):
+			if boat is Dictionary:
+				player.hall.append(boat)
+		player.maker = data.get("maker", {})
+		player.dark = bool(data.get("dark", false))
+	current = player
+	return player
+
+
+## True if somebody already has this name.
+static func taken(who: String) -> bool:
+	return FileAccess.file_exists(_path(who.strip_edges()))
+
+
+## Forgets a player for good.
+static func remove(who: String) -> void:
+	DirAccess.remove_absolute(_path(who))
+
+
+## Writes this player to their file.
+func save() -> void:
+	if passing or name.is_empty():
+		return
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var data: Dictionary = {
+		"name": name, "tint": tint, "cred": cred, "voyages": voyages, "drains": drains, "gutters_open": gutters_open,
+		"cleared": cleared.keys(), "best": {}, "owned": {}, "known": [], "hall": hall, "maker": maker, "dark": dark,
+	}
+	for index: int in best:
+		(data["best"] as Dictionary)[str(index)] = best[index]
+	for id: StringName in owned:
+		(data["owned"] as Dictionary)[String(id)] = owned[id]
+	for id: StringName in known:
+		(data["known"] as Array).append(String(id))
+	var file: FileAccess = FileAccess.open(_path(name), FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not save the player %s: %s" % [name, error_string(FileAccess.get_open_error())])
+		return
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	var last: FileAccess = FileAccess.open(LAST, FileAccess.WRITE)
+	if last != null:
+		last.store_string(name)
+
+
+## How many of the first [param count] gutters they have cleared.
+func cleared_count(count: int) -> int:
+	var done: int = 0
+	for index: int in count:
+		done += 1 if cleared.has(index) else 0
+	return done
+
+
+## The name that goes with this much street cred.
+static func rank_for(amount: int, tuning: Tuning) -> String:
+	var rank: String = ""
+	for index: int in tuning.cred_ranks.size():
+		if index < tuning.cred_rank_at.size() and amount >= tuning.cred_rank_at[index]:
+			rank = tuning.cred_ranks[index]
+	return rank
+
+
+func rank(tuning: Tuning) -> String:
+	return rank_for(cred, tuning)
+
+
+## The file a player is kept in. Names are boiled down to plain letters
+## and numbers, so anything a kid types is safe to use.
+static func _path(who: String) -> String:
+	var plain: String = ""
+	for letter: String in who.to_lower():
+		if (letter >= "a" and letter <= "z") or (letter >= "0" and letter <= "9"):
+			plain += letter
+		elif not plain.ends_with("_"):
+			plain += "_"
+	if plain.is_empty() or plain == "_":
+		plain = "player"
+	return FOLDER.path_join(plain.left(40) + ".json")
+
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
