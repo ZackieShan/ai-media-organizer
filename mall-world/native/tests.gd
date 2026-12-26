@@ -182,6 +182,18 @@ func _light_room() -> void:
 	lamp.light_cull_mask = World.L_DYN
 	lamp.light_bake_mode = Light3D.BAKE_DISABLED
 	room.group.add_child(lamp)
+	# what the lit desk top throws back up into the faces of the two adults (and only theirs)
+	var bounce := OmniLight3D.new()
+	bounce.position = top + Vector3(0.0, 0.10, -0.45)
+	bounce.light_color = Color(1.0, 0.88, 0.72)
+	bounce.light_energy = 0.42
+	bounce.light_specular = 0.1
+	bounce.omni_range = 3.4
+	bounce.omni_attenuation = 1.2
+	bounce.shadow_enabled = false
+	bounce.light_cull_mask = World.L_FACE
+	bounce.light_bake_mode = Light3D.BAKE_DISABLED
+	room.group.add_child(bounce)
 	# the bulb itself
 	var lm = room.models.get("desk_lamp_arm_01")
 	if lm != null:
@@ -198,7 +210,7 @@ func _light_room() -> void:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-# How the two adults are dressed (see people.gd make_real): photographed cloth, 1989.
+# How the stand-ins are dressed if the two adults' own files are missing (see people.gd make_real): photographed cloth, 1989.
 const PROCTOR := {
 	"skin": { "tint": Color(0.78, 0.58, 0.49), "rough": 0.52 },
 	"hair": { "tint": Color(0.20, 0.15, 0.12), "curl": 0.85, "rough": 0.55, "bump": 1.4 },
@@ -271,10 +283,15 @@ func enter(o: Dictionary) -> void:
 	phase = "wait"
 	var s: Dictionary = st.data.office
 	if proctor == null:
-		proctor = g.folk.spawn({ "who": "woman_b", "p": [s.proctor[0], s.proctor[2]], "k": "sit", "yaw": 0.0, "y": seat.y }, room)
-		g.folk.make_real(proctor, PROCTOR)
-		observer = g.folk.spawn({ "who": "man_a", "p": [s.observer[0], s.observer[2]], "k": "sit", "yaw": s.observer_yaw, "y": seat.y }, room)
-		g.folk.make_real(observer, OBSERVER)
+		# the teacher and the man from the government: the only two people in the dream with faces
+		proctor = g.folk.spawn_scan("teacher", { "p": [s.proctor[0], s.proctor[2] - 0.12], "yaw": 0.0, "y": seat.y }, room)
+		observer = g.folk.spawn_scan("agent", { "p": [s.observer[0], s.observer[2]], "yaw": s.observer_yaw, "y": seat.y }, room)
+		if proctor == null:                        # their files are missing: the faceless stand-ins, dressed for 1989
+			proctor = g.folk.spawn({ "who": "woman_b", "p": [s.proctor[0], s.proctor[2]], "k": "sit", "yaw": 0.0, "y": seat.y }, room)
+			g.folk.make_real(proctor, PROCTOR)
+		if observer == null:
+			observer = g.folk.spawn({ "who": "man_a", "p": [s.observer[0], s.observer[2]], "k": "sit", "yaw": s.observer_yaw, "y": seat.y }, room)
+			g.folk.make_real(observer, OBSERVER)
 		for q in [proctor, observer]:
 			if q != null:
 				q.bump = false                     # their chairs are in the way already

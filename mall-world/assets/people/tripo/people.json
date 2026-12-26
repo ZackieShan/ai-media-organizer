@@ -1,0 +1,12 @@
+{
+ "agent": {
+  "clip": "sit",
+  "height": 1.83,
+  "eyes": 1.211
+ },
+ "teacher": {
+  "clip": "sit",
+  "height": 1.64,
+  "eyes": 1.142
+ }
+}

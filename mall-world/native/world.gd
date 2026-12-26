@@ -14,6 +14,7 @@ const L_PROPS := 2           # props with baked vertex light: drawn into the pro
 const L_DYN := 4             # people, doors, whatever moves: lit by lamps and probes
 const L_SUN := 8             # out of doors: the sun lights these and they shade each other
 const L_FX := 32             # signs, doorways: seen, but kept out of the reflection probes
+const L_FACE := 64           # the two adults in the office: a light of their own
 const L_MIRROR := 1 << 19    # no object: the mirror camera has it set, so shaders know not to draw below the water
 const SEEN := 0xFFFFF & ~L_MIRROR
 

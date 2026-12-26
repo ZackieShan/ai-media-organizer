@@ -36,8 +36,10 @@ The game follows the "Mall World" shared dream in the order people tell it:
     the softness of the dream stop at the door. A windowless back office from
     the end of the 1980s: painted block, a wall of walnut-print panelling, loop
     carpet, a drop ceiling with one tube working, a steel desk under a desk
-    lamp. The furniture is photographed, and the two adults in the room are
-    dressed in photographed cloth (they still have no faces). You see it from the
+    lamp. The furniture is photographed, and the two adults in the room are the
+    only people in the dream with faces: a friendly teacher in a pink cardigan
+    behind the desk, and a man in a black suit from the government, who sits
+    by the wall and says nothing. You see it from the
     height of a third grader: the desk top is at your chest and the adults
     look down at you. You sit down and
     are given a paper cup of something pink that tastes of bubblegum (the same
@@ -50,7 +52,7 @@ The game follows the "Mall World" shared dream in the order people tell it:
     office, the cup is full again, and you hear "let's begin again."
     The end screen is the only place your marks are shown.
 
-The people have no faces. Captions are short and in the game's own words.
+The people in the mall have no faces. Captions are short and in the game's own words.
 
 ## Play
 
@@ -137,6 +139,7 @@ a reflection probe for each room, and exports:
 | `assets/mall.glb` | all geometry and materials, one node per zone and part |
 | `assets/lightmap_A…F.webp` | baked light for the six lightmap atlases (plus half-size copies) |
 | `assets/models/` | photographed furniture for the office (Poly Haven, CC0) |
+| `assets/people/tripo/` | the teacher and the government man in the office (generated with Tripo) |
 | `assets/probes.webp` | one panorama per room, for reflections |
 | `assets/world.json` | zones, colliders, signs, where the people are, the paths things move on |
 
@@ -159,6 +162,17 @@ stand up, applaud, drive).
 
     git clone https://github.com/makehumancommunity/makehuman
     python3 blender/people.py --mh /path/to/makehuman
+
+**The two adults in the office** (`assets/people/tripo/`) were generated and
+rigged by Tripo (tripo3d.ai) from a written description of each. Tripo's files
+(66 MB and a million and a half triangles each; not in the repository) go in
+`blender/cache/tripo/teacher.glb` and `agent.glb`, and `blender/tripo_people.py`
+makes the game's versions: a real height, a seventh of the triangles with the
+detail kept as a normal map, sat down, with one breathing clip. The game turns
+their heads to follow you (`spawn_scan` in `native/people.gd`). If the files are
+missing, two of the faceless people sit in for them.
+
+    python3 blender/tripo_people.py [--only teacher] [--preview DIR]
 
 **Godot draws the desktop version** (`native/`, Forward+ on Vulkan). The light
 is still Blender's: the Cycles lightmaps are handed to the engine as its own
@@ -224,6 +238,8 @@ mixes the sound.
   panelling are its scans too; its furniture (`assets/models/`: the steel desk, chairs,
   shelves, desk lamp, television, cassette player and the rest) is its 3-D models, used
   as they are; and the two adults' clothes are its cloth scans (`assets/people/fabric/`).
+- **Tripo** (tripo3d.ai): the teacher and the government man in the office were generated
+  and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed
   roof with peaked skylights, a chandelier in the centre court) is modelled on the
   Crystal Mall in Waterford, Connecticut. No shop in the game is a real one.
