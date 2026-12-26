@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2he2y0abra5i"
-path.s3tc="res://.godot/imported/bark_brown_02_nor.jpg-07d9273c917756768f8aff8494d5818e.s3tc.ctex"
+path="res://.godot/imported/bark_brown_02_nor.jpg-07d9273c917756768f8aff8494d5818e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/textures/bark_brown_02/bark_brown_02_nor.jpg"
-dest_files=["res://.godot/imported/bark_brown_02_nor.jpg-07d9273c917756768f8aff8494d5818e.s3tc.ctex"]
+dest_files=["res://.godot/imported/bark_brown_02_nor.jpg-07d9273c917756768f8aff8494d5818e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

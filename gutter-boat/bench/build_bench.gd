@@ -1170,8 +1170,8 @@ class BenchCanvas:
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_CAPTION, Style.OK_TEXT if status_ok else Style.WAIT_TEXT,
 		)
 		# Which gutter, and the numbers, at the right of the top bar.
-		_right_text(where, MARGIN + TOP_HIGH * 0.5 - Style.T_CAPTION * 0.25, true)
-		_right_text(stats, MARGIN + TOP_HIGH * 0.5 + Style.T_CAPTION * 1.05, false)
+		_right_text(where, MARGIN + TOP_HIGH * 0.5 - Style.T_CAPTION * 0.5, true)
+		_right_text(stats, MARGIN + TOP_HIGH * 0.5 + Style.T_CAPTION * 1.15, false)
 		# What to do next, over the tray.
 		var say: String = _cheer if not _cheer.is_empty() else hint
 		if not say.is_empty():

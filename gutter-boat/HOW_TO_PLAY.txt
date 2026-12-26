@@ -16,8 +16,8 @@ WHO IS PLAYING
   The first time, the game asks your name. Everyone who plays has a
   book of their own: street cred, the gutters they have opened, the
   parts they own and their hall of fame. It is saved after every run.
-  The Players tile adds or switches. The boat on the bench is not
-  saved: press "Keep it" to put it in your hall of fame.
+  The Players tile adds or switches. The boat on your bench is saved
+  too, and is on the mat when you come back.
 
 THE FRONT PAGE
   Sail            put the boat on your bench in the water
@@ -102,8 +102,9 @@ PASSENGERS AND CANDLES
   pays if it is still alight. Rain, spray, wind and tipping over put
   a flame out. A sail or a parasol beside it is a roof. After dark and
   in the tunnel a flame lights the water round the boat.
-  Also new to try: a balloon (it blows the boat along for a few
-  seconds), a marble (ballast), bark (a hull), a glow stick.
+  A passenger pays only if it has a boat to ride on.
+  Also new to try: a balloon (one strong push away from its neck:
+  Turn aims it), a marble (ballast), bark (a hull), a glow stick.
 
 THE HALL OF FAME
   Every boat you keep floats in a puddle with its name over it.

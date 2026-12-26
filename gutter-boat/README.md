@@ -365,9 +365,11 @@ The front page asks who is playing the first time, and the Players page
 lets anyone add themselves or switch. Each player has a book of their
 own, one small file under `user://players/`, holding their street cred,
 which gutters they have opened and cleared and their best time on each,
-every part they own, their hall of fame, the gutter they made and which
-theme they like. The boat on the bench is not in the book: press Keep it
-to put a boat in the hall of fame, and it is there next time. It is written after every
+every part they own, the boat on their bench, their hall of fame, the
+gutter they made and which theme they like. The boat on the bench is in
+the book too, loose lashings and all, and is back on the mat next time.
+Close the game in the middle of a run and the book has what was left of
+the boat: a part that floated away is gone. It is written after every
 run and when the game closes.
 
 A boat that reaches the storm drain earns street cred: half a point for
@@ -435,12 +437,17 @@ Three more things to try:
 
 | Part | What it does | What the report says you found out |
 | --- | --- | --- |
-| Balloon | Let go at launch, it blows the boat along for four or five seconds and then it is spent | The air rushes out of the back and the boat goes the other way. Every push has a push back |
+| Balloon | Let go at launch, it gives one strong push for about a second, away from its neck, and then it is spent. Turn aims it: sideways it shoves the boat at the curb, backwards it is a brake | The air rushes out of the back and the boat goes the other way. Every push has a push back |
 | Marble | Sinks on its own. Low in a boat it is ballast | Glass is heavier than water. Low in a boat, its weight helps keep the boat upright |
 | Bark | A wide, light hull by itself | Bark is full of tiny pockets of air |
 
+A passenger pays only if it has a boat to ride on, and fares never come
+to more than the voyage itself earned.
+
 The numbers are `fare`, `burns` and `jet` on the part, and the group
-Candles and passengers in the tuning resource.
+Candles and passengers in the tuning resource. How bright a flame and a
+glow stick are, how far their light reaches and how much shows by day
+are under Candle light.
 
 A part that melts or dissolves is cut loose from its lashings as it
 goes, so whatever it was holding together comes apart. These are
@@ -725,9 +732,16 @@ and the two are blended by a slow noise, which hides the tile. Only the
 detail of the photograph is used, its colour divided by its own
 average, so the game's own colours for each surface (which change with
 the wet, the theme of the street and the time of day) are kept. The
-pictures are compressed for the graphics card on import and filtered
-at sixteen times anisotropy, because nearly everything is seen at a
-grazing angle.
+pictures are stored lossy in the build and unpacked when first loaded,
+which keeps the download 20 MB smaller at the cost of about 150 MB of
+graphics memory (set `compress/mode=2` in their `.import` files for a
+phone). They are filtered at sixteen times anisotropy, because nearly
+everything is seen at a grazing angle.
+
+Tree bark, house roofs and boards, and the alley fence carry
+photographed detail too (`scenery/photo_surface.gd` says which picture
+goes on which surface). It shows from three to ten metres; further off
+the depth of field has it.
 
 `art/blender/build_scene.py` builds the gutter in Blender at true size. It
 rendered the three looks the diorama was chosen from:
@@ -867,8 +881,12 @@ and the picture cannot disagree with the thing.
 
 No two buttons or labels lie over one another on any page, and the
 side sheets at the bench shrink their buttons rather than reach the
-tray. This is checked at 16:9, 16:10, 4:3 and 21:9. A figure too long
-for its block on the report is set smaller to fit.
+tray. Every page, the HUD and every sheet are checked at 16:9, 16:10,
+4:3 and 21:9, with the longest words and biggest boats they can be
+asked to show. A figure too long for its block on the report is set
+smaller to fit, and a very long report rolls with the mouse wheel. The
+make-a-gutter page gives each thing the room it needs, so a short gutter
+holds fewer things, and says "It is full" when it is.
 
 ## Build order
 
