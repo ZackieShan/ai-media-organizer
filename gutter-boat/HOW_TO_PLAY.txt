@@ -51,7 +51,8 @@ AT THE BENCH
   Launch, or Space            put the boat in the water
   Keep it                     name the boat and float it in your
                               hall of fame
-  Paper boat, or P            fold a paper boat and launch that
+  Origami book                open the origami book (see below)
+  P                           fold a plain paper boat and launch it
   The arrow on the mat points to the front of the boat.
 
 IN THE GUTTER
@@ -105,6 +106,24 @@ PASSENGERS AND CANDLES
   A passenger pays only if it has a boat to ride on.
   Also new to try: a balloon (one strong push away from its neck:
   Turn aims it), a marble (ballast), bark (a hull), a glow stick.
+
+THE ORIGAMI BOOK
+  Origami book, at the bench, opens a book of things to fold from one
+  sheet of paper. Every step is the real step, so you can fold along
+  with a real sheet. Drag the yellow corner to the ring to make the
+  fold, or click the paper, or press Show me. With Fold along on, the
+  book waits after every step until you press Next.
+  You start with the paper boat. The other pages were torn out: the
+  paper hat is caught in the first gutter, the cup in the third, the
+  box in the fifth and the sampan in the seventh. Sail into the torn
+  page, or click it, and it is in your book for good.
+  Once you have folded something all the way through, you can launch
+  it from the book with one click. Save page makes a picture of the
+  whole fold to print.
+  Paper floats very well and does not last. It soaks from where it
+  sits in the water, and wet paper forgets its folds: a wall sags and
+  lies down, the boat leans that way, and water comes in. Folds that
+  tuck into each other, like the box, hold the longest.
 
 THE HALL OF FAME
   Every boat you keep floats in a puddle with its name over it.

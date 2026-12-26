@@ -80,7 +80,8 @@ At the build bench:
 | Click a red outline | Put a new part where one was lost |
 | Space, or Launch | Put the boat in the water |
 | Keep it | Name the boat and put it in your hall of fame (see The hall of fame) |
-| P, or Paper boat | Fold a paper boat and launch that |
+| Origami book | Open the origami book: fold something from a sheet of paper and launch it (see The origami book) |
+| P | Fold a plain paper boat and launch it straight away |
 | Start again | Clear the mat |
 | Club | Go to the front page |
 
@@ -454,6 +455,69 @@ goes, so whatever it was holding together comes apart. These are
 numbers on the part (`wicks`, `clumps`, `melt_rate`, `melt_dry`,
 `push`, `lesson`), so a new thing to try is a new part in the tuning
 resource.
+
+## The origami book
+
+The bench's Origami book button opens a book of things to fold from one
+sheet of paper. Every fold in it is a traditional one, and every step on
+the page is the step you do with a real sheet, so a child who folds it
+here can fold it at the table.
+
+| Page | From | On the water | Where the page is |
+| --- | --- | --- | --- |
+| Paper boat | A whole sheet | Rides high, the peak catches the wind. Folds lock fairly well | In the book from the start |
+| Paper hat | A whole sheet | Set down on its brim, riding on the air caught under it. Tall, light and tippy, and its folds are the first to go | Caught in gutter 1 |
+| Paper cup | A square | Tall and narrow: keeps a lot of water out and falls over easily | Caught in gutter 3 |
+| Paper box | A square | Square, straight sided, very hard to tip. Its folds tuck into each other and hold the longest | Caught in gutter 5 |
+| Sampan | A square | Long and low with a deck over each end. Steady, and the wind hardly finds it | Caught in gutter 7 |
+
+A page you do not have shows as a torn stub that says which gutter it is
+caught in. The torn page floats in the same place every run, about six
+tenths of the way down, with a "Torn page" tag over it: sail into it or
+click it, and the fold is in the book for good.
+
+**Folding.** Each step shows the paper as it lies, the fold line dashed,
+an arrow, a yellow corner and a ring. Drag the corner to the ring and the
+paper folds over as you drag. Let go past half way and it finishes. A
+click on the paper, or Show me, does the step for you, which is how a
+small child gets through. A crease that is opened again folds, presses
+and opens. Steps no flat picture can show (opening a hat into a square,
+pulling the boat open, turning the sampan inside out, standing the box's
+walls up) show the shape before and after with arrows for where to pull.
+The white side of the paper and the blue side are its two faces, as in a
+printed origami book.
+
+**Fold along.** With the switch on (it starts on), the book stops after
+every step and waits for Next, so that you can do the step with your own
+paper first. With it off, it goes straight on.
+
+**After the first time.** A fold you have done all the way through has a
+Launch button on the contents page, and Steps to see it again. Save page
+writes the whole fold, every step with its sentence, as one picture the
+size of a sheet of printer paper into your Pictures folder, to print.
+
+**Paper on the water.** A folded sheet floats well: a few grams of paper
+keeps tens of grams of water out. It does not last. Each part of the hull
+soaks by itself, fastest where it sits deepest and where water comes over
+the side, and the wet spreads through the sheet from there. Wet paper
+forgets its creases: once a part of the hull is wet enough its folds let
+go, its wall sags outward and lies down, and it keeps less water out. So
+a paper boat lists toward its wettest side, ships water there, and that
+side soaks faster still. The game says so as it happens ("A fold is
+coming undone.", "The paper is opening out.", "It is a flat sheet now."),
+and at the end of the run it says how soaked the paper was, whether the
+folds held, and what that fold shows. A fold whose layers lock each other
+holds for longer: that is each page's `locks` number.
+
+The numbers are in the tuning resource under Origami (how wet before a
+loose fold and a locked fold let go, how far a wall lies down, how fast
+the wet spreads, how much soaked paper leaks), and each fold's size,
+weight, steadiness, locks and wind catch are in its own entry in `folds`.
+The steps of each fold are in `origami/origami_steps.gd`, and the paper
+itself (flat pieces stacked on one another, folded by turning over
+whatever lies on one side of a line) is `origami/paper_sheet.gd`, so the
+pictures on the page come from really folding the sheet, not from
+drawings.
 
 ## The hall of fame
 

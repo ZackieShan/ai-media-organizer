@@ -22,6 +22,7 @@ extends Node3D
 ## The kid wants to launch what is on the bench.
 signal launch_requested(design: BoatDesign)
 ## The kid would rather fold a paper boat.
+## The origami book's button was pressed.
 signal paper_boat_requested
 ## The kid wants the club's front page.
 signal club_requested
@@ -103,6 +104,9 @@ var _plan: Array[Array] = []
 var _plan_index: int = -1
 var _plan_size: int = 0
 var _plan_button: UiButton = null
+var _book_button: UiButton = null
+## True while another page (the origami book) lies over the bench: keys and clicks are not for the bench then.
+var covered: bool = false
 var _is_open: bool = false
 var _tool: BoatPart = null
 var _tool_turn: float = 0.0
@@ -217,6 +221,12 @@ func close() -> void:
 
 
 ## Says which gutter the boat is being built for.
+## Says on the origami book's button whether there is a page in it that has not been folded yet.
+func show_pages(fresh: int) -> void:
+	if _book_button != null:
+		_book_button.caption = "New page" if fresh > 0 else "Paper folds"
+
+
 func show_gutter(gutter: Gutter, index: int, open_count: int) -> void:
 	if gutter == null:
 		_canvas.where = ""
@@ -254,7 +264,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _name_sheet.visible:
+	if _name_sheet.visible or covered:
 		return
 	if not _is_open:
 		return
@@ -683,9 +693,9 @@ func _build_tray() -> void:
 			pick.button_pressed = true
 		tie_index += 1
 	_canvas.ties = tie_index
-	var paper: UiButton = _big("Paper boat")
-	paper.pressed.connect(func() -> void: paper_boat_requested.emit())
-	_canvas.add_part(&"paper", paper)
+	_book_button = _big("Origami book")
+	_book_button.pressed.connect(func() -> void: paper_boat_requested.emit())
+	_canvas.add_part(&"paper", _book_button)
 	var sweep: UiButton = _big("Start again")
 	sweep.pressed.connect(_clear)
 	_canvas.add_part(&"clear", sweep)

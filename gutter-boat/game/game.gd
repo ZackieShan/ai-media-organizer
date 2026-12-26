@@ -86,6 +86,7 @@ var _numbers_shown: bool = false
 ## The club's front page.
 var _title: TitlePage = null
 var _maker: GutterMaker = null
+var _book: OrigamiBook = null
 var _hall: HallOfFame = null
 ## Which boat from the hall of fame is being sailed, or -1 for the one off the bench.
 var _sailing_slot: int = -1
@@ -103,7 +104,10 @@ func _notification(what: int) -> void:
 func _ready() -> void:
 	_drain.swallowed.connect(_on_drain_swallowed)
 	_bench.launch_requested.connect(launch_design)
-	_bench.paper_boat_requested.connect(launch)
+	_bench.paper_boat_requested.connect(func() -> void:
+		_bench.covered = true
+		_book.open()
+	)
 	_bench.club_requested.connect(show_title)
 	_report.bench_requested.connect(_open_bench)
 	_hud = Hud.new()
@@ -120,6 +124,7 @@ func _ready() -> void:
 	_finds.street = _street
 	_finds.flow = _water
 	_finds.found.connect(_on_found)
+	_finds.found_page.connect(_on_page_found)
 	add_child(_finds)
 	# HAPPENINGS=0 in the environment keeps the street quiet, for the command line checks.
 	if OS.get_environment("HAPPENINGS") != "0":
@@ -165,6 +170,19 @@ func _ready() -> void:
 		show_title()
 	)
 	add_child(_maker)
+	_book = OrigamiBook.new()
+	_book.tuning = tuning
+	_book.launch_requested.connect(func(fold: StringName) -> void:
+		_bench.covered = false
+		_book.close()
+		launch(fold)
+	)
+	_book.closed.connect(func() -> void:
+		_bench.covered = false
+		_book.close()
+		_bench.show_pages(_book.new_pages())
+	)
+	add_child(_book)
 	# The boat a player left on the bench is on it again. Someone who has
 	# never put a boat in the water and has nothing on the mat gets a plan
 	# to copy. A player from before benches were kept, and a passer-by,
@@ -440,7 +458,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed or _title.is_open() or _maker.is_open() or _hall.is_open():
+	if key == null or not key.pressed or _title.is_open() or _maker.is_open() or _hall.is_open() or _book.is_open():
 		return
 	match key.keycode:
 		KEY_N:
@@ -488,8 +506,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 ## Drops a fresh paper boat into the top of the gutter and removes the old one.
-func launch() -> void:
-	_put_in(boat_scene.instantiate() as FloatingBody)
+func launch(fold_id: StringName = &"boat") -> void:
+	var paper: PaperBoat = boat_scene.instantiate() as PaperBoat
+	paper.fold = tuning.folds.get(fold_id) as OrigamiFold
+	paper.fold_gave.connect(func(stage: int) -> void:
+		_hud.say(["A fold is coming undone.", "The paper is opening out.", "It is a flat sheet now."][stage - 1], 4.5)
+	)
+	paper.tipped_over.connect(func() -> void: _hud.say("It is over on its side, and water is coming in.", 4.5))
+	_put_in(paper)
 	# The bench has been left with a boat on it: write that down.
 	keep_player()
 
@@ -522,6 +546,7 @@ func _open_bench() -> void:
 	var lost: Array[Array] = _leave_run()
 	_hall.close()
 	_bench.open(_design, lost)
+	_bench.show_pages(_book.new_pages())
 	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
 	if was_sailing:
 		# What came back is on the mat and what did not is out of the
@@ -599,6 +624,7 @@ func _put_in(boat: FloatingBody) -> void:
 	_debris.target = _boat
 	_camera.follow(_boat, true)
 	_run += 1
+	_finds.page = _book.page_in(gutter_index + 1) if gutter_index < tuning.gutters.size() else &""
 	_finds.scatter()
 	if _happenings != null:
 		_happenings.target = _boat
@@ -714,6 +740,16 @@ func _a_part(design: BoatDesign, member: int) -> String:
 	for kind: BoatPart in design.kinds:
 		others += 1 if kind == design.kinds[member] else 0
 	return ("A %s" if others > 1 else "The %s") % what
+
+
+## A torn page of the origami book came out of the water.
+func _on_page_found(fold_id: StringName) -> void:
+	var fold: OrigamiFold = tuning.folds.get(fold_id) as OrigamiFold
+	if fold == null or Profile.current == null:
+		return
+	Profile.current.pages[fold_id] = true
+	keep_player()
+	_hud.say("You caught a torn page. The %s is in your origami book now." % fold.display_name.to_lower(), 6.5)
 
 
 func _on_found(kind: BoatPart) -> void:
@@ -875,9 +911,21 @@ func _message_text() -> String:
 		]
 	if _outcome.is_empty() or _report.visible:
 		return ""
+	var told: String = _outcome
+	var paper: PaperBoat = _boat as PaperBoat
+	if paper != null:
+		# How the paper did, and what that shows.
+		var folds: String = "its folds held"
+		if paper.undone > 0.5:
+			folds = "it had opened out"
+		elif paper.undone > 0.02:
+			folds = "its folds had begun to let go"
+		told += "\nThe paper was %d%% soaked and %s." % [int(round(paper.sogginess * 100.0)), folds]
+		if paper.fold != null and not paper.fold.lesson.is_empty():
+			told += " " + paper.fold.lesson
 	if _storm.is_over():
-		return "%s\nThe rain has stopped. Press Space for a new day." % _outcome
-	return "%s\nPress Space to go back to the bench." % _outcome
+		return "%s\nThe rain has stopped. Press Space for a new day." % told
+	return "%s\nPress Space to go back to the bench." % told
 
 
 func _readout_text() -> String:

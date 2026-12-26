@@ -772,6 +772,43 @@ extends Resource
 @export_range(0.03, 0.3, 0.005, "suffix:m") var paper_boat_beam: float = 0.065
 ## Height of the paper boat's sides.
 @export_range(0.01, 0.1, 0.001, "suffix:m") var paper_boat_side_height: float = 0.026
+## How well the paper boat's folds lock one another: see OrigamiFold.locks.
+@export_range(0.0, 1.0, 0.01) var paper_boat_locks: float = 0.6
+
+@export_group("Origami")
+## The pages of the origami book, by name. The steps of each fold are in
+## origami/origami_steps.gd under the same name.
+@export var folds: Dictionary[StringName, OrigamiFold] = {}
+## How far down a gutter the torn page of an origami fold is caught, as a
+## share of the way from the first find to the drain.
+@export_range(0.0, 1.0, 0.01) var page_caught_at: float = 0.6
+## How much of its soaking rate paper keeps where it is above the water,
+## with only the rain and the spray to wet it. Paper under water soaks at
+## twice the rate less this.
+@export_range(0.0, 1.0, 0.01) var paper_dry_soak: float = 0.8
+## How fast the wet spreads through a sheet from its wetter parts to its
+## drier ones: the share of the difference made up each second.
+@export_range(0.0, 0.5, 0.001) var paper_wick_rate: float = 0.03
+## The most speed anything folded from paper can have, however hard it is
+## hit: about what a gale could give it.
+@export_range(1.0, 30.0, 0.5, "suffix:m/s") var paper_top_speed: float = 8.0
+## How far over a folded hull has to lean before water comes in over its
+## side all along it, and it soaks as fast as a swamped one.
+@export_range(20.0, 120.0, 1.0, "suffix:°") var paper_ships_lean: float = 65.0
+## How wet a part of the hull has to be before a fold that nothing locks lets go.
+@export_range(0.0, 1.0, 0.01) var fold_opens_loose: float = 0.2
+## How wet it has to be before a fold whose layers are tucked into each other lets go.
+@export_range(0.0, 1.0, 0.01) var fold_opens_locked: float = 0.55
+## How much wetter than that it has to get before the fold is fully undone.
+@export_range(0.02, 1.0, 0.01) var fold_open_span: float = 0.3
+## How much of its height a wall loses when its folds are fully undone.
+@export_range(0.0, 1.0, 0.01) var fold_flatten: float = 0.85
+## How far outward a wall lies down, as a share of the height it lost.
+@export_range(0.0, 1.5, 0.01) var fold_splay: float = 0.7
+## How much a soaked wall sags before any fold lets go, as a share of its height.
+@export_range(0.0, 1.0, 0.01) var paper_slump: float = 0.3
+## How much of the water a soaked part of the hull lets through. At 1 soaked paper keeps nothing out.
+@export_range(0.0, 1.0, 0.01) var paper_leak: float = 0.8
 
 @export_group("Launch")
 ## Distance from the top of the block where a boat is dropped in.

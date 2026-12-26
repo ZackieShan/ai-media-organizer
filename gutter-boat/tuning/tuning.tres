@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://boat/boat_part.gd" id="3_part"]
 [ext_resource type="Script" path="res://gutter/gutter.gd" id="4_gutter"]
 [ext_resource type="Script" path="res://boat/binder.gd" id="5_binder"]
+[ext_resource type="Script" path="res://origami/origami_fold.gd" id="6_fold"]
 
 [sub_resource type="Resource" id="Material_test_block"]
 script = ExtResource("2_material")
@@ -20,7 +21,7 @@ display_name = "Paper boat"
 buoyancy = 0.5
 weight = 0.005
 stability = 0.6
-soak_rate = 0.004
+soak_rate = 0.006
 
 [sub_resource type="Resource" id="Material_twig"]
 script = ExtResource("2_material")
@@ -1222,6 +1223,86 @@ brittle = true
 supply = 12
 color = Color(0.95, 0.97, 1, 1)
 
+[sub_resource type="Resource" id="Fold_boat"]
+script = ExtResource("6_fold")
+display_name = "Paper boat"
+blurb = "The one everybody knows. It rides high, and the peak catches the wind."
+lesson = "Paper keeps water out while it is dry. Once it soaks, the folds let go."
+shape = 0
+from_a_square = false
+length = 0.15
+beam = 0.065
+side = 0.026
+weight = 0.005
+stability = 0.6
+locks = 0.6
+wind_catch = 1.7
+page_gutter = 0
+
+[sub_resource type="Resource" id="Fold_hat"]
+script = ExtResource("6_fold")
+display_name = "Paper hat"
+blurb = "A hat set down on its brim. It rides on the air caught under it, and a gust will take it."
+lesson = "Air caught under a shape holds it up, the same as air inside one."
+shape = 1
+from_a_square = false
+length = 0.19
+beam = 0.07
+side = 0.09
+weight = 0.005
+stability = 0.3
+locks = 0.3
+wind_catch = 1.2
+page_gutter = 1
+
+[sub_resource type="Resource" id="Fold_cup"]
+script = ExtResource("6_fold")
+display_name = "Paper cup"
+blurb = "Tall and narrow. It keeps a lot of water out and falls over easily."
+lesson = "A tall narrow shape tips easily. A low wide one does not."
+shape = 2
+from_a_square = true
+length = 0.07
+beam = 0.046
+side = 0.06
+weight = 0.0018
+stability = 0.2
+locks = 0.55
+wind_catch = 1.0
+page_gutter = 3
+
+[sub_resource type="Resource" id="Fold_box"]
+script = ExtResource("6_fold")
+display_name = "Paper box"
+blurb = "Square with straight sides. Slow to turn and very hard to tip. Its folds lock each other."
+lesson = "Folds that tuck into each other hold for longer when the paper gets wet."
+shape = 4
+from_a_square = true
+length = 0.053
+beam = 0.053
+side = 0.0265
+weight = 0.0018
+stability = 0.85
+locks = 0.9
+wind_catch = 1.0
+page_gutter = 5
+
+[sub_resource type="Resource" id="Fold_sampan"]
+script = ExtResource("6_fold")
+display_name = "Sampan"
+blurb = "Long and low, with a deck over each end. Steady, and the wind hardly finds it."
+lesson = "A long low hull is hard to tip and hard for the wind to push."
+shape = 3
+from_a_square = true
+length = 0.14
+beam = 0.042
+side = 0.02
+weight = 0.0018
+stability = 0.75
+locks = 0.5
+wind_catch = 0.8
+page_gutter = 7
+
 [resource]
 script = ExtResource("1_tuning")
 storm_curve = SubResource("Curve_storm")
@@ -1241,6 +1322,13 @@ binders = Dictionary[StringName, ExtResource("5_binder")]({
 &"fishing_line": SubResource("Binder_fishing_line"),
 &"yoyo_string": SubResource("Binder_yoyo_string"),
 &"super_glue": SubResource("Binder_super_glue")
+})
+folds = Dictionary[StringName, ExtResource("6_fold")]({
+&"boat": SubResource("Fold_boat"),
+&"hat": SubResource("Fold_hat"),
+&"cup": SubResource("Fold_cup"),
+&"box": SubResource("Fold_box"),
+&"sampan": SubResource("Fold_sampan")
 })
 gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm")])
 parts = Dictionary[StringName, ExtResource("3_part")]({

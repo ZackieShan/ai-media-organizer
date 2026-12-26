@@ -7,10 +7,15 @@ extends Node3D
 
 ## The kid has picked one up.
 signal found(kind: BoatPart)
+## A torn page of the origami book was picked out of the water.
+signal found_page(fold: StringName)
 
 @export var tuning: Tuning
 @export var street: Street
 @export var flow: FlowField
+
+## The fold whose torn page is caught in this gutter. Empty if there is none to find.
+var page: StringName = &""
 
 var _finds: Array[Find] = []
 var _tags: Dictionary[Find, FindTag] = {}
@@ -36,10 +41,28 @@ func scatter() -> void:
 			continue
 		kinds.append(kind)
 		chances.append(kind.find_chance * (1.0 if Pocket.has(kind) else tuning.find_new_bias))
-	if kinds.is_empty():
-		return
 	var first: float = tuning.launch_distance + tuning.find_first
 	var last: float = street.drain_start() - 2.0
+	if not page.is_empty() and last > first:
+		# The torn page is always caught in the same place, so it can be found again.
+		var torn: Find = Find.new()
+		torn.tuning = tuning
+		torn.flow = flow
+		torn.street = street
+		torn.page = page
+		torn.course = Vector2(lerpf(first, last, tuning.page_caught_at), tuning.channel_offset + tuning.find_spread * 0.5)
+		_made += 1
+		torn.variety = _made
+		torn.taken.connect(_on_taken.bind(torn))
+		add_child(torn)
+		_finds.append(torn)
+		var torn_tag: FindTag = FindTag.new()
+		torn_tag.words = "Torn page"
+		torn_tag.visible = false
+		_layer.add_child(torn_tag)
+		_tags[torn] = torn_tag
+	if kinds.is_empty():
+		return
 	for index: int in tuning.finds_per_run:
 		if last <= first:
 			break
@@ -112,8 +135,12 @@ func _on_taken(find: Find) -> void:
 	(_tags[find] as FindTag).queue_free()
 	_tags.erase(find)
 	flow.splash(find.global_position, 0.05, 0.004)
-	Pocket.find(find.kind)
-	found.emit(find.kind)
+	if not find.page.is_empty():
+		page = &""
+		found_page.emit(find.page)
+	else:
+		Pocket.find(find.kind)
+		found.emit(find.kind)
 	find.queue_free()
 
 

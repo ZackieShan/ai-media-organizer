@@ -41,6 +41,13 @@ var bench: Dictionary = {}
 ## book from before benches were kept has none, and says nothing about
 ## what was on the mat.
 var bench_kept: bool = false
+## The pages of the origami book they have caught, by the fold's name in
+## the tuning resource. Pages that are in the book from the start are not listed.
+var pages: Dictionary[StringName, bool] = {}
+## The folds they have folded all the way through at least once.
+var folded: Dictionary[StringName, bool] = {}
+## True if the origami book waits at each step for them to do it with real paper.
+var fold_along: bool = true
 ## What is on the make-a-gutter page.
 var maker: Dictionary = {}
 ## True if they like the pages dark.
@@ -117,6 +124,11 @@ static func open(who: String) -> Profile:
 		if data.get("bench") is Dictionary:
 			player.bench = data["bench"]
 			player.bench_kept = true
+		for id: Variant in data.get("pages", []):
+			player.pages[StringName(str(id))] = true
+		for id: Variant in data.get("folded", []):
+			player.folded[StringName(str(id))] = true
+		player.fold_along = bool(data.get("fold_along", true))
 		player.maker = data.get("maker", {})
 		player.dark = bool(data.get("dark", false))
 	current = player
@@ -142,6 +154,9 @@ func save() -> void:
 		"name": name, "tint": tint, "cred": cred, "voyages": voyages, "drains": drains, "gutters_open": gutters_open,
 		"cleared": cleared.keys(), "best": {}, "owned": {}, "known": [], "hall": hall, "maker": maker, "dark": dark,
 	}
+	data["pages"] = pages.keys().map(func(id: StringName) -> String: return String(id))
+	data["folded"] = folded.keys().map(func(id: StringName) -> String: return String(id))
+	data["fold_along"] = fold_along
 	for index: int in best:
 		(data["best"] as Dictionary)[str(index)] = best[index]
 	for id: StringName in owned:
