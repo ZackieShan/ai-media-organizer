@@ -1,0 +1,127 @@
+{
+ "synth_indoor": {
+  "gain": 0.08289,
+  "loop": true,
+  "seconds": 8.0
+ },
+ "synth_ocean": {
+  "gain": 0.3729,
+  "loop": true,
+  "seconds": 18.182
+ },
+ "synth_arcade": {
+  "gain": 0.065,
+  "loop": true,
+  "seconds": 10.0
+ },
+ "synth_tones": {
+  "gain": 0.03889,
+  "loop": true,
+  "seconds": 2.0
+ },
+ "synth_party": {
+  "gain": 0.14392,
+  "loop": true,
+  "seconds": 8.0
+ },
+ "synth_muzak": {
+  "gain": 0.13366,
+  "loop": true,
+  "seconds": 57.6
+ },
+ "synth_step_tile_0": {
+  "gain": 0.06501,
+  "loop": false,
+  "seconds": 0.12
+ },
+ "synth_step_tile_1": {
+  "gain": 0.07035,
+  "loop": false,
+  "seconds": 0.12
+ },
+ "synth_step_tile_2": {
+  "gain": 0.04878,
+  "loop": false,
+  "seconds": 0.12
+ },
+ "synth_step_tile_3": {
+  "gain": 0.06673,
+  "loop": false,
+  "seconds": 0.12
+ },
+ "synth_step_tile_4": {
+  "gain": 0.04215,
+  "loop": false,
+  "seconds": 0.12
+ },
+ "synth_step_sand_0": {
+  "gain": 0.07742,
+  "loop": false,
+  "seconds": 0.21
+ },
+ "synth_step_sand_1": {
+  "gain": 0.06511,
+  "loop": false,
+  "seconds": 0.21
+ },
+ "synth_step_sand_2": {
+  "gain": 0.04633,
+  "loop": false,
+  "seconds": 0.21
+ },
+ "synth_step_sand_3": {
+  "gain": 0.06437,
+  "loop": false,
+  "seconds": 0.21
+ },
+ "synth_thud": {
+  "gain": 0.26669,
+  "loop": false,
+  "seconds": 0.3
+ },
+ "synth_bell": {
+  "gain": 0.17096,
+  "loop": false,
+  "seconds": 1.97
+ },
+ "synth_ding": {
+  "gain": 0.13407,
+  "loop": false,
+  "seconds": 2.53
+ },
+ "synth_knock": {
+  "gain": 0.23862,
+  "loop": false,
+  "seconds": 0.39
+ },
+ "synth_murmur_0": {
+  "gain": 0.04453,
+  "loop": false,
+  "seconds": 1.052
+ },
+ "synth_murmur_1": {
+  "gain": 0.04437,
+  "loop": false,
+  "seconds": 1.057
+ },
+ "synth_murmur_2": {
+  "gain": 0.04152,
+  "loop": false,
+  "seconds": 0.999
+ },
+ "synth_murmur_3": {
+  "gain": 0.03889,
+  "loop": false,
+  "seconds": 1.055
+ },
+ "synth_applause": {
+  "gain": 0.05234,
+  "loop": false,
+  "seconds": 3.524
+ },
+ "synth_applause_few": {
+  "gain": 0.05311,
+  "loop": false,
+  "seconds": 2.934
+ }
+}

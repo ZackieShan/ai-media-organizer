@@ -3,3 +3,7 @@ blender/cache/
 blender/__pycache__/
 *.blend1
 __pycache__/
+.godot/
+*.translation
+export_presets.cfg
+build/

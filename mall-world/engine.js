@@ -538,7 +538,7 @@ const MAPS = /* glsl */`
     irradiance += lightMapTexel.rgb * lightMapIntensity;
   #endif
   #ifdef VLIGHT
-    irradiance += vColor.rgb * uLmScale;
+    irradiance += vColor.rgb * vColor.rgb * uLmScale;     // stored as a square root, to keep the dark end
   #endif
   #if defined( IBL_DIFFUSE ) && defined( USE_ENVMAP )
     irradiance += getIBLIrradiance( geometryNormal ) * uSurf.z;

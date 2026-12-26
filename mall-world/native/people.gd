@@ -1,0 +1,302 @@
+extends Node
+## The people in the mall. They look like people. They have no faces.
+## Models and animation clips come from blender/people.py (assets/people/*.glb).
+
+const WHO := ["man_a", "man_b", "woman_a", "woman_b", "boy", "girl"]
+# How each part of a person takes the light: [albedo, roughness, bump (m), grain (1/m)], rim, light let through, skin scatter
+const PART := {
+	"skin": { "detail": Vector4(0.10, 0.12, 0.0005, 85), "rim": 0.42, "trans": Vector3(0.50, 0.15, 0.09), "sss": 0.35 },
+	"hair": { "detail": Vector4(0.30, 0.30, 0.0020, 75), "rim": 0.55 },
+	"top": { "detail": Vector4(0.13, 0.08, 0.0010, 110), "rim": 0.5, "trans": Vector3(0.07, 0.07, 0.07) },
+	"bottom": { "detail": Vector4(0.13, 0.08, 0.0010, 110), "rim": 0.45 },
+	"shoes": { "detail": Vector4(0.10, 0.25, 0.0005, 40), "rim": 0.2 },
+}
+const CLIP_FOR := { "walk": "walk", "browse": "browse", "sit": "sit", "eat": "eat", "idle": "idle", "staff": "idle", "applaud": "sit", "drive": "drive" }
+
+class Person:
+	var def := {}
+	var zone: World.Zone
+	var root: Node3D
+	var anim: AnimationPlayer
+	var skel: Skeleton3D
+	var mesh: MeshInstance3D
+	var head := -1
+	var neck := -1
+	var info := {}
+	var x := 0.0
+	var y := 0.0
+	var z := 0.0
+	var yaw := 0.0
+	var k := ""
+	var seg := 0
+	var t := 0.0
+	var speed := 1.0
+	var frozen := false
+	var look := 0
+	var look_amt := 0.0
+	var look_yaw := 0.0
+	var look_pitch := 0.0
+	var crawl := 0.0
+	var crawl_shown := 0.0
+	var bump := true
+	var clip := ""
+	var posted := false
+	var prefix := ""
+
+var game
+var loaded := false
+var info := {}
+var models := {}           # who -> { scene, info, mesh }
+var list: Array[Person] = []
+var _blob: Texture2D
+
+
+func load_all() -> void:
+	if not FileAccess.file_exists("res://assets/people/people.json"):
+		return
+	info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/people.json"))
+	var shader: Shader = load("res://native/shaders/people.gdshader")
+	for who in WHO:
+		var scene: PackedScene = load("res://assets/people/%s.glb" % who)
+		if scene == null:
+			continue
+		var probe := scene.instantiate()
+		var mi := probe.find_child("*_mesh", true, false) as MeshInstance3D
+		if mi == null:
+			mi = probe.find_children("*", "MeshInstance3D", true, false)[0]
+		# a copy of the mesh that also carries each point's place on the body at rest (see the shader)
+		var src := mi.mesh
+		var mesh := ArrayMesh.new()
+		var mats := []
+		for i in src.get_surface_count():
+			var arrays := src.surface_get_arrays(i)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var rest := PackedFloat32Array()
+			rest.resize(verts.size() * 3)
+			for v in verts.size():
+				rest[v * 3] = verts[v].x
+				rest[v * 3 + 1] = verts[v].y
+				rest[v * 3 + 2] = verts[v].z
+			arrays[Mesh.ARRAY_CUSTOM0] = rest
+			arrays[Mesh.ARRAY_COLOR] = null
+			arrays[Mesh.ARRAY_TANGENT] = null
+			var flags: int = (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (src.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			var sm := src.surface_get_material(i) as BaseMaterial3D
+			var part: Dictionary = PART.get(sm.resource_name, PART.top)
+			var m := ShaderMaterial.new()
+			m.resource_name = sm.resource_name
+			m.shader = shader
+			m.set_shader_parameter("albedo", sm.albedo_color)
+			m.set_shader_parameter("roughness", sm.roughness)
+			m.set_shader_parameter("detail", part.detail)
+			m.set_shader_parameter("rim", part.rim)
+			m.set_shader_parameter("trans", part.get("trans", Vector3.ZERO))
+			m.set_shader_parameter("sss", part.get("sss", 0.0))
+			mesh.surface_set_material(i, m)
+			mats.append(m)
+		# clips that go round, go round
+		var ap := probe.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var loops: Dictionary = info.get(who, {}).get("loops", {})
+		for an in ap.get_animation_list():
+			var a := ap.get_animation(an)
+			a.loop_mode = Animation.LOOP_LINEAR if loops.get(String(an), an != "stand_up") else Animation.LOOP_NONE
+		probe.free()
+		models[who] = { "scene": scene, "info": info.get(who, {}), "mesh": mesh }
+	loaded = not models.is_empty()
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	grad.colors = PackedColorArray([Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.26), Color(0, 0, 0, 0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	_blob = gt
+
+
+func spawn(def: Dictionary, zone: World.Zone, parent: Node3D = null) -> Person:
+	if not loaded:
+		return null
+	var who: String = def.get("who", "man_a")
+	var model: Dictionary = models.get(who, models.values()[0])
+	var p := Person.new()
+	p.def = def
+	p.zone = zone
+	p.info = model.info
+	p.root = Node3D.new()
+	var body: Node3D = model.scene.instantiate()
+	p.root.add_child(body)
+	p.anim = body.find_child("AnimationPlayer", true, false)
+	p.skel = body.find_child("Skeleton3D", true, false)
+	p.mesh = p.skel.find_children("*", "MeshInstance3D", true, false)[0]
+	p.mesh.mesh = model.mesh
+	var outdoors := zone != null and zone.outdoors
+	p.mesh.layers = World.L_DYN | World.L_SUN if outdoors else World.L_DYN
+	p.mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	p.mesh.extra_cull_margin = 1.0
+	p.head = p.skel.find_bone("head")
+	p.neck = p.skel.find_bone("neck")
+	p.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	p.anim.animation_finished.connect(_on_finished.bind(p))
+	p.prefix = String(p.anim.get_node(p.anim.root_node).get_path_to(p.skel))
+	p.yaw = def.get("yaw", 0.0)
+	p.y = def.get("y", 0.0)
+	p.k = def.get("k", "idle")
+	p.speed = model.info.get("walkSpeed", 1.0)
+	if not outdoors:
+		# a soft dark patch under each of them, so they stand on the floor
+		var d := Decal.new()
+		d.texture_albedo = _blob
+		d.size = Vector3(1.0, 0.6, 1.0)
+		d.position = Vector3(0, 0.1, 0)
+		d.cull_mask = World.L_STATIC
+		d.upper_fade = 0.0
+		d.lower_fade = 0.0
+		d.distance_fade_enabled = true
+		d.distance_fade_begin = 28.0
+		d.distance_fade_length = 6.0
+		p.root.add_child(d)
+	if def.has("path"):
+		p.x = def.path[0][0]
+		p.z = def.path[0][1]
+		p.seg = 0
+		p.t = randf()
+		_advance(p, 0.0)
+	else:
+		p.x = def.p[0]
+		p.z = def.p[1]
+	play(p, CLIP_FOR.get(p.k, "idle"), 0.0)
+	p.anim.advance(randf() * 10.0)            # nobody is in step
+	p.root.position = Vector3(p.x, p.y, p.z)
+	p.root.rotation.y = p.yaw
+	(parent if parent != null else zone.group).add_child(p.root)
+	list.append(p)
+	return p
+
+
+func populate() -> void:
+	if not loaded:
+		return
+	for zname in game.world.zones:
+		var z: World.Zone = game.world.zones[zname]
+		for def in z.def.get("people", []):
+			z.people.append(spawn(def, z))
+
+
+func play(p: Person, clip: String, blend := 0.3) -> void:
+	if not p.anim.has_animation(clip):
+		clip = "idle"
+	if p.clip == clip:
+		return
+	p.anim.play(clip, blend)
+	p.anim.speed_scale = 1.0
+	p.clip = clip
+
+
+func _on_finished(clip: StringName, p: Person) -> void:
+	if clip != &"stand_up":
+		return
+	# standing up leaves the body a step in front of where it sat: carry the root there and go on standing
+	var adv: float = p.info.get("standUpAdvance", 0.33)
+	p.x += sin(p.yaw) * adv
+	p.z += cos(p.yaw) * adv
+	play(p, "idle", 0.0)
+
+
+func _advance(p: Person, dist: float) -> void:
+	var path: Array = p.def.path
+	var n := path.size()
+	var a: Array = path[p.seg]
+	var b: Array = path[(p.seg + 1) % n]
+	var seg_len := Vector2(b[0] - a[0], b[1] - a[1]).length()
+	p.t += dist / maxf(0.01, seg_len)
+	while p.t >= 1.0:
+		p.t -= 1.0
+		p.seg = (p.seg + 1) % n
+		a = path[p.seg]
+		b = path[(p.seg + 1) % n]
+		seg_len = Vector2(b[0] - a[0], b[1] - a[1]).length()
+	p.x = a[0] + (b[0] - a[0]) * p.t
+	p.z = a[1] + (b[1] - a[1]) * p.t
+	var want := atan2(b[0] - a[0], b[1] - a[1])
+	p.yaw += angle_difference(p.yaw, want) * minf(1.0, dist * 4.0 + 0.02)
+
+
+## Walk somebody to a point (the stage decides where); true when there.
+func walk_to(p: Person, x: float, z: float, dt: float, speed := 1.5) -> bool:
+	var dx := x - p.x
+	var dz := z - p.z
+	var d := sqrt(dx * dx + dz * dz)
+	if d < 0.08:
+		if p.clip == "walk":
+			play(p, "idle")
+		return true
+	var st := minf(d, speed * dt)
+	p.x += dx / d * st
+	p.z += dz / d * st
+	p.yaw += angle_difference(p.yaw, atan2(dx, dz)) * minf(1.0, dt * 8.0)
+	if p.clip != "walk":
+		play(p, "walk")
+	p.anim.speed_scale = speed / p.speed
+	return false
+
+
+func face(p: Person, x: float, z: float, dt: float, rate := 4.0) -> void:
+	p.yaw += angle_difference(p.yaw, atan2(x - p.x, z - p.z)) * minf(1.0, dt * rate)
+
+
+func update(dt: float, _t: float, playing: bool) -> void:
+	var cam: Camera3D = game.cam
+	var pl = game.player
+	for p in list:
+		if p.zone != null and not p.zone.group.visible:
+			continue
+		p.root.position = Vector3(p.x, p.y, p.z)
+		p.root.rotation.y = p.yaw
+		var w := p.root.global_position
+		var dx: float = w.x - pl.x
+		var dz: float = w.z - pl.z
+		var d2 := dx * dx + dz * dz
+		if d2 > 70.0 * 70.0:
+			p.root.visible = false
+			continue
+		p.root.visible = true
+		if not p.frozen:
+			if p.k == "walk" and p.def.has("path"):
+				_advance(p, p.speed * dt)
+			p.anim.advance(dt)
+		if p.crawl != p.crawl_shown:
+			p.crawl_shown = p.crawl
+			p.mesh.set_instance_shader_parameter("crawl", p.crawl)
+		# the ones who do see you turn their heads
+		var want := 1.0 if p.look > 0 else 0.0
+		p.look_amt += (want - p.look_amt) * minf(1.0, dt * 3.0)
+		if p.head >= 0 and p.look_amt > 0.01:
+			var cp := cam.global_position
+			var yaw := angle_difference(p.root.global_rotation.y, atan2(cp.x - w.x, cp.z - w.z))
+			yaw = clampf(yaw, -1.25, 1.25) * p.look_amt
+			var pitch := clampf(atan2(cp.y - (w.y + 1.55 * p.info.get("height", 1.7) / 1.7), sqrt(d2)), -0.4, 0.4) * p.look_amt
+			p.look_yaw += (yaw - p.look_yaw) * minf(1.0, dt * 5.0)
+			p.look_pitch += (pitch - p.look_pitch) * minf(1.0, dt * 5.0)
+			for pair in [[p.neck, 0.4], [p.head, 0.6]]:
+				var bone: int = pair[0]
+				if bone < 0:
+					continue
+				var k: float = pair[1]
+				p.skel.set_bone_pose_rotation(bone, _clip_rotation(p, bone) * Quaternion.from_euler(Vector3(-p.look_pitch * k, p.look_yaw * k, 0.0)))
+		# they walk as if you were not there: you are the one who gets out of the way
+		if playing and p.bump and d2 < 9.0 and absf(w.y - pl.y) < 1.0:
+			game.dyn_colliders.append([w.x - 0.24, w.z - 0.24, w.x + 0.24, w.z + 0.24])
+
+
+## What the clip that is playing wants a bone's turn to be, now (a pose we set ourselves must not build up frame on frame).
+func _clip_rotation(p: Person, bone: int) -> Quaternion:
+	var a := p.anim.get_animation(p.clip) if p.clip != "" else null
+	if a != null:
+		var tr := a.find_track(NodePath("%s:%s" % [p.prefix, p.skel.get_bone_name(bone)]), Animation.TYPE_ROTATION_3D)
+		if tr >= 0:
+			return a.rotation_track_interpolate(tr, fmod(p.anim.current_animation_position, maxf(a.length, 0.001)))
+	return p.skel.get_bone_rest(bone).basis.get_rotation_quaternion()

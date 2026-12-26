@@ -1443,7 +1443,7 @@ def bake_props(samples=None):
         vc = np.empty(len(col.data) * 4, np.float32)
         col.data.foreach_get("color", vc)
         vc = vc.reshape(-1, 4)
-        vc[:, :3] = np.clip(vc[:, :3] / LM_RANGE, 0, 1)
+        vc[:, :3] = np.sqrt(np.clip(vc[:, :3] / LM_RANGE, 0, 1))      # as a square root: 8-bit vertex colours keep the dark end
         vc[:, 3] = 1
         col.data.foreach_set("color", vc.ravel())
         o.hide_render = was_hidden
