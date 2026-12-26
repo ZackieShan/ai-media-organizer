@@ -30,7 +30,11 @@ static func fly(from: Node3D, at: Transform3D, kind: BoatPart, on: FlowField, wi
 	var body: RigidBody3D = from as RigidBody3D
 	scrap.velocity = (body.linear_velocity if body != null else Vector3.ZERO) + Vector3.UP * 0.25
 	from.get_parent().add_child(scrap)
-	scrap.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
+	var turned: Basis = at.basis.orthonormalized()
+	if turned.determinant() < 0.0:
+		# Paper off a parasol that was inside out comes away as a mirror image. Turn it back.
+		turned.x = -turned.x
+	scrap.global_transform = Transform3D(turned, at.origin)
 	scrap.reset_physics_interpolation()
 	return scrap
 

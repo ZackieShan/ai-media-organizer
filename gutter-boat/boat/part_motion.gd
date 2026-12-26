@@ -366,8 +366,9 @@ func show(
 			lift *= 0.5 + 0.5 * sin(_clock * 21.0 + rig.seed) * sin(_clock * 3.1 + rig.seed)
 			if rig.air.length_squared() > 0.0001 and lift > 0.0:
 				var from: Vector3 = Vector3(rig.air.x, 0.0, rig.air.z).normalized()
-				var hinge: Vector3 = rig.home.origin - from * kind.length * 0.5
-				var lifted: Basis = Basis(Vector3.UP.cross(from).normalized(), -lift)
+				# The wind gets under the edge it meets first and lifts it. The far edge stays down.
+				var hinge: Vector3 = rig.home.origin + from * kind.length * 0.5
+				var lifted: Basis = Basis(Vector3.UP.cross(from).normalized(), lift)
 				pose = Transform3D(lifted * rig.home.basis, hinge + lifted * (rig.home.origin - hinge))
 		# It keeps whatever size melting has left it.
 		look.transform = Transform3D(pose.basis.scaled_local(look.scale), pose.origin)
