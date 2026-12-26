@@ -101,6 +101,7 @@ func _apply(force: bool) -> void:
 	air.fog_density = lerpf(tuning.fog_density_gloom, tuning.fog_density_sun, sunshine)
 	# The ground is wet from the first drops and wetter the harder it rains.
 	RenderingServer.global_shader_parameter_set(&"wetness", clampf(0.45 + 0.6 * storm.intensity, 0.0, 1.0))
+	RenderingServer.global_shader_parameter_set(&"rain", storm.intensity)
 	var top: Color = tuning.sky_top_gloom.lerp(tuning.sky_top_sun, sunshine)
 	_sky_look.set_shader_parameter(&"top", top)
 	_sky_look.set_shader_parameter(&"ground", horizon.darkened(0.4))

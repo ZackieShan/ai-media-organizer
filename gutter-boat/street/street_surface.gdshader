@@ -5,9 +5,12 @@ render_mode cull_back;
 // there are no texture files. The mesh's vertex colours say which is which
 // (dark is asphalt, green is lawn, the rest is concrete) and carry the
 // slab to slab shading. The global "wetness" darkens everything, makes it
-// shine, and lets puddles gather on the road.
+// shine, and lets puddles gather on the road. The global "rain" rings
+// the wet ground and the puddles where drops are landing.
 
 global uniform float wetness;
+// How hard it is raining right now, 0 to 1. Drives the rings where drops land.
+global uniform float rain;
 
 // How strongly the grain of each surface catches the light.
 uniform float bump = 1.0;
@@ -29,6 +32,25 @@ float noise(vec2 at) {
 
 float cloudy(vec2 at) {
 	return 0.5 * noise(at) + 0.25 * noise(at * 2.1 + 7.3) + 0.15 * noise(at * 4.3 + 1.9) + 0.1 * noise(at * 8.9 + 4.1);
+}
+
+// Rings spreading from where raindrops land: each cell of a grid has one
+// drop at a time, at its own spot and its own moment, and two grids of
+// different sizes overlap so the pattern never shows.
+float rain_rings(vec2 at, float time) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float shift = float(layer) * 17.3;
+		vec2 grid = at * (9.0 + 5.0 * float(layer)) + shift;
+		vec2 cell = floor(grid);
+		float seed = hash(cell + shift);
+		float age = fract(time * (0.8 + 0.6 * seed) + seed * 7.0);
+		vec2 centre = vec2(hash(cell + 1.7 + shift), hash(cell + 9.2 + shift)) * 0.5 + 0.25;
+		float away = length(fract(grid) - centre);
+		float front = age * 0.42;
+		total += sin((away - front) * 70.0) * smoothstep(0.07, 0.0, abs(away - front)) * (1.0 - age) * (1.0 - age);
+	}
+	return total;
 }
 
 void vertex() {
@@ -72,6 +94,20 @@ void fragment() {
 	// Sand in the mix: a fine salt and pepper.
 	stone_color *= 0.94 + 0.12 * grain * near;
 	float stone_height = (0.5 * grain + 0.3 * noise(at * 60.0)) * near - pits * 0.9 * near;
+	// Old concrete is not one colour: warm where it has weathered, cool where it has not.
+	stone_color *= mix(vec3(1.05, 1.0, 0.93), vec3(0.94, 0.98, 1.04), cloudy(at * 0.55 + 77.0));
+	// Hairline cracks wander across some of the slabs, dark with dirt.
+	float crack = 1.0 - smoothstep(0.0, 0.007, abs(noise(at * 1.7 + 41.0) - 0.5) + 0.004 * noise(at * 45.0));
+	crack *= smoothstep(0.4, 0.62, noise(at * 0.45 + 3.0));
+	stone_color = mix(stone_color, stone_color * 0.3, crack * 0.85);
+	stone_height -= crack * 1.6;
+	// Dirt runs down the upright faces in streaks, and gathers along their feet.
+	float upright = 1.0 - step(0.5, abs(world_normal.y));
+	float streaks = cloudy(vec2(at.x * 34.0, at.y * 2.2) + 53.0);
+	stone_color *= 1.0 - 0.27 * upright * smoothstep(0.5, 0.82, streaks);
+	// Moss and grime get a hold in the damp, in patches.
+	float grime = smoothstep(0.6, 0.85, cloudy(at * 2.6 + 91.0)) * smoothstep(0.3, 0.8, noise(at * 14.0 + 2.0));
+	stone_color = mix(stone_color, vec3(0.1, 0.12, 0.06), grime * 0.3);
 
 	// Lawn: blades, mottled.
 	float blades = noise(at * vec2(310.0, 70.0)) * 0.6 + noise(at * vec2(90.0, 260.0) + 5.0) * 0.4;
@@ -89,6 +125,10 @@ void fragment() {
 	rough = mix(rough, 0.04, puddle * tar);
 	height *= 1.0 - puddle * tar;
 	color = mix(color, color * 0.6, puddle * tar);
+	// Drops ring the puddles and, more faintly, the film of water on all the flat ground.
+	float level = step(0.5, world_normal.y) * (1.0 - lawn);
+	float drops = rain_rings(at, TIME) * smoothstep(0.02, 0.5, rain) * near;
+	height += drops * level * (0.0009 * puddle * tar + 0.00012 * soaked);
 
 	// Turn the height into a tilt of the surface.
 	vec3 across = dFdx(VERTEX);
