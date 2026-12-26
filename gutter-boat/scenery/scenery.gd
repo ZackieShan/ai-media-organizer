@@ -96,7 +96,7 @@ func _build_lamps() -> void:
 func _build_houses() -> void:
 	var kinds: Array[StringName] = [&"house_a", &"house_b", &"house_c"]
 	var widths: Array[float] = [7.7, 6.7, 8.6]
-	var paints: Dictionary[Color, StandardMaterial3D] = {}
+	var paints: Dictionary[Color, Material] = {}
 	var dark: StandardMaterial3D = Props.material(&"house_a", "glass")
 	dark.albedo_color = tuning.window_color
 	var lit: StandardMaterial3D = Props.material(&"house_a", "glass_lit")
@@ -121,8 +121,7 @@ func _build_houses() -> void:
 			var house: MeshInstance3D = Props.instance(kinds[kind])
 			var color: Color = tuning.house_colors[_random.randi() % tuning.house_colors.size()]
 			if not paints.has(color):
-				paints[color] = Props.material(kinds[kind], "paint")
-				paints[color].albedo_color = color
+				paints[color] = Props.painted(kinds[kind], "paint", color)
 			Props.paint(house, "paint", paints[color])
 			Props.paint(house, "glass", dark)
 			Props.paint(house, "glass_lit", lit if _random.randf() < tuning.window_lit_share else dark)

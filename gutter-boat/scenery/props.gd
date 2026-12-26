@@ -4,6 +4,8 @@ extends RefCounted
 ## art/models/props), fetched by name. Each is one mesh at real size. Its
 ## surfaces are named after their materials, so a script can repaint one,
 ## "paint" on a car or "petal" on a flower, without knowing the mesh.
+## Bark, roofs and boarded walls are dressed in photographs as each model
+## is first fetched (see PhotoSurface).
 
 const FOLDER: String = "res://art/models/props/"
 
@@ -18,6 +20,11 @@ static func mesh(prop: StringName) -> Mesh:
 		var found: MeshInstance3D = _first_mesh(root)
 		_meshes[prop] = found.mesh
 		root.free()
+		var shared: Mesh = _meshes[prop]
+		for index: int in shared.get_surface_count():
+			var dressed: ShaderMaterial = PhotoSurface.dressed(prop, shared.surface_get_material(index))
+			if dressed != null:
+				shared.surface_set_material(index, dressed)
 	return _meshes[prop]
 
 
@@ -45,12 +52,29 @@ static func paint(on: MeshInstance3D, surface_name: String, material: Material) 
 
 
 ## A copy of the material a named surface was given in Blender, to recolour.
+## For a surface dressed in a photograph, use [method painted].
 static func material(prop: StringName, surface_name: String) -> StandardMaterial3D:
+	var of: Mesh = mesh(prop)
+	var index: int = surface(of, surface_name)
+	if index < 0 or not of.surface_get_material(index) is StandardMaterial3D:
+		return StandardMaterial3D.new()
+	return of.surface_get_material(index).duplicate() as StandardMaterial3D
+
+
+## A copy of a named surface's material in another colour, whether or not
+## the surface is dressed in a photograph.
+static func painted(prop: StringName, surface_name: String, color: Color) -> Material:
 	var of: Mesh = mesh(prop)
 	var index: int = surface(of, surface_name)
 	if index < 0:
 		return StandardMaterial3D.new()
-	return of.surface_get_material(index).duplicate() as StandardMaterial3D
+	var copy: Material = of.surface_get_material(index).duplicate() as Material
+	var photographed: ShaderMaterial = copy as ShaderMaterial
+	if photographed != null:
+		photographed.set_shader_parameter("tint", color)
+	else:
+		(copy as StandardMaterial3D).albedo_color = color
+	return copy
 
 
 static func _first_mesh(node: Node) -> MeshInstance3D:

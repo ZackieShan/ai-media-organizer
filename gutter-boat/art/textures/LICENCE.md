@@ -7,11 +7,14 @@ credit required. They are credited here anyway.
 | Folder | Poly Haven asset | Used for |
 | --- | --- | --- |
 | `asphalt_floor` | Asphalt Floor | The road |
-| `granular_concrete` | Granular Concrete | Sidewalk, curb and gutter, rocks and walls |
-| `concrete_wall_007` | Concrete Wall 007 | The culvert and the storm drain's lip |
+| `granular_concrete` | Granular Concrete | Sidewalk, curb and gutter, and the grain of the alley's brick walls |
+| `concrete_wall_007` | Concrete Wall 007 | The culvert, the storm drain's lip, and the houses' footings, steps and chimneys |
 | `red_brick_03` | Red Brick 03 | The catch basin under the storm drain |
 | `rust_coarse_01` | Rust Coarse 01 | The drain's iron hood, plate, lid and rungs |
 | `leafy_grass` | Leafy Grass | The lawns |
+| `bark_brown_02` | Bark Brown 02 | Tree trunks and boughs |
+| `grey_roof_01` | Grey Roof 01 | House roofs |
+| `brown_planks_05` | Brown Planks 05 | The houses' painted boards and the alley's board fences |
 
 Each folder holds the colour (`_diff`), the bumps (`_nor`, OpenGL
 convention) and a packed picture (`_arm`: shading of the hollows in red,
