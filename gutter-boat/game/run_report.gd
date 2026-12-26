@@ -59,8 +59,11 @@ func restyle() -> void:
 
 
 ## Shows what became of a boat.
-func show_run(ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0, cred: int = 0) -> void:
+func show_run(
+	ship: ShipLog, outcome: String, news: String = "", nudge_cost: float = 5.0, cred: int = 0, back_to: String = "Back to the bench",
+) -> void:
 	_ship = ship
+	_back.text = back_to
 	_cred = cred
 	_nudge_cost = nudge_cost
 	_outcome = outcome

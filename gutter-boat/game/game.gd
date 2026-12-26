@@ -79,6 +79,9 @@ var _numbers_shown: bool = false
 ## The club's front page.
 var _title: TitlePage = null
 var _maker: GutterMaker = null
+var _hall: HallOfFame = null
+## Which boat from the hall of fame is being sailed, or -1 for the one off the bench.
+var _sailing_slot: int = -1
 
 
 func _notification(what: int) -> void:
@@ -135,6 +138,15 @@ func _ready() -> void:
 	_title.design_requested.connect(_on_title_design)
 	_title.player_picked.connect(change_player)
 	_title.hall_requested.connect(_on_title_hall)
+	_hall = HallOfFame.new()
+	_hall.tuning = tuning
+	_hall.pointer = _pointer
+	_hall.sail_requested.connect(_on_hall_sail)
+	_hall.bench_requested.connect(_on_hall_bench)
+	_hall.club_requested.connect(show_title)
+	_hall.changed.connect(keep_player)
+	add_child(_hall)
+	_bench.boat_kept.connect(keep_player)
 	_title.own_gutter = own_gutter
 	_title.home_path = _home_path
 	add_child(_title)
@@ -162,6 +174,10 @@ func _ready() -> void:
 ## Ends whatever is going on and puts the club's front page up.
 func show_title() -> void:
 	if not _bench.is_open():
+		if _sailing_slot >= 0:
+			_leave_run()
+			_sailing_slot = -1
+		_hall.close()
 		_open_bench()
 	keep_player()
 	_title.open(gutter_index, mini(gutters_open, tuning.gutters.size()))
@@ -220,7 +236,36 @@ func _on_title_gutter(index: int) -> void:
 
 
 func _on_title_hall() -> void:
-	pass
+	_title.close()
+	_open_hall()
+
+
+## Shows the puddle where the kept boats float.
+func _open_hall() -> void:
+	_leave_run()
+	_sailing_slot = -1
+	_bench.close()
+	_hall.open()
+
+
+## A boat from the hall of fame goes down the gutter again.
+func _on_hall_sail(slot: int) -> void:
+	var kept: BoatDesign = _hall.design(slot)
+	if kept == null:
+		return
+	_hall.close()
+	_sailing_slot = slot
+	launch_design(kept.copy())
+
+
+## A boat comes out of the hall of fame and on to the bench, to be changed.
+func _on_hall_bench(slot: int) -> void:
+	var kept: BoatDesign = _hall.take(slot)
+	if kept == null:
+		return
+	_design = kept
+	_hall.close()
+	_open_bench()
 
 
 func _on_title_design() -> void:
@@ -329,7 +374,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed or _title.is_open() or _maker.is_open():
+	if key == null or not key.pressed or _title.is_open() or _maker.is_open() or _hall.is_open():
 		return
 	match key.keycode:
 		KEY_N:
@@ -392,9 +437,21 @@ func launch_design(design: BoatDesign) -> void:
 
 ## Goes back to the build bench, with the boat as the last run left it.
 func _open_bench() -> void:
+	if _sailing_slot >= 0:
+		# That boat came from the hall of fame, and goes back to it.
+		_open_hall()
+		return
+	var lost: Array[Array] = _leave_run()
+	_hall.close()
+	_bench.open(_design, lost)
+	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
+
+
+## Ends whatever run is going on. Returns what a boat off the bench lost on it.
+func _leave_run() -> Array[Array]:
 	var lost: Array[Array] = []
 	var built: BuiltBoat = _boat as BuiltBoat
-	if built != null:
+	if built != null and _sailing_slot < 0:
 		_design = built.ship.what_is_left(lost)
 	if _storm.is_over():
 		# The rain had stopped, so this is a new day with a full pocket.
@@ -409,8 +466,7 @@ func _open_bench() -> void:
 	_report.visible = false
 	_kid.active = false
 	_storm.set_physics_process(false)
-	_bench.open(_design, lost)
-	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
+	return lost
 
 
 func _clear_boats() -> void:
@@ -426,6 +482,7 @@ func _clear_boats() -> void:
 func _put_in(boat: FloatingBody) -> void:
 	_title.close()
 	_bench.close()
+	_hall.close()
 	_report.visible = false
 	_kid.active = true
 	_storm.set_physics_process(true)
@@ -473,7 +530,19 @@ func _end_run(outcome: String) -> void:
 	Profile.current.voyages += 1
 	if built != null:
 		built.ship.design.voyages += 1
-		_report.show_run(built.ship, outcome, _news, tuning.nudge_time_cost, _cred_won)
+		if _sailing_slot >= 0 and _sailing_slot < Profile.current.hall.size():
+			# What is left of it goes back in the hall of fame.
+			var lost: Array[Array] = []
+			var left: BoatDesign = built.ship.what_is_left(lost)
+			if left.count() == 0:
+				Profile.current.hall.remove_at(_sailing_slot)
+				_news = (_news + " Nothing of %s came back." % left.name).strip_edges()
+			else:
+				Profile.current.hall[_sailing_slot] = left.to_data(tuning)
+		_report.show_run(
+			built.ship, outcome, _news, tuning.nudge_time_cost, _cred_won,
+			"Back to the puddle" if _sailing_slot >= 0 else "Back to the bench",
+		)
 	_news = ""
 	_cred_won = 0
 	keep_player()
@@ -611,13 +680,13 @@ func _reward_voyage() -> PackedStringArray:
 			Pocket.give(prize, prize.pocket)
 			told.append("You won %s." % Pocket.some(prize))
 		elif _chance.randf() < tuning.gift_chance:
-			var gift: BoatPart = _pick_gift()
+			var gift: BoatPart = Pocket.lucky(tuning)
 			if gift != null:
 				Pocket.give(gift)
 				told.append("A kid from the street gave you %s." % Pocket.some(gift, 1))
 		if player.rank(tuning) != rank_before:
 			told.append("You are %s %s now." % [Pocket.a(player.rank(tuning)), _lower_first(player.rank(tuning))])
-			var rare: BoatPart = _pick_gift(BoatPart.Rarity.RARE)
+			var rare: BoatPart = Pocket.lucky(tuning, BoatPart.Rarity.RARE)
 			if rare != null:
 				Pocket.give(rare)
 				told.append("Here is %s to go with it." % Pocket.some(rare, 1))
@@ -629,21 +698,6 @@ func _reward_voyage() -> PackedStringArray:
 		gutters_open += 1
 		told.append("You know the way to %s now." % _lower_first(tuning.gutters[gutter_index + 1].display_name))
 	return told
-
-
-## A part for another kid to hand over: one that is kept for good, rarer
-## kinds less often. With [param at_least], nothing more common than that.
-func _pick_gift(at_least: BoatPart.Rarity = BoatPart.Rarity.COMMON) -> BoatPart:
-	var kinds: Array[BoatPart] = []
-	var chances: PackedFloat32Array = PackedFloat32Array()
-	for kind: BoatPart in tuning.parts.values():
-		if kind.from_the_start or kind.find_chance <= 0.0 or kind.rarity < at_least:
-			continue
-		kinds.append(kind)
-		chances.append(kind.find_chance)
-	if kinds.is_empty():
-		return null
-	return kinds[_chance.rand_weighted(chances)]
 
 
 func _lower_first(text: String) -> String:

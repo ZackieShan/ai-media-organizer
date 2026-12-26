@@ -25,6 +25,8 @@ signal launch_requested(design: BoatDesign)
 signal paper_boat_requested
 ## The kid wants the club's front page.
 signal club_requested
+## A boat went into the hall of fame, and the pocket changed.
+signal boat_kept
 
 ## A green cutting mat: nothing the kid builds with is that colour, so
 ## every part stands out on it.
@@ -77,6 +79,8 @@ var _tray_row: Array[UiButton] = []
 var _part_buttons: Array[UiButton] = []
 var _side: UiButton = null
 var _launch: UiButton = null
+var _keep: UiButton = null
+var _name_sheet: NameSheet = null
 
 
 func _ready() -> void:
@@ -148,6 +152,7 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 
 func close() -> void:
 	_is_open = false
+	_name_sheet.visible = false
 	visible = false
 	_layer.visible = false
 	_camera.current = false
@@ -191,6 +196,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _name_sheet.visible:
+		return
 	if not _is_open:
 		return
 	var button: InputEventMouseButton = event as InputEventMouseButton
@@ -237,7 +244,7 @@ func _snapped(spot: Vector2) -> Vector2:
 
 
 func _on_pointer_pressed(screen_position: Vector2) -> void:
-	if not _is_open:
+	if not _is_open or _name_sheet.visible:
 		return
 	var spot: Vector2 = _spot_under(screen_position)
 	_held = -1
@@ -410,6 +417,7 @@ func _refresh() -> void:
 		button.disabled = not in_hand and button.text == "Put it back"
 		button.queue_redraw()
 	_launch.disabled = design.count() == 0
+	_keep.disabled = design.count() == 0 or Profile.current.hall.size() >= tuning.hall_room
 
 	# What state it is in, in a word or two, and one line on what to do next.
 	var whole: PackedInt32Array = PackedInt32Array(range(design.count()))
@@ -524,6 +532,13 @@ func _build_tray() -> void:
 	_launch.tint = 2
 	_launch.pressed.connect(request_launch)
 	_canvas.add_part(&"launch", _launch)
+	_keep = _big("Keep it")
+	_keep.tint = 4
+	_keep.pressed.connect(_ask_keep)
+	_canvas.add_part(&"keep", _keep)
+	_name_sheet = NameSheet.new()
+	_layer.add_child(_name_sheet)
+	_name_sheet.named.connect(_keep_boat)
 	var tie_group: ButtonGroup = ButtonGroup.new()
 	var tie_index: int = 0
 	for id: StringName in tuning.binders:
@@ -621,6 +636,42 @@ func _pick(kind: BoatPart) -> void:
 	_tool_turn = 0.0
 	_picked = -1
 	_refresh()
+
+
+## Asks what the boat on the mat is called, to float it in the hall of fame.
+func _ask_keep() -> void:
+	if design.count() == 0:
+		return
+	var taken: PackedStringArray = _kept_names()
+	var offered: String = design.name if not design.name.is_empty() else BoatNames.make(taken)
+	_name_sheet.ask(
+		"Name your boat", "It will float in the hall of fame. You can sail it again from there.", offered, "Keep it", offered,
+		BoatNames.make.bind(taken),
+	)
+
+
+## Floats the boat on the mat in the hall of fame under this name. The
+## parts in it that are kept for good go with it, out of the pocket.
+func _keep_boat(called: String) -> void:
+	var kept: BoatDesign = design.copy()
+	kept.name = BoatNames.unlike(called, _kept_names())
+	for kind: BoatPart in kept.kinds:
+		if not kind.from_the_start:
+			Pocket.lose(kind)
+	Profile.current.hall.append(kept.to_data(tuning))
+	design.clear()
+	_lost.clear()
+	_picked = -1
+	_refresh()
+	_canvas.cheer("%s is in the hall of fame. Visit it from the club." % kept.name)
+	boat_kept.emit()
+
+
+func _kept_names() -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	for boat: Dictionary in Profile.current.hall:
+		names.append(str(boat.get("name", "")))
+	return names
 
 
 func _clear() -> void:
@@ -749,7 +800,7 @@ class BenchCanvas:
 		# The right sheet: launch, what to tie with, and the rest.
 		var right: float = size.x - MARGIN - SIDE_WIDE
 		at = Vector2(right + pad, top + pad)
-		at = _stack(at, inner, [&"launch"])
+		at = _stack(at, inner, [&"launch", &"keep"])
 		at.y += ROW_GAP
 		_labels["Tie with"] = at
 		at.y += label_high

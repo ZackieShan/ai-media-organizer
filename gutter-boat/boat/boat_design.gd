@@ -77,6 +77,11 @@ func clear() -> void:
 	turns.clear()
 	ties.clear()
 	loose.clear()
+	name = ""
+	voyages = 0
+	drains = 0
+	cred = 0
+	best = 0.0
 	settle()
 
 

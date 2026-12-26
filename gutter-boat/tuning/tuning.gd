@@ -478,6 +478,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var gift_chance: float = 0.6
 ## How many boats the hall of fame has room for.
 @export_range(1, 30, 1) var hall_room: int = 12
+## Scrapping a kept boat gives one more part for every so many storm drains it reached, up to a most.
+@export_range(1, 10, 1) var scrap_drains_per_part: int = 2
+@export_range(0, 10, 1) var scrap_bonus_most: int = 3
 
 @export_group("Make a gutter")
 ## How long a short, a medium and a long gutter are.

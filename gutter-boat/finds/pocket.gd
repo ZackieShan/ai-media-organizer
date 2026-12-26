@@ -83,6 +83,35 @@ static func keep_in(player: Profile, tuning: Tuning) -> void:
 			player.known[id] = true
 
 
+## A part that is kept for good, picked by luck: rarer kinds less often.
+## With [param at_least], nothing more common than that.
+static func lucky(tuning: Tuning, at_least: BoatPart.Rarity = BoatPart.Rarity.COMMON) -> BoatPart:
+	var kinds: Array[BoatPart] = []
+	var chances: PackedFloat32Array = PackedFloat32Array()
+	for kind: BoatPart in tuning.parts.values():
+		if kind.from_the_start or kind.find_chance <= 0.0 or kind.rarity < at_least:
+			continue
+		kinds.append(kind)
+		chances.append(kind.find_chance)
+	if kinds.is_empty():
+		return null
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.randomize()
+	return kinds[dice.rand_weighted(chances)]
+
+
+## "2 corks, a feather and a walnut shell": a handful of parts, in words.
+static func listed(parts: Dictionary[BoatPart, int]) -> String:
+	var said: PackedStringArray = PackedStringArray()
+	for kind: BoatPart in parts:
+		said.append(some(kind, parts[kind]))
+	if said.size() <= 1:
+		return "" if said.is_empty() else said[0]
+	var last: String = said[said.size() - 1]
+	said.remove_at(said.size() - 1)
+	return "%s and %s" % [", ".join(said), last]
+
+
 ## "a" or "an", whichever goes before a name.
 static func a(name: String) -> String:
 	return "an" if name.left(1).to_lower() in "aeiou" else "a"

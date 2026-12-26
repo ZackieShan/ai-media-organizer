@@ -17,6 +17,20 @@ const LEAF: int = 4
 const MATCH: int = 5
 
 
+## A whole boat as it lies on the bench: every part and every lashing.
+static func build_design(design: BoatDesign) -> Node3D:
+	var root: Node3D = Node3D.new()
+	for index: int in design.count():
+		var part: Node3D = build(design.kinds[index], index)
+		part.transform = Transform3D(design.basis(index), design.middle(index))
+		root.add_child(part)
+	for index: int in design.lashings.size():
+		var wrap: Node3D = lashing(design.lashing_ties[index])
+		wrap.position = design.lashing_spot(index)
+		root.add_child(wrap)
+	return root
+
+
 static func build(kind: BoatPart, variety: int = 0) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var looks: Array[ShaderMaterial] = []
