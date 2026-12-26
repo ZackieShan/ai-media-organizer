@@ -1,7 +1,8 @@
 class_name Profile
 extends RefCounted
 ## One player: who they are, how far they have got, what is in their
-## pocket for good, their street cred and the boats they have kept. Each
+## pocket for good, their street cred, the boat on their bench and the
+## boats they have kept. Each
 ## player is one small file under user://players, written whenever
 ## something worth keeping happens, so every kid at the keyboard has their
 ## own game.
@@ -33,6 +34,13 @@ var owned: Dictionary[StringName, int] = {}
 var known: Dictionary[StringName, bool] = {}
 ## The boats in the hall of fame: each as [method BoatDesign.to_data] makes it.
 var hall: Array[Dictionary] = []
+## The boat on their bench, as [method BoatDesign.to_data] makes it with
+## its loose lashings. It is put back on the mat the next time they play.
+var bench: Dictionary = {}
+## True once a bench has been written for them, even an empty one. A
+## book from before benches were kept has none, and says nothing about
+## what was on the mat.
+var bench_kept: bool = false
 ## What is on the make-a-gutter page.
 var maker: Dictionary = {}
 ## True if they like the pages dark.
@@ -106,6 +114,9 @@ static func open(who: String) -> Profile:
 		for boat: Variant in data.get("hall", []):
 			if boat is Dictionary:
 				player.hall.append(boat)
+		if data.get("bench") is Dictionary:
+			player.bench = data["bench"]
+			player.bench_kept = true
 		player.maker = data.get("maker", {})
 		player.dark = bool(data.get("dark", false))
 	current = player
@@ -137,6 +148,8 @@ func save() -> void:
 		(data["owned"] as Dictionary)[String(id)] = owned[id]
 	for id: StringName in known:
 		(data["known"] as Array).append(String(id))
+	if bench_kept:
+		data["bench"] = bench
 	var file: FileAccess = FileAccess.open(_path(name), FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not save the player %s: %s" % [name, error_string(FileAccess.get_open_error())])

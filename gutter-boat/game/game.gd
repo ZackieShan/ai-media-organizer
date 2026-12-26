@@ -22,6 +22,11 @@ static var _tuning_kept: Tuning = null
 static var _own_numbers: Dictionary[StringName, Variant] = {}
 static var _design_kept: BoatDesign = null
 static var _spent_kept: Dictionary[BoatPart, int] = {}
+## True while the boat on the mat belongs to whoever is playing. It is
+## not from the moment somebody else sits down until the scene has been
+## loaded again with their own boat on it, and nothing on the mat is
+## written in a player's book in between.
+static var _mat_is_theirs: bool = false
 ## True once the club's front page has been seen, so a change of gutter
 ## goes straight back to the bench.
 static var _title_seen: bool = false
@@ -160,14 +165,20 @@ func _ready() -> void:
 		show_title()
 	)
 	add_child(_maker)
-	# Someone who has never put a boat in the water starts with an empty mat
-	# and a plan to copy. Everyone else starts with a raft ready to go.
+	# The boat a player left on the bench is on it again. Someone who has
+	# never put a boat in the water and has nothing on the mat gets a plan
+	# to copy. A player from before benches were kept, and a passer-by,
+	# start with a raft ready to go.
 	var player: Profile = Profile.current
-	var is_new: bool = _design_kept == null and player != null and not player.passing and player.voyages == 0
-	_design = _design_kept if _design_kept != null else (BoatDesign.new() if is_new else BoatDesign.starter(tuning))
+	var is_new: bool = player != null and not player.passing and player.voyages == 0
+	if _design_kept != null:
+		_design = _design_kept
+	else:
+		_design = BoatDesign.new() if is_new else BoatDesign.starter(tuning)
 	_bench.spent = _spent_kept
 	_open_bench()
-	if is_new:
+	_mat_is_theirs = true
+	if is_new and _design.count() == 0:
 		_bench.show_plan(0)
 	# The front page comes first, once. TITLE=0 in the environment skips
 	# it, for the command line checks.
@@ -191,14 +202,20 @@ func show_title() -> void:
 	_title.open(gutter_index, mini(gutters_open, tuning.gutters.size()))
 
 
-## Sets the game up as a player left it: their pocket, the gutters they
-## have opened, the gutter they made and how they like the pages.
+## Sets the game up as a player left it: their pocket, the boat on their
+## bench, the gutters they have opened, the gutter they made and how they
+## like the pages. The boat goes on the mat when the scene is next ready.
 func _take_player(player: Profile) -> void:
 	Pocket.take_from(player, tuning)
 	gutters_open = clampi(player.gutters_open, 1, maxi(tuning.gutters.size(), 1))
 	gutter_index = mini(gutter_index, gutters_open - 1)
 	own_gutter = null
-	_design_kept = null
+	# Whatever is on the mat now is the last player's, not theirs.
+	_mat_is_theirs = false
+	# A part they no longer have is left off the boat, so that nothing is
+	# made from nothing. A book with no bench in it leaves the mat to
+	# the game: a raft, or a plan for somebody new.
+	_design_kept = BoatDesign.from_data(Pocket.only_held(player.bench, tuning), tuning) if player.bench_kept else null
 	_spent_kept = {}
 	Style.dark = player.dark
 	GutterMaker.take_from(player.maker)
@@ -210,10 +227,36 @@ func keep_player() -> void:
 	if player == null:
 		return
 	Pocket.keep_in(player, tuning)
+	_keep_bench_boat(player)
 	player.gutters_open = gutters_open
 	player.dark = Style.dark
 	player.maker = GutterMaker.to_keep()
 	player.save()
+
+
+## Writes the boat on the bench in a player's book. With a boat off the
+## bench in the water, or at the report after its run, that is what is
+## left of the boat, and the parts kept for good that it has lost come
+## off the count in the book as well: a part that floats away is gone,
+## whether or not the game is closed before the kid is back at the bench.
+func _keep_bench_boat(player: Profile) -> void:
+	if not _mat_is_theirs or _bench == null:
+		return
+	var on_mat: BoatDesign = _bench.design
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null and _sailing_slot < 0 and not _bench.is_open() and not built.is_queued_for_deletion():
+		var lost: Array[Array] = []
+		on_mat = built.ship.what_is_left(lost)
+		for gone: Array in lost:
+			var kind: BoatPart = gone[0]
+			var id: StringName = tuning.part_id(kind)
+			if kind.is_daily() or not player.owned.has(id):
+				continue
+			player.owned[id] -= 1
+			if player.owned[id] <= 0:
+				player.owned.erase(id)
+	player.bench = on_mat.to_data(tuning, true)
+	player.bench_kept = true
 
 
 ## Somebody else sits down to play, or somebody new gives their name.
@@ -274,6 +317,8 @@ func _on_hall_bench(slot: int) -> void:
 	_design = kept
 	_hall.close()
 	_open_bench()
+	# The boat on the bench has changed hands: write it down.
+	keep_player()
 
 
 func _on_title_design() -> void:
@@ -296,10 +341,17 @@ func go_to_gutter(index: int, sail_at_once: bool = false) -> void:
 	gutter_index = index
 	if index < tuning.gutters.size():
 		gutters_open = maxi(gutters_open, index + 1)
-	var built: BuiltBoat = _boat as BuiltBoat
-	if built != null and not _bench.is_open():
-		_design = built.ship.what_is_left([])
-	_design_kept = _bench.design if _bench.is_open() else _design
+	# A run in hand ends here. What is left of a boat off the bench goes
+	# back on the mat and its losses come out of the pocket, just as if the
+	# kid had walked back to the bench. A boat out of the hall of fame
+	# stays in the hall, and the bench keeps its own.
+	if _boat != null and not _bench.is_open():
+		if _sailing_slot >= 0:
+			_leave_run()
+			_sailing_slot = -1
+		else:
+			_open_bench()
+	_design_kept = _bench.design
 	_spent_kept = _bench.spent
 	_sail_at_once = sail_at_once
 	get_tree().reload_current_scene()
@@ -438,6 +490,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Drops a fresh paper boat into the top of the gutter and removes the old one.
 func launch() -> void:
 	_put_in(boat_scene.instantiate() as FloatingBody)
+	# The bench has been left with a boat on it: write that down.
+	keep_player()
 
 
 ## Launches a boat built to a design.
@@ -454,6 +508,8 @@ func launch_design(design: BoatDesign) -> void:
 		_hud.say("The %s fell into a soggy clump." % design.kinds[member].display_name.to_lower(), 4.5)
 	)
 	_put_in(boat)
+	# The boat on the bench is in the water now: write that down.
+	keep_player()
 
 
 ## Goes back to the build bench, with the boat as the last run left it.
@@ -462,10 +518,15 @@ func _open_bench() -> void:
 		# That boat came from the hall of fame, and goes back to it.
 		_open_hall()
 		return
+	var was_sailing: bool = _boat != null
 	var lost: Array[Array] = _leave_run()
 	_hall.close()
 	_bench.open(_design, lost)
 	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
+	if was_sailing:
+		# What came back is on the mat and what did not is out of the
+		# pocket: write that down.
+		keep_player()
 
 
 ## Ends whatever run is going on. Returns what a boat off the bench lost on it.

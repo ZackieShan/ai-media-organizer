@@ -115,37 +115,50 @@ func take_record(from: BoatDesign) -> void:
 	best = from.best
 
 
-## The design as plain data, to write to a player's file.
-func to_data(tuning: Tuning) -> Dictionary:
+## The design as plain data, to write to a player's file. With
+## [param as_it_lies], lashings that have worked loose are written down as
+## loose: that is for the boat on the bench, which comes back just as it
+## was left. A boat in the hall of fame is written without, and so is seen
+## to before it sails again.
+func to_data(tuning: Tuning, as_it_lies: bool = false) -> Dictionary:
 	var parts: Array[Dictionary] = []
 	for index: int in count():
 		parts.append({
 			"kind": String(tuning.part_id(kinds[index])), "x": spots[index].x, "y": spots[index].y, "turn": turns[index],
 			"way": ways[index], "tie": String(tuning.binder_id(ties[index])),
 		})
+		if as_it_lies and loose[index] != 0:
+			parts[index]["loose"] = 1
 	return {"name": name, "voyages": voyages, "drains": drains, "cred": cred, "best": best, "parts": parts}
 
 
-## A design read back from a player's file. Parts of a kind the game no longer has are left out.
+## A design read back from a player's file. Parts of a kind the game no
+## longer has are left out, and anything in the file that is not what it
+## should be is read as nothing, so a file somebody has been at by hand
+## still opens.
 static func from_data(data: Dictionary, tuning: Tuning) -> BoatDesign:
+	# A number out of the file, or 0 for anything that is not one.
+	var number: Callable = func(value: Variant) -> float:
+		return float(value) if value is float or value is int or value is bool else 0.0
 	var design: BoatDesign = BoatDesign.new()
 	design.name = str(data.get("name", ""))
-	design.voyages = int(data.get("voyages", 0))
-	design.drains = int(data.get("drains", 0))
-	design.cred = int(data.get("cred", 0))
-	design.best = float(data.get("best", 0.0))
-	for part: Variant in data.get("parts", []):
+	design.voyages = int(number.call(data.get("voyages")))
+	design.drains = int(number.call(data.get("drains")))
+	design.cred = int(number.call(data.get("cred")))
+	design.best = number.call(data.get("best"))
+	var listed: Variant = data.get("parts")
+	for part: Variant in (listed if listed is Array else []):
 		if not part is Dictionary:
 			continue
 		var kind: BoatPart = tuning.parts.get(StringName(str(part.get("kind", ""))))
 		if kind == null:
 			continue
 		design.kinds.append(kind)
-		design.spots.append(Vector2(float(part.get("x", 0.0)), float(part.get("y", 0.0))))
-		design.turns.append(float(part.get("turn", 0.0)))
-		design.ways.append(clampi(int(part.get("way", 0)), 0, BoatPart.WAYS_UP.size() - 1))
+		design.spots.append(Vector2(number.call(part.get("x")), number.call(part.get("y"))))
+		design.turns.append(number.call(part.get("turn")))
+		design.ways.append(clampi(int(number.call(part.get("way"))), 0, BoatPart.WAYS_UP.size() - 1))
 		design.ties.append(tuning.binders.get(StringName(str(part.get("tie", "")))))
-		design.loose.append(0)
+		design.loose.append(1 if number.call(part.get("loose")) != 0.0 else 0)
 	design.settle()
 	return design
 

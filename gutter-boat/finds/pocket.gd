@@ -85,6 +85,29 @@ static func keep_in(player: Profile, tuning: Tuning) -> void:
 			player.known[id] = true
 
 
+## A boat's data, as [method BoatDesign.to_data] makes it, with every part
+## left out that the kid does not have: a kind they have never had, one
+## the game no longer has, or more of a kind than the pocket holds. It
+## counts as it goes, so the first parts put down are the ones that stay.
+## A boat read back from a player's file goes through here, so that it can
+## never hold a part that was not theirs to build with.
+static func only_held(boat: Dictionary, tuning: Tuning) -> Dictionary:
+	var held: Dictionary = boat.duplicate()
+	var parts: Array = []
+	var used: Dictionary[BoatPart, int] = {}
+	var listed_parts: Variant = boat.get("parts", [])
+	for part: Variant in (listed_parts if listed_parts is Array else []):
+		if not part is Dictionary:
+			continue
+		var kind: BoatPart = tuning.parts.get(StringName(str(part.get("kind", ""))))
+		if kind == null or not has(kind) or used.get(kind, 0) >= holds(kind):
+			continue
+		used[kind] = used.get(kind, 0) + 1
+		parts.append(part)
+	held["parts"] = parts
+	return held
+
+
 ## A part that is kept for good, picked by luck: rarer kinds less often.
 ## With [param at_least], nothing more common than that.
 static func lucky(tuning: Tuning, at_least: BoatPart.Rarity = BoatPart.Rarity.COMMON) -> BoatPart:
