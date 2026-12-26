@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1sb75sk03cya"
-path.s3tc="res://.godot/imported/rust_coarse_01_arm.jpg-078a3e8b16099a2db75e4fd1c08dcf33.s3tc.ctex"
+path="res://.godot/imported/rust_coarse_01_arm.jpg-078a3e8b16099a2db75e4fd1c08dcf33.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/textures/rust_coarse_01/rust_coarse_01_arm.jpg"
-dest_files=["res://.godot/imported/rust_coarse_01_arm.jpg-078a3e8b16099a2db75e4fd1c08dcf33.s3tc.ctex"]
+dest_files=["res://.godot/imported/rust_coarse_01_arm.jpg-078a3e8b16099a2db75e4fd1c08dcf33.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

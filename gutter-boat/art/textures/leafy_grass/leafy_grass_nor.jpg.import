@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctatp7h0j1578"
-path.s3tc="res://.godot/imported/leafy_grass_nor.jpg-8d78ab92372639a4e2292febced8d952.s3tc.ctex"
+path="res://.godot/imported/leafy_grass_nor.jpg-8d78ab92372639a4e2292febced8d952.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/textures/leafy_grass/leafy_grass_nor.jpg"
-dest_files=["res://.godot/imported/leafy_grass_nor.jpg-8d78ab92372639a4e2292febced8d952.s3tc.ctex"]
+dest_files=["res://.godot/imported/leafy_grass_nor.jpg-8d78ab92372639a4e2292febced8d952.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://em8cv4ll2t24"
-path.s3tc="res://.godot/imported/leafy_grass_arm.jpg-191acf5e9fdceef0dfa164ffb60103bc.s3tc.ctex"
+path="res://.godot/imported/leafy_grass_arm.jpg-191acf5e9fdceef0dfa164ffb60103bc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/textures/leafy_grass/leafy_grass_arm.jpg"
-dest_files=["res://.godot/imported/leafy_grass_arm.jpg-191acf5e9fdceef0dfa164ffb60103bc.s3tc.ctex"]
+dest_files=["res://.godot/imported/leafy_grass_arm.jpg-191acf5e9fdceef0dfa164ffb60103bc.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

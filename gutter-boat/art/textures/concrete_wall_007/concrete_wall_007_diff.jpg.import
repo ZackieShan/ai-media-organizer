@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7r1wyufvynpe"
-path.s3tc="res://.godot/imported/concrete_wall_007_diff.jpg-f17b7791099d1974c9333bab8ce15ed6.s3tc.ctex"
+path="res://.godot/imported/concrete_wall_007_diff.jpg-f17b7791099d1974c9333bab8ce15ed6.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/textures/concrete_wall_007/concrete_wall_007_diff.jpg"
-dest_files=["res://.godot/imported/concrete_wall_007_diff.jpg-f17b7791099d1974c9333bab8ce15ed6.s3tc.ctex"]
+dest_files=["res://.godot/imported/concrete_wall_007_diff.jpg-f17b7791099d1974c9333bab8ce15ed6.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
