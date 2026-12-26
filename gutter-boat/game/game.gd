@@ -25,6 +25,10 @@ static var _spent_kept: Dictionary[BoatPart, int] = {}
 ## True once the club's front page has been seen, so a change of gutter
 ## goes straight back to the bench.
 static var _title_seen: bool = false
+## The gutter the kid made, if any. It comes after the club's own.
+static var own_gutter: Gutter = null
+## Set before the scene is loaded again, to put the boat straight in the water.
+static var _sail_at_once: bool = false
 
 ## The boat the kid is working on, as laid out on the bench.
 var _design: BoatDesign = null
@@ -69,6 +73,7 @@ var _run: int = 0
 var _numbers_shown: bool = false
 ## The club's front page.
 var _title: TitlePage = null
+var _maker: GutterMaker = null
 
 
 func _notification(what: int) -> void:
@@ -120,7 +125,16 @@ func _ready() -> void:
 	_title.build_requested.connect(_title.close)
 	_title.gutter_picked.connect(_on_title_gutter)
 	_title.design_requested.connect(_on_title_design)
+	_title.own_gutter = own_gutter
 	add_child(_title)
+	_maker = GutterMaker.new()
+	_maker.tuning = tuning
+	_maker.made.connect(_on_gutter_made)
+	_maker.closed.connect(func() -> void:
+		_maker.close()
+		show_title()
+	)
+	add_child(_maker)
 	_design = _design_kept if _design_kept != null else BoatDesign.starter(tuning)
 	_bench.spent = _spent_kept
 	_open_bench()
@@ -129,6 +143,9 @@ func _ready() -> void:
 	if not _title_seen and OS.get_environment("TITLE") != "0":
 		show_title()
 	_title_seen = true
+	if _sail_at_once:
+		_sail_at_once = false
+		_bench.request_launch.call_deferred()
 
 
 ## Ends whatever is going on and puts the club's front page up.
@@ -146,35 +163,52 @@ func _on_title_sail() -> void:
 func _on_title_gutter(index: int) -> void:
 	_title.close()
 	if index != gutter_index:
-		change_gutter(index - gutter_index)
+		go_to_gutter(index)
 
 
 func _on_title_design() -> void:
 	_title.close()
+	_maker.open()
 
 
 ## The gutter being sailed, or null when the tuning lists none.
 func gutter() -> Gutter:
+	if own_gutter != null and gutter_index >= tuning.gutters.size():
+		return own_gutter
 	if tuning.gutters.is_empty():
 		return null
 	return tuning.gutters[clampi(gutter_index, 0, tuning.gutters.size() - 1)]
+
+
+## Goes to a gutter by its place in the list. One past the club's last is
+## the kid's own. The scene is loaded again as that gutter.
+func go_to_gutter(index: int, sail_at_once: bool = false) -> void:
+	gutter_index = index
+	if index < tuning.gutters.size():
+		gutters_open = maxi(gutters_open, index + 1)
+	var built: BuiltBoat = _boat as BuiltBoat
+	if built != null and not _bench.is_open():
+		_design = built.ship.what_is_left([])
+	_design_kept = _bench.design if _bench.is_open() else _design
+	_spent_kept = _bench.spent
+	_sail_at_once = sail_at_once
+	get_tree().reload_current_scene()
+
+
+## The kid has made a gutter and wants to sail it.
+func _on_gutter_made(made: Gutter) -> void:
+	own_gutter = made
+	_maker.close()
+	go_to_gutter(tuning.gutters.size(), true)
 
 
 ## Goes to the gutter this many along from the one being sailed. Only
 ## gutters the kid has opened, unless told otherwise.
 func change_gutter(step: int, even_if_shut: bool = false) -> void:
 	var last: int = tuning.gutters.size() if even_if_shut else mini(gutters_open, tuning.gutters.size())
-	var to: int = clampi(gutter_index + step, 0, maxi(last - 1, 0))
-	if to == gutter_index:
-		return
-	gutter_index = to
-	gutters_open = maxi(gutters_open, to + 1)
-	var built: BuiltBoat = _boat as BuiltBoat
-	if built != null and not _bench.is_open():
-		_design = built.ship.what_is_left([])
-	_design_kept = _bench.design if _bench.is_open() else _design
-	_spent_kept = _bench.spent
-	get_tree().reload_current_scene()
+	var to: int = clampi(mini(gutter_index, tuning.gutters.size() - 1) + step, 0, maxi(last - 1, 0))
+	if to != gutter_index:
+		go_to_gutter(to)
 
 
 ## Turns the scene into the gutter being sailed: puts the tuning's own
@@ -232,7 +266,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed or _title.is_open():
+	if key == null or not key.pressed or _title.is_open() or _maker.is_open():
 		return
 	match key.keycode:
 		KEY_N:

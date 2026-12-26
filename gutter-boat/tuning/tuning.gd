@@ -458,6 +458,29 @@ extends Resource
 ## Share of new pieces that are rubber ducks.
 @export_range(0.0, 1.0, 0.01) var duck_share: float = 0.1
 
+@export_group("Make a gutter")
+## How long a short, a medium and a long gutter are.
+@export var maker_lengths: PackedFloat32Array = PackedFloat32Array([20.0, 36.0, 56.0])
+## How far a nearly flat, a sloping and a steep gutter fall for each metre.
+@export var maker_slopes: PackedFloat32Array = PackedFloat32Array([0.006, 0.018, 0.04])
+## How far round a gutter with one bend turns.
+@export_range(0.0, 60.0, 1.0, "radians_as_degrees") var maker_bend: float = 0.42
+## How far a wiggly gutter swings to each side of straight on, and how much gutter each wiggle takes.
+@export_range(0.0, 40.0, 1.0, "radians_as_degrees") var maker_wiggle: float = 0.23
+@export_range(8.0, 60.0, 1.0, "suffix:m") var maker_wiggle_every: float = 20.0
+## The path is drawn with a point about this often.
+@export_range(2.0, 20.0, 0.5, "suffix:m") var maker_piece: float = 6.0
+## Things go no nearer the top of the gutter than this, and no nearer the bottom than that.
+@export_range(1.0, 10.0, 0.5, "suffix:m") var maker_first: float = 3.5
+@export_range(2.0, 15.0, 0.5, "suffix:m") var maker_end_room: float = 5.5
+## How much gutter each thing needs to itself.
+@export_range(0.5, 10.0, 0.5, "suffix:m") var maker_spacing: float = 2.5
+## How hard light, heavy and wild rain come down, against the club's own storm.
+@export var maker_rain: PackedFloat32Array = PackedFloat32Array([0.6, 1.0, 1.4])
+## How long the storm lasts over a made gutter: this, and this much more for each metre of it.
+@export_range(30.0, 300.0, 5.0, "suffix:s") var maker_storm_base: float = 70.0
+@export_range(0.0, 10.0, 0.1, "suffix:s") var maker_storm_per_metre: float = 3.0
+
 @export_group("Damage you can see")
 ## How far a part that has worked loose hangs askew.
 @export_range(0.0, 45.0, 0.5, "radians_as_degrees") var loose_lean: float = 0.21
