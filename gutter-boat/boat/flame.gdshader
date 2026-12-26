@@ -6,6 +6,8 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec3 hot : source_color = vec3(1.0, 0.92, 0.66);
 uniform vec3 tip : source_color = vec3(1.0, 0.5, 0.1);
 uniform vec3 root : source_color = vec3(0.15, 0.3, 0.9);
+// How bright it is drawn. 1 is white hot at its heart.
+uniform float bright = 1.0;
 
 varying float up;
 
@@ -22,5 +24,5 @@ void fragment() {
 	float rim = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.7);
 	vec3 shade = mix(hot, tip, smoothstep(0.35, 1.0, up));
 	shade = mix(root, shade, smoothstep(0.0, 0.22, up));
-	ALBEDO = shade * (0.3 + 0.9 * rim);
+	ALBEDO = shade * (0.3 + 0.9 * rim) * bright;
 }

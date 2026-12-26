@@ -404,7 +404,7 @@ func _become_gutter() -> void:
 			remove_child(crack)
 			crack.free()
 	# A candle lights the water round it after dark, and hardly at all by day.
-	Flame.night = 1.0 if tuning.lamps_lit else 0.0
+	Flame.tune(tuning)
 	var culvert: Node = get_node_or_null(^"Culvert")
 	if culvert != null and tuning.culvert_length <= 0.0:
 		remove_child(culvert)

@@ -694,6 +694,29 @@ extends Resource
 ## How long a hull must be too soggy to float before it counts as sunk.
 @export_range(0.0, 10.0, 0.1, "suffix:s") var sink_delay: float = 1.5
 
+@export_group("Candle light")
+## How bright a candle flame is drawn. At 1 its heart is white hot.
+@export_range(0.0, 3.0, 0.05) var flame_brightness: float = 1.0
+## How bright the light a flame throws is, after dark or under the culvert.
+@export_range(0.0, 4.0, 0.01) var flame_light: float = 1.0
+## How much of that light shows by day, as a share of what shows in the dark.
+@export_range(0.0, 1.0, 0.01) var flame_light_by_day: float = 0.1
+## How far a flame's light reaches.
+@export_range(0.05, 2.0, 0.01, "suffix:m") var flame_light_reach: float = 0.25
+## How far above the flame its light hangs. Nearer, and the wax under it burns out white.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var flame_light_lift: float = 0.03
+## How fast the light fades with distance. 2 is how real light fades. Lower is gentler, and
+## kinder to things a finger's width from the flame: the wax, and the roof of the culvert.
+## Raise this and lower the brightness to match, or the other way about.
+@export_range(0.1, 3.0, 0.05) var flame_light_falloff: float = 0.4
+## How brightly a glow stick shines by itself.
+@export_range(0.0, 4.0, 0.05) var glow_stick_shine: float = 0.45
+## How bright the light a glow stick throws is in the dark. It dims by day as a flame's does.
+@export_range(0.0, 2.0, 0.005) var glow_stick_light: float = 0.35
+## How far a glow stick's light reaches.
+@export_range(0.05, 2.0, 0.01, "suffix:m") var glow_stick_reach: float = 0.2
+
+
 @export_group("Cups and floats")
 ## A cup set mouth down keeps its air until the boat leans this far: 1 is
 ## upright, 0 on its side. Glued shut against something, it never spills.

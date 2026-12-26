@@ -379,10 +379,11 @@ static func _build_marble(root: Node3D, looks: Array[ShaderMaterial], kind: Boat
 ## A glow stick: a plastic tube that shines green by itself.
 static func _build_glow_stick(root: Node3D, kind: BoatPart, lights: bool) -> void:
 	var shine: StandardMaterial3D = StandardMaterial3D.new()
-	shine.albedo_color = kind.color
+	# Mostly its own light: little of a candle's comes back off it, so it stays green beside one.
+	shine.albedo_color = kind.color.darkened(0.45)
 	shine.emission_enabled = true
 	shine.emission = kind.color
-	shine.emission_energy_multiplier = 0.8
+	shine.emission_energy_multiplier = Flame.glow_shine
 	shine.roughness = 0.25
 	var tube: CylinderMesh = _rod(kind.width * 0.5, kind.length - kind.width, shine)
 	tube.radial_segments = 16
@@ -391,13 +392,8 @@ static func _build_glow_stick(root: Node3D, kind: BoatPart, lights: bool) -> voi
 		_blob(root, Vector3.ONE * kind.width, shine, Vector3(0.0, 0.0, end * (kind.length - kind.width) * 0.5))
 	if not lights:
 		return
-	var light: OmniLight3D = OmniLight3D.new()
-	light.light_color = kind.color
-	light.light_energy = 0.03
-	light.omni_range = 0.35
-	light.omni_attenuation = 1.6
-	light.shadow_enabled = false
-	light.position.y = kind.height
+	# Its light is dim by day and shows after dark and under the culvert, as a candle's does.
+	var light: Flame = Flame.glow_of(kind.color)
 	root.add_child(light)
 
 
