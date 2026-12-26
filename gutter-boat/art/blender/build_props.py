@@ -375,12 +375,8 @@ def frog():
     ball(bm, Vector((0, 0.012, 0.014)), (0.019, 0.02, 0.011))                    # throat
     for side in (-1.0, 1.0):
         ball(bm, Vector((side * 0.0125, 0.021, 0.038)), (0.0075, 0.0085, 0.007))      # brow
-        ball(bm, Vector((side * 0.027, -0.014, 0.012)), (0.011, 0.022, 0.011),         # thigh
-             turn=Matrix.Rotation(math.radians(side * -18), 3, "Z"))
-        ball(bm, Vector((side * 0.034, -0.01, 0.0065)), (0.006, 0.02, 0.006),          # shin
-             turn=Matrix.Rotation(math.radians(side * 10), 3, "Z"))
-        ball(bm, Vector((side * 0.036, 0.011, 0.003)), (0.007, 0.014, 0.0028),         # foot
-             turn=Matrix.Rotation(math.radians(side * -25), 3, "Z"))
+        # The back legs are separate pieces (frog_thigh, frog_shin,
+        # frog_foot) so that the game can fold and kick them.
         ball(bm, Vector((side * 0.019, 0.02, 0.014)), (0.0055, 0.0065, 0.012),         # arm
              turn=Matrix.Rotation(math.radians(side * 22), 3, "Y"))
         ball(bm, Vector((side * 0.024, 0.027, 0.0028)), (0.007, 0.009, 0.0026),        # hand
@@ -408,6 +404,34 @@ def frog():
     whole = join("frog", [skin, eyes])
     paint(whole, frog_colour)
     return whole
+
+
+def frog_leg(name, length, thick, webbed=False):
+    """One joint of a frog's back leg, lying along +Y from the joint it
+    turns on. The foot is long toes with a web between them."""
+    bm = bmesh.new()
+    if webbed:
+        ball(bm, Vector((0, length * 0.45, 0)), (thick * 0.55, length * 0.5, 0.0022))
+        for spread in (-0.42, -0.14, 0.14, 0.42):
+            tip = Vector((math.sin(spread) * length * 0.62, math.cos(spread) * length * 0.62, 0))
+            ball(bm, tip, (0.0019, length * 0.42, 0.0019), turn=Matrix.Rotation(-spread, 3, "Z"))
+            ball(bm, tip * 1.62, (0.0027, 0.0027, 0.0022))
+        # The web.
+        ball(bm, Vector((0, length * 0.62, 0)), (thick * 1.25, length * 0.3, 0.0011))
+    else:
+        ball(bm, Vector((0, length * 0.5, 0)), (thick * 0.8, length * 0.5 + thick * 0.5, thick * 0.8))
+        ball(bm, Vector((0, length * 0.3, 0)), (thick, length * 0.3, thick * 0.95))
+    skin = blob(name, bm, 0.0009, [mat("skin", (1, 1, 1), rough=0.22, vertex=True)], smooth=4, keep=0.25)
+    green, dark, belly = (0.24, 0.33, 0.1), (0.1, 0.15, 0.05), (0.74, 0.72, 0.5)
+
+    def leg_colour(p, n):
+        # Frogs' back legs are barred with dark bands.
+        band = smoothstep(0.35, 0.65, math.sin(p.y * 520.0) * 0.5 + 0.5)
+        top = mix(green, dark, band * 0.7)
+        return mix(top, belly, smoothstep(0.0, -0.6, n.z) * (0.6 if webbed else 1.0))
+
+    paint(skin, leg_colour)
+    return skin
 
 
 # ------------------------------------------------------------------ rocks
@@ -1347,6 +1371,9 @@ def main():
         "cloud_c": lambda: cloud("cloud_c", 14, reach=(0.85, 0.7), heaps=6, tall=1.25),
         "cloud_d": lambda: cloud("cloud_d", 21, reach=(1.3, 0.6), heaps=3, tall=0.45, ragged=1.0),
         # The back alley and the park.
+        "frog_thigh": lambda: frog_leg("frog_thigh", 0.03, 0.0105),
+        "frog_shin": lambda: frog_leg("frog_shin", 0.032, 0.0062),
+        "frog_foot": lambda: frog_leg("frog_foot", 0.03, 0.0075, webbed=True),
         "brick_wall": brick_wall, "board_fence": board_fence, "wheelie_bin": wheelie_bin,
         "tree_a": lambda: tree("tree_a", 2), "tree_b": lambda: tree("tree_b", 7, tall=9.5, spread=3.3, trunk=0.26),
         "tree_c": lambda: tree("tree_c", 13, tall=5.5, spread=2.0, trunk=0.14),

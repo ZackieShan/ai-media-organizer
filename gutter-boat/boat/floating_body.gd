@@ -84,6 +84,8 @@ var wet_fraction: float = 0.0
 var swamped: float = 0.0
 ## How rough the water around the hull is, from 0 (flat) to 1 (waves as tall as its sides).
 var splashed: float = 0.0
+## How much of the hull is under a stream of falling water, from 0 to 1.
+var pelted: float = 0.0
 ## How deep the hull is sitting in the water at its deepest float point.
 var draft: float = 0.0
 ## Share of the hull's weight the water is carrying. 1 is floating free.
@@ -134,7 +136,9 @@ func _physics_process(delta: float) -> void:
 	var swamped_total: float = 0.0
 	var wave_total: float = 0.0
 	var lift_total: float = 0.0
+	var pelted_total: float = 0.0
 	draft = 0.0
+	point_slip.fill(0.0)
 	for index: int in count:
 		var point: Vector3 = body_transform * float_points[index]
 		var water: FlowSample = flow.sample(point)
@@ -144,7 +148,23 @@ func _physics_process(delta: float) -> void:
 		# How much of this point's share of the hull is below the surface.
 		var immersed: float = water.surface_y - (point.y - depth * 0.5)
 		point_wet[index] = maxf(immersed / depth, 0.0) if water.depth > 0.0 else 0.0
-		point_slip[index] = 0.0
+		var point_velocity: Vector3 = linear_velocity + angular_velocity.cross(point - mass_center)
+		var arm: Vector3 = point - body_transform.origin
+		# Water landing on this bit of hull from a hydrant, a pipe or a hose.
+		var pelted: float = 0.0
+		for fall: Fall in flow.falls:
+			var hit: float = fall.hit(water.distance, water.offset)
+			if hit <= 0.0:
+				continue
+			# The stream carries the hull off with it, as hard as the water
+			# landing on its share of the hull can push.
+			var catch: float = tuning.water_density * fall.flux() * footprint * hit * tuning.fall_force / share
+			apply_force((fall.velocity - point_velocity) * share * catch / (1.0 + catch * delta), arm)
+			pelted = maxf(pelted, hit)
+			point_slip[index] = maxf(point_slip[index], fall.velocity.length() * hit)
+		pelted_total += pelted
+		var beaten: float = point_slip[index] if pelted > 0.0 else 0.0
+		point_slip[index] = beaten
 		if immersed <= 0.0 or water.depth <= 0.0:
 			continue
 		# The lift it gains for every metre deeper it sits. A step this long
@@ -157,9 +177,7 @@ func _physics_process(delta: float) -> void:
 		wave_total += water.wave_height
 		# Water above the top of the hull's side is coming aboard.
 		swamped_total += clampf((immersed / depth - 1.0) * 2.0, 0.0, 1.0)
-		var point_velocity: Vector3 = linear_velocity + angular_velocity.cross(point - mass_center)
 		var slip: Vector3 = water.velocity - point_velocity
-		var arm: Vector3 = point - body_transform.origin
 
 		# Archimedes: the weight of the water pushed aside, straight up.
 		var lift: float = stiffness * fraction * depth
@@ -177,7 +195,8 @@ func _physics_process(delta: float) -> void:
 		# drag does, plus a little that keeps a slow hull from coasting for
 		# ever. A hull's whole bottom is wet long before it is deep.
 		var flat: Vector3 = Vector3(slip.x, 0.0, slip.z)
-		point_slip[index] = flat.length()
+		var slipping: float = flat.length()
+		point_slip[index] = maxf(slipping, beaten)
 		var wet: float = minf(fraction * tuning.wet_bottom_share, 1.0)
 		var rate: float = tuning.water_density * footprint * wet * (
 			0.5 * tuning.water_drag * flat.length() + tuning.water_drag_slow
@@ -198,14 +217,15 @@ func _physics_process(delta: float) -> void:
 			push += broadside * share * side_rate / (1.0 + (rate + side_rate) * delta)
 			push += end_on * share * end_rate / (1.0 + (rate + end_rate) * delta)
 		# And the hull holds the water back just as hard.
-		if point_slip[index] > 0.001:
+		if slipping > 0.001:
 			var reach: float = sqrt(footprint / PI) * 1.5
 			var patch: Vector2 = Vector2(maxf(reach, FlowField.CELL_ALONG * 1.5), maxf(reach, FlowField.CELL_ACROSS * 1.5))
-			flow.press(
-				water, patch, point_velocity,
-				push.length() / (tuning.water_density * point_slip[index] * PI * patch.x * patch.y / 3.0),
-				presses_first,
-			)
+			var hold: float = push.length() / (tuning.water_density * slipping * PI * patch.x * patch.y / 3.0)
+			# A hull sitting on the bed lets no water under it. The more of
+			# the water's depth it fills, the more it is a dam.
+			var filled: float = clampf(minf(immersed, depth) / maxf(water.depth, 0.001), 0.0, 1.0)
+			var jam: float = smoothstep(tuning.jam_from, 1.0, filled)
+			flow.press(water, patch, point_velocity, hold + tuning.jam_hold * jam, presses_first, jam > 0.0)
 		# Applied part way up toward the centre of mass, so it turns the hull
 		# freely but only tips it as much as tuning allows.
 		arm.y = lerpf(mass_center.y, point.y, tuning.drag_tipping) - body_transform.origin.y
@@ -214,8 +234,9 @@ func _physics_process(delta: float) -> void:
 	_blow(delta, body_transform)
 
 	wet_fraction = submerged_total / float(count)
-	swamped = swamped_total / float(count)
-	splashed = clampf(wave_total / float(count) / float_depth, 0.0, 1.0)
+	pelted = pelted_total / float(count)
+	swamped = clampf(swamped_total / float(count) + pelted * tuning.fall_drench, 0.0, 1.0)
+	splashed = clampf(wave_total / float(count) / float_depth + pelted, 0.0, 1.0)
 	carried = lift_total / (mass * _gravity)
 	if body_transform.basis.y.y < 0.0 and wet_fraction > 0.0:
 		# Upside down in the water counts as fully swamped.
@@ -278,7 +299,7 @@ func reserve() -> float:
 
 
 func _soak(delta: float) -> void:
-	if material.soak_rate <= 0.0 or wet_fraction <= 0.0:
+	if material.soak_rate <= 0.0 or (wet_fraction <= 0.0 and pelted <= 0.0):
 		return
 	var rate: float = material.soak_rate * (
 		1.0 + tuning.splash_soak_boost * splashed + tuning.swamp_soak_boost * swamped

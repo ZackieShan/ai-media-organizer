@@ -37,6 +37,8 @@ var _haze: GPUParticles3D = null
 var _cloud: GPUParticles3D = null
 ## Where the nozzle is on the course: distance, offset, and height above the gutter there.
 var _nozzle: Vector3 = Vector3.ZERO
+## The jet as it strikes whatever is floating where it lands.
+var _fall: Fall = Fall.new()
 
 
 func _ready() -> void:
@@ -51,7 +53,13 @@ func _ready() -> void:
 	)
 	_nozzle = Vector3(tuning.hydrant_distance, offset + 0.12, street.profile_height(offset) + NOZZLE_HEIGHT)
 	_build()
+	_fall.strength = 0.0
+	flow.add_fall(_fall)
 	storm.ended.connect(func() -> void: _has_burst = false)
+
+
+func _exit_tree() -> void:
+	flow.remove_fall(_fall)
 
 
 func _physics_process(delta: float) -> void:
@@ -67,6 +75,7 @@ func _physics_process(delta: float) -> void:
 			is_open = false
 	_gush = move_toward(_gush, 1.0 if is_open else 0.0, delta / 0.7)
 	if _gush <= 0.01:
+		_fall.strength = 0.0
 		return
 	# The water leaves the nozzle level and falls to the gutter.
 	var speed: float = tuning.hydrant_jet_speed * _gush
@@ -77,7 +86,14 @@ func _physics_process(delta: float) -> void:
 	# A disturbance is strongest in the middle and fades to its edge, so the
 	# whole patch takes a third of what its middle does.
 	var rate: float = tuning.hydrant_flow * 0.001 * _gush * 3.0 / (PI * patch.x * patch.y)
-	flow.disturb(lands, patch, rate, Vector2(0.0, speed * 0.6), tuning.hydrant_shove * _gush)
+	var strike: float = sqrt(2.0 * 9.81 * maxf(fall, 0.05))
+	flow.disturb(lands, patch, rate, Vector2(0.0, speed), tuning.hydrant_shove * _gush, strike * tuning.fall_spread)
+	# And it strikes whatever is floating there.
+	_fall.centre = lands
+	_fall.reach = patch
+	_fall.flow = tuning.hydrant_flow * 0.001
+	_fall.velocity = street.road_dir_at(_nozzle.x) * speed + Vector3.DOWN * strike
+	_fall.strength = _gush
 
 
 func _process(_delta: float) -> void:

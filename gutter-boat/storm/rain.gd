@@ -63,7 +63,7 @@ func lean(wind: Vector3) -> void:
 	var fall: ParticleProcessMaterial = process_material as ParticleProcessMaterial
 	if fall == null:
 		return
-	var drift: Vector3 = wind / maxf(tuning.rain_speed, 0.1)
+	var drift: Vector3 = wind * tuning.rain_lean / maxf(tuning.rain_speed, 0.1)
 	fall.direction = Vector3(tuning.rain_slant + drift.x, -1.0, tuning.rain_slant * 0.4 + drift.z).normalized()
 
 

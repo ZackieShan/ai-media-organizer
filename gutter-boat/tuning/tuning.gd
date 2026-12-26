@@ -49,6 +49,9 @@ extends Resource
 @export_range(2.0, 40.0, 0.5, "suffix:m") var rain_area: float = 9.0
 ## How far the rain leans with the wind.
 @export_range(0.0, 1.0, 0.01) var rain_slant: float = 0.12
+## How far the wind leans the rain over. 1 is true to life for heavy rain.
+## More makes the wind easier to see.
+@export_range(0.0, 4.0, 0.05) var rain_lean: float = 1.8
 ## Length of a rain streak.
 @export_range(0.02, 2.0, 0.01, "suffix:m") var rain_streak_length: float = 0.22
 ## Width of a rain streak.
@@ -192,7 +195,11 @@ extends Resource
 ## How high a hop goes.
 @export_range(0.02, 1.0, 0.01, "suffix:m") var frog_hop_height: float = 0.16
 ## How long a frog rides the current before climbing out.
-@export_range(0.2, 10.0, 0.1, "suffix:s") var frog_swim_time: float = 1.8
+@export_range(0.2, 10.0, 0.1, "suffix:s") var frog_swim_time: float = 3.2
+## How long one swimming stroke takes: legs drawn up, a kick, a glide.
+@export_range(0.2, 3.0, 0.05, "suffix:s") var frog_kick_time: float = 0.8
+## How fast each kick sends it through the water.
+@export_range(0.0, 2.0, 0.05, "suffix:m/s") var frog_kick_speed: float = 0.5
 ## How long a frog sits still before it will jump again.
 @export_range(0.0, 60.0, 0.5, "suffix:s") var frog_rest: float = 5.0
 
@@ -240,6 +247,12 @@ extends Resource
 ## jam and leaves a wake. 1 is equal and opposite to the drag on them. 0
 ## makes the water ignore whatever floats in it.
 @export_range(0.0, 3.0, 0.05) var hold_back: float = 1.0
+## A hull that fills this share of the water's depth or more starts to dam
+## it: the water has to go round, not under.
+@export_range(0.3, 1.0, 0.01) var jam_from: float = 0.7
+## How hard a hull sitting on the bed holds the water back. A few metres a
+## second is as good as a wall in water a few centimetres deep.
+@export_range(0.0, 20.0, 0.1, "suffix:m/s") var jam_hold: float = 3.0
 ## How hard the wind drags on the water's surface. 1 is real, and small.
 @export_range(0.0, 10.0, 0.1) var wind_on_water: float = 1.0
 
@@ -378,14 +391,22 @@ extends Resource
 @export_range(0.0, 200.0, 0.1, "suffix:m") var hose_distance: float = 15.0
 ## Distance along the gutter of the pipe through the curb.
 @export_range(0.0, 200.0, 0.1, "suffix:m") var pipe_distance: float = 23.6
-## Water from the hose, whatever the weather.
-@export_range(0.0, 2.0, 0.01, "suffix:L/s") var hose_flow: float = 0.15
-## Water from the pipe through the curb at the height of the storm.
-@export_range(0.0, 10.0, 0.05, "suffix:L/s") var pipe_flow: float = 1.2
-## How far out from the curb the pipe throws its water in a downpour.
-@export_range(0.05, 1.5, 0.01, "suffix:m") var inflow_throw: float = 0.42
-## How hard the landing water shoves the current out from the curb, as a share of its speed.
-@export_range(0.0, 2.0, 0.01) var inflow_push: float = 0.8
+## Water from the hose, whatever the weather. A garden tap left on gives about this.
+@export_range(0.0, 2.0, 0.01, "suffix:L/s") var hose_flow: float = 0.3
+## How fast the water leaves the end of the hose.
+@export_range(0.1, 6.0, 0.05, "suffix:m/s") var hose_speed: float = 1.5
+## Water from the pipe through the curb at the height of the storm: a whole roof's worth.
+@export_range(0.0, 10.0, 0.05, "suffix:L/s") var pipe_flow: float = 2.0
+## How fast it shoots out of the pipe, with the fall from the roof behind it.
+@export_range(0.1, 6.0, 0.05, "suffix:m/s") var pipe_speed: float = 2.2
+## Water that falls into the gutter spreads outward from where it lands at
+## this share of the speed it hit at. The rest is lost in the splash.
+@export_range(0.0, 1.0, 0.01) var fall_spread: float = 0.5
+## How much of the push of falling water a hull under it takes. 1 is all
+## of what lands on it, 0 is none.
+@export_range(0.0, 1.0, 0.01) var fall_force: float = 0.5
+## How much of the water that lands on a hull comes aboard: it fills bottle caps and soaks paper.
+@export_range(0.0, 1.0, 0.01) var fall_drench: float = 0.6
 
 @export_group("Grate")
 ## Distance along the gutter of the broken drain grate.
@@ -590,6 +611,10 @@ extends Resource
 ## How unsteady the wind is from moment to moment and place to place, as a
 ## share of its own speed. Near the ground in a street it is about 0.2.
 @export_range(0.0, 0.6, 0.01) var wind_gustiness: float = 0.2
+## Leaves start to blow about once the wind at head height passes this.
+@export_range(0.0, 5.0, 0.05, "suffix:m/s") var wind_leaves_from: float = 0.5
+## How long a blowing leaf is.
+@export_range(0.01, 0.2, 0.005, "suffix:m") var wind_leaf_size: float = 0.06
 ## How big the flurries in the wind are.
 @export_range(0.3, 20.0, 0.1, "suffix:m") var wind_flurry_size: float = 2.5
 ## How rough the ground is to the wind (its roughness length). It sets how
@@ -609,9 +634,9 @@ extends Resource
 ## How far back from the curb it stands.
 @export_range(0.2, 2.0, 0.01, "suffix:m") var hydrant_setback: float = 0.5
 ## How much water comes out of it.
-@export_range(0.0, 30.0, 0.1, "suffix:L/s") var hydrant_flow: float = 6.0
+@export_range(0.0, 30.0, 0.1, "suffix:L/s") var hydrant_flow: float = 9.0
 ## How fast the jet leaves the nozzle.
-@export_range(0.5, 8.0, 0.1, "suffix:m/s") var hydrant_jet_speed: float = 1.9
+@export_range(0.5, 8.0, 0.1, "suffix:m/s") var hydrant_jet_speed: float = 2.0
 ## How hard the jet drags the water it lands in along with it.
 @export_range(0.0, 60.0, 0.5, "suffix:/s") var hydrant_shove: float = 12.0
 ## How far through the storm it lets go by itself.
@@ -624,8 +649,18 @@ extends Resource
 ## How far out in the road the break is.
 @export_range(0.3, 1.7, 0.01, "suffix:m") var main_offset: float = 1.15
 @export_range(0.05, 0.5, 0.01, "suffix:m") var main_radius: float = 0.2
-## How much water wells out of it, storm or no storm.
-@export_range(0.0, 20.0, 0.1, "suffix:L/s") var main_flow: float = 4.0
+## How much water wells out of it once it has let go, storm or no storm.
+@export_range(0.0, 20.0, 0.1, "suffix:L/s") var main_flow: float = 6.0
+## How fast the water leaves the break, upward and outward.
+@export_range(0.1, 5.0, 0.05, "suffix:m/s") var main_speed: float = 1.4
+## How far through the storm the main lets go. Before that the road is only cracked.
+@export_range(0.0, 1.0, 0.01) var main_burst_at: float = 0.12
+## When it lets go it gushes this many times harder at first.
+@export_range(1.0, 6.0, 0.1) var main_gush: float = 3.0
+## How long that first gush takes to die down.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var main_gush_time: float = 5.0
+## How much the flow throbs once it has settled, as a share of itself.
+@export_range(0.0, 0.9, 0.01) var main_throb: float = 0.35
 ## How far the road has heaved up round the break.
 @export_range(0.0, 0.1, 0.001, "suffix:m") var main_heave: float = 0.025
 

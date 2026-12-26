@@ -27,7 +27,7 @@ layout(rgba32f, set = 0, binding = 2) uniform restrict readonly image2D bed_map;
 // speed along and across of inflowing water, drain rate (1/s), unused
 layout(rgba32f, set = 0, binding = 3) uniform restrict readonly image2D aux_map;
 
-const int BRUSHES = 8;
+const int BRUSHES = 12;
 const int PADDLES = 48;
 
 layout(set = 0, binding = 4, std140) uniform Params {
@@ -55,6 +55,8 @@ layout(set = 0, binding = 4, std140) uniform Params {
 	vec4 paddle_place[PADDLES];
 	// its own speed along and across, hold on the water (m/s), unused
 	vec4 paddle_push[PADDLES];
+	// speed the added water spreads outward from the middle at (m/s), unused
+	vec4 brush_more[BRUSHES];
 } p;
 
 // Water traded across the edge between a cell on the left and one on the
@@ -199,17 +201,25 @@ void main() {
 		if (float(i) >= p.brush_count) {
 			break;
 		}
-		vec2 from_centre = (place - p.brush_place[i].xy) / p.brush_place[i].zw;
+		vec2 from_middle = place - p.brush_place[i].xy;
+		vec2 from_centre = from_middle / p.brush_place[i].zw;
 		float reach = max(1.0 - dot(from_centre, from_centre), 0.0);
 		if (reach <= 0.0) {
 			continue;
 		}
 		reach *= reach;
+		// Water that lands from above has nowhere to go but outward, so
+		// it leaves the middle of the landing in every direction.
+		float out_by = length(from_centre);
+		vec2 arriving_at = p.brush_push[i].yz;
+		if (out_by > 0.001) {
+			arriving_at += normalize(from_middle) * p.brush_more[i].x * min(out_by * 2.0, 1.0);
+		}
 		float added = p.brush_push[i].x * p.dt * reach;
 		depth += added;
-		moving += added * p.brush_push[i].yz;
+		moving += added * arriving_at;
 		float shove = clamp(p.brush_push[i].w * p.dt * reach, 0.0, 1.0);
-		moving = mix(moving, depth * p.brush_push[i].yz, shove);
+		moving = mix(moving, depth * arriving_at, shove);
 		stirred = max(stirred, reach * min(p.brush_push[i].w * 0.02 + p.brush_push[i].x * 2.5, 0.85));
 	}
 

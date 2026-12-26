@@ -79,9 +79,13 @@ var _slope: PackedFloat32Array = PackedFloat32Array()
 ## Height of the street's shape above its low line for each row of cells.
 var _profile: PackedFloat32Array = PackedFloat32Array()
 ## Disturbances waiting for the next tick, eight floats each.
+## Streams of water landing in the gutter hard enough to knock a boat about.
+var falls: Array[Fall] = []
 var _brushes: Array[PackedFloat32Array] = []
 ## Bits of hull holding the water back, waiting for the next tick: eight floats each.
-var _paddles: PackedFloat32Array = PackedFloat32Array()
+var _paddles_first: PackedFloat32Array = PackedFloat32Array()
+var _paddles_jammed: PackedFloat32Array = PackedFloat32Array()
+var _paddles_loose: PackedFloat32Array = PackedFloat32Array()
 var _eddies: FastNoiseLite = FastNoiseLite.new()
 ## How far the eddies have been carried downstream so far.
 var _drift: float = 0.0
@@ -149,7 +153,7 @@ func _physics_process(delta: float) -> void:
 	_drift += channel_speed() * delta
 	if not simulated:
 		_brushes.clear()
-		_paddles.clear()
+		_clear_paddles()
 		if absf(_storm - _settled_storm) > 0.02:
 			settle()
 		return
@@ -158,7 +162,13 @@ func _physics_process(delta: float) -> void:
 	_water = _water_bytes.to_float32_array()
 	_water_drawn = false
 	_brushes.clear()
-	_paddles.clear()
+	_clear_paddles()
+
+
+func _clear_paddles() -> void:
+	_paddles_first.clear()
+	_paddles_jammed.clear()
+	_paddles_loose.clear()
 
 
 ## Brings the textures the water is drawn from up to date. Called once a frame.
@@ -340,13 +350,24 @@ func remove_obstacle(obstacle: FlowObstacle) -> void:
 ## added at [param rate] metres of depth a second, moving at [param speed]
 ## (x along the street, y out from the curb), and the water already there is
 ## shoved toward that speed at [param shove] a second.
-func disturb(centre: Vector2, reach: Vector2, rate: float, speed: Vector2, shove: float) -> void:
+func disturb(centre: Vector2, reach: Vector2, rate: float, speed: Vector2, shove: float, spread: float = 0.0) -> void:
 	if _brushes.size() >= MAX_BRUSHES:
 		return
 	_brushes.append(PackedFloat32Array([
 		centre.x, centre.y, maxf(reach.x, CELL_ALONG), maxf(reach.y, CELL_ACROSS),
-		rate, speed.x, speed.y, shove,
+		rate, speed.x, speed.y, shove, spread,
 	]))
+
+
+## Tells everything afloat about a stream of water landing in the gutter
+## with force behind it. The fall stays until it is taken away again.
+func add_fall(fall: Fall) -> void:
+	if not falls.has(fall):
+		falls.append(fall)
+
+
+func remove_fall(fall: Fall) -> void:
+	falls.erase(fall)
 
 
 ## Tells the water that a bit of hull is in it at [param spot], for this one
@@ -356,7 +377,9 @@ func disturb(centre: Vector2, reach: Vector2, rate: float, speed: Vector2, shove
 ## the density of water, by how fast the water is slipping past and by the
 ## patch it is spread over). The main boat is asked to go [param first] so
 ## that it is never the one left out when the street is full of junk.
-func press(spot: FlowSample, reach: Vector2, velocity: Vector3, hold: float, first: bool = false) -> void:
+func press(
+	spot: FlowSample, reach: Vector2, velocity: Vector3, hold: float, first: bool = false, jammed: bool = false
+) -> void:
 	if tuning.hold_back <= 0.0 or hold <= 0.0:
 		return
 	var paddle: PackedFloat32Array = PackedFloat32Array([
@@ -364,16 +387,20 @@ func press(spot: FlowSample, reach: Vector2, velocity: Vector3, hold: float, fir
 		velocity.dot(street.tangent_at(spot.distance)), velocity.dot(street.road_dir_at(spot.distance)),
 		hold * tuning.hold_back, 0.0,
 	])
+	# When there are more than the water can take in one tick, the player's
+	# boat comes first, then whatever is blocking the channel.
 	if first:
-		_paddles = paddle + _paddles
+		_paddles_first.append_array(paddle)
+	elif jammed:
+		_paddles_jammed.append_array(paddle)
 	else:
-		_paddles.append_array(paddle)
+		_paddles_loose.append_array(paddle)
 
 
 ## How many bits of hull are holding the water back this tick.
 func paddle_count() -> int:
 	@warning_ignore("integer_division")
-	return mini(_paddles.size() / 8, MAX_PADDLES)
+	return mini((_paddles_first.size() + _paddles_jammed.size() + _paddles_loose.size()) / 8, MAX_PADDLES)
 
 
 ## Drops [param depth] metres of water onto a spot, all at once. A ring
@@ -480,6 +507,7 @@ func _params(step: float) -> PackedFloat32Array:
 		for part: int in 4:
 			params[ShallowWater.BRUSH_PLACE + index * 4 + part] = brush[part]
 			params[ShallowWater.BRUSH_PUSH + index * 4 + part] = brush[4 + part]
+		params[ShallowWater.BRUSH_MORE + index * 4] = brush[8]
 	# The wind's pull on the surface. It goes as the square of the wind ten
 	# metres up, which is about a quarter stronger than at head height.
 	var high: Vector3 = gust * 1.23
@@ -488,16 +516,17 @@ func _params(step: float) -> PackedFloat32Array:
 	params[ShallowWater.WIND] = pull.dot(street.tangent_at(middle))
 	params[ShallowWater.WIND + 1] = pull.dot(street.road_dir_at(middle))
 	var count: int = paddle_count()
+	var paddles: PackedFloat32Array = _paddles_first + _paddles_jammed + _paddles_loose
 	params[ShallowWater.WIND + 2] = float(count)
 	var box: Rect2 = Rect2()
 	for index: int in count:
 		var from: int = index * 8
 		for part: int in 4:
-			params[ShallowWater.PADDLE_PLACE + index * 4 + part] = _paddles[from + part]
-			params[ShallowWater.PADDLE_PUSH + index * 4 + part] = _paddles[from + 4 + part]
+			params[ShallowWater.PADDLE_PLACE + index * 4 + part] = paddles[from + part]
+			params[ShallowWater.PADDLE_PUSH + index * 4 + part] = paddles[from + 4 + part]
 		var patch: Rect2 = Rect2(
-			_paddles[from] - _paddles[from + 2], _paddles[from + 1] - _paddles[from + 3],
-			_paddles[from + 2] * 2.0, _paddles[from + 3] * 2.0,
+			paddles[from] - paddles[from + 2], paddles[from + 1] - paddles[from + 3],
+			paddles[from + 2] * 2.0, paddles[from + 3] * 2.0,
 		)
 		box = patch if index == 0 else box.merge(patch)
 	params[ShallowWater.PADDLE_BOX] = box.position.x

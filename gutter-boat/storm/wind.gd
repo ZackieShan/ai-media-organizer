@@ -21,7 +21,7 @@ extends Node3D
 ## BuiltBoat._blow), drags on the water itself, leans the rain and sends
 ## leaves skittering along the ground so you can see it coming.
 
-const LEAVES: int = 26
+const LEAVES: int = 110
 ## Height the wind speeds in the tuning resource are given at.
 const HEAD_HEIGHT: float = 2.0
 ## What the flurry noise has to be multiplied by to give it a spread of one.
@@ -50,7 +50,8 @@ var _steady: Vector3 = Vector3.ZERO
 var _carried: Vector3 = Vector3.ZERO
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _flurries: FastNoiseLite = FastNoiseLite.new()
-var _leaves: CPUParticles3D = null
+var _leaves: GPUParticles3D = null
+var _leaf_flight: ParticleProcessMaterial = null
 
 
 func _ready() -> void:
@@ -169,12 +170,14 @@ func _focus() -> Vector3:
 
 func _process(_delta: float) -> void:
 	var speed: float = velocity.length()
-	_leaves.emitting = speed > 1.5
+	_leaves.emitting = speed > tuning.wind_leaves_from
 	var storm_rain: Node = storm.get_node_or_null(^"Rain")
 	if storm_rain != null and storm_rain.has_method(&"lean"):
 		storm_rain.call(&"lean", velocity)
-	if speed <= 1.5:
+	if speed <= tuning.wind_leaves_from:
 		return
+	# The harder it blows, the more leaves are in the air.
+	_leaves.amount_ratio = clampf(speed / maxf(tuning.wind_speed_downpour, 0.1), 0.12, 1.0)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -184,39 +187,53 @@ func _process(_delta: float) -> void:
 	var middle: Vector3 = camera.global_position + ahead.normalized() * 1.2
 	var ground: FlowSample = flow.sample(middle)
 	middle.y = maxf(ground.surface_y, ground.ground_y) + 0.06
-	_leaves.global_position = middle - velocity.normalized() * 1.4
-	_leaves.direction = velocity.normalized() + Vector3.UP * 0.12
-	# Leaves are down on the ground, where the wind is far weaker.
-	_leaves.initial_velocity_min = speed * 0.3
-	_leaves.initial_velocity_max = speed * 0.6
+	_leaves.global_position = middle - velocity.normalized() * 2.2 + Vector3.UP * 0.3
+	_leaf_flight.direction = velocity.normalized() + Vector3.UP * 0.1
+	# Some scud along the ground, where the wind is weak, and some are
+	# picked right up and go nearly as fast as the wind itself.
+	_leaf_flight.initial_velocity_min = speed * 0.3
+	_leaf_flight.initial_velocity_max = speed * 0.85
 
 
 func _build_leaves() -> void:
-	_leaves = CPUParticles3D.new()
+	_leaves = GPUParticles3D.new()
 	_leaves.top_level = true
 	_leaves.amount = LEAVES
-	_leaves.lifetime = 1.6
+	_leaves.lifetime = 2.4
 	_leaves.emitting = false
-	_leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_leaves.emission_box_extents = Vector3(0.9, 0.05, 0.9)
-	_leaves.spread = 14.0
-	_leaves.gravity = Vector3(0.0, -0.6, 0.0)
-	_leaves.angular_velocity_min = -540.0
-	_leaves.angular_velocity_max = 540.0
-	_leaves.particle_flag_rotate_y = true
-	_leaves.scale_amount_min = 0.6
-	_leaves.scale_amount_max = 1.4
+	_leaves.local_coords = false
+	_leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_leaves.visibility_aabb = AABB(Vector3(-25.0, -3.0, -25.0), Vector3(50.0, 9.0, 50.0))
+	_leaf_flight = ParticleProcessMaterial.new()
+	_leaf_flight.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	_leaf_flight.emission_box_extents = Vector3(1.8, 0.32, 1.8)
+	_leaf_flight.spread = 16.0
+	_leaf_flight.gravity = Vector3(0.0, -0.5, 0.0)
+	_leaf_flight.angular_velocity_min = -540.0
+	_leaf_flight.angular_velocity_max = 540.0
+	_leaf_flight.particle_flag_rotate_y = true
+	_leaf_flight.scale_min = 0.6
+	_leaf_flight.scale_max = 1.4
+	# They flutter: the air near the ground is never steady.
+	_leaf_flight.turbulence_enabled = true
+	_leaf_flight.turbulence_noise_strength = 0.6
+	_leaf_flight.turbulence_noise_scale = 2.5
+	_leaf_flight.turbulence_influence_min = 0.05
+	_leaf_flight.turbulence_influence_max = 0.2
+	var shades: Gradient = Gradient.new()
+	shades.set_color(0, Color(1.0, 0.85, 0.5))
+	shades.set_color(1, Color(0.75, 1.0, 0.6))
+	var ramp: GradientTexture1D = GradientTexture1D.new()
+	ramp.gradient = shades
+	_leaf_flight.color_initial_ramp = ramp
+	_leaves.process_material = _leaf_flight
 	var leaf: QuadMesh = QuadMesh.new()
-	leaf.size = Vector2(0.03, 0.018)
+	leaf.size = Vector2(tuning.wind_leaf_size, tuning.wind_leaf_size * 0.6)
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.albedo_color = Color(0.62, 0.34, 0.1)
 	look.cull_mode = BaseMaterial3D.CULL_DISABLED
 	look.roughness = 0.9
 	look.vertex_color_use_as_albedo = true
 	leaf.material = look
-	_leaves.mesh = leaf
-	var shades: Gradient = Gradient.new()
-	shades.set_color(0, Color(1.0, 0.85, 0.5))
-	shades.set_color(1, Color(0.75, 1.0, 0.6))
-	_leaves.color_initial_ramp = shades
+	_leaves.draw_pass_1 = leaf
 	add_child(_leaves)

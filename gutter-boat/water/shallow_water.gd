@@ -8,17 +8,18 @@ extends RefCounted
 ## Compatibility renderer, or with no display at all, [method start] says no
 ## and the flow field falls back to still, steady water.
 
-const BRUSHES: int = 8
+const BRUSHES: int = 12
 ## The most bits of hull that can hold the water back in one tick.
 const PADDLES: int = 48
 ## Floats in the block of numbers handed to the shader each tick.
-const PARAM_FLOATS: int = 468
+const PARAM_FLOATS: int = 548
 const BRUSH_PLACE: int = 12
-const BRUSH_PUSH: int = 44
-const WIND: int = 76
-const PADDLE_BOX: int = 80
-const PADDLE_PLACE: int = 84
-const PADDLE_PUSH: int = 276
+const BRUSH_PUSH: int = 60
+const WIND: int = 108
+const PADDLE_BOX: int = 112
+const PADDLE_PLACE: int = 116
+const PADDLE_PUSH: int = 308
+const BRUSH_MORE: int = 500
 
 var columns: int = 0
 var rows: int = 0

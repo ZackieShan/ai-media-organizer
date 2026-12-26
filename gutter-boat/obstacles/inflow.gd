@@ -4,8 +4,10 @@ extends FlowObstacle
 ## running gives the same small stream whatever the weather, so it matters
 ## most when the rain has nearly stopped. A pipe through the curb carries
 ## roof water, so it gushes in a downpour and drips in a drizzle. Both are
-## real water poured into the gutter where the stream lands: it spreads,
-## pushes out from the curb, and makes the gutter deeper from there on down.
+## real water poured into the gutter where the stream lands, arriving at the
+## speed it left the hose or pipe at. It shoves the current out from the
+## curb, spreads outward from where it strikes, makes the gutter deeper
+## from there on down, and knocks about any boat that sails under it.
 
 enum Kind { HOSE, CURB_PIPE }
 
@@ -20,12 +22,17 @@ const WATER: Color = Color(0.82, 0.9, 0.94, 0.55)
 
 @export var kind: Kind = Kind.HOSE
 @export var storm: Storm
+@export var flow: FlowField
 
 ## How hard the water is coming out, from 0 to 1.
 var _gush: float = -1.0
 var _stream: MeshInstance3D = null
 ## Where the water leaves the hose or pipe, in this node's own space.
 var _mouth: Vector3 = Vector3.ZERO
+## The stream as it strikes whatever is floating where it lands.
+var _fall: Fall = Fall.new()
+var _splash: GPUParticles3D = null
+var _mist: GPUParticles3D = null
 
 
 func _ready() -> void:
@@ -54,7 +61,34 @@ func _ready() -> void:
 	_stream.mesh = water
 	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_stream)
+	# Where it lands it throws up drops and a little mist.
+	var big: float = 1.0 if kind == Kind.CURB_PIPE else 0.4
+	_splash = Spray.drops(int(260.0 * big), 0.35, 0.005)
+	var splash: ParticleProcessMaterial = Spray.flight(_splash)
+	splash.direction = Vector3(0.5, 1.0, 0.0)
+	splash.spread = 55.0
+	splash.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	splash.emission_sphere_radius = 0.03 * big + 0.01
+	add_child(_splash)
+	_mist = Spray.mist(int(26.0 * big), 1.2, 0.07 * big + 0.02, 4.0, 0.22)
+	var mist: ParticleProcessMaterial = Spray.flight(_mist)
+	mist.direction = Vector3(0.3, 1.0, 0.0)
+	mist.spread = 60.0
+	mist.initial_velocity_min = 0.1
+	mist.initial_velocity_max = 0.5
+	add_child(_mist)
+	var across_world: Vector3 = street.road_dir_at(distance())
+	_fall.centre = Vector2(distance(), _landing_offset())
+	_fall.reach = _landing_reach()
+	_fall.velocity = across_world * _jet_speed() + Vector3.DOWN * _strike_speed()
+	if flow != null:
+		flow.add_fall(_fall)
 	_set_gush(_strength())
+
+
+func _exit_tree() -> void:
+	if flow != null:
+		flow.remove_fall(_fall)
 
 
 func _process(_delta: float) -> void:
@@ -76,17 +110,55 @@ func reach_downstream() -> float:
 
 
 func shape_bed(along: float, offset: float, cell: BedCell) -> void:
-	# The patch of gutter the stream lands on.
-	var throw: float = tuning.inflow_throw * (0.35 if kind == Kind.HOSE else 1.0)
-	if along < 0.05 or along > 0.25 or offset < 0.02 or offset > 0.02 + throw:
+	# The patch of gutter the stream lands on: most in the middle, fading to its edge.
+	var reach: Vector2 = _landing_reach()
+	var from_middle: Vector2 = Vector2(along, offset - _landing_offset())
+	var from_centre: Vector2 = from_middle / reach
+	var inside: float = maxf(1.0 - from_centre.length_squared(), 0.0)
+	if inside <= 0.0:
 		return
-	var area: float = 0.2 * throw
+	var rate: float = _flow() * 3.0 / (PI * reach.x * reach.y) * inside * inside
 	if kind == Kind.HOSE:
-		cell.source += tuning.hose_flow * 0.001 / area
-		cell.push = Vector2(0.0, tuning.inflow_push * 0.4)
+		cell.source += rate
 	else:
-		cell.storm_source += tuning.pipe_flow * 0.001 / area
-		cell.push = Vector2(0.0, tuning.inflow_push)
+		cell.storm_source += rate
+	# It arrives going out from the curb, and what fell spreads every way from the middle.
+	cell.push = Vector2(0.0, _jet_speed())
+	if from_centre.length() > 0.001:
+		cell.push += from_middle.normalized() * _strike_speed() * tuning.fall_spread * minf(from_centre.length() * 2.0, 1.0)
+
+
+## How much water it gives at its fullest, in cubic metres a second.
+func _flow() -> float:
+	return (tuning.hose_flow if kind == Kind.HOSE else tuning.pipe_flow) * 0.001
+
+
+## How fast the water leaves the mouth.
+func _jet_speed() -> float:
+	return tuning.hose_speed if kind == Kind.HOSE else tuning.pipe_speed
+
+
+## How long the water is in the air between the mouth and the gutter.
+func _air_time() -> float:
+	var drop: float = _mouth.y - street.profile_height(_mouth.x + 0.15)
+	return sqrt(2.0 * maxf(drop, 0.02) / 9.81)
+
+
+## How fast it is falling when it strikes.
+func _strike_speed() -> float:
+	return 9.81 * _air_time()
+
+
+## How far out from the curb it lands when it is running full.
+func _landing_offset() -> float:
+	return _mouth.x + _jet_speed() * _air_time()
+
+
+## How far the landing reaches along the street and across it: a few times
+## the width of the stream, and never less than the water can resolve.
+func _landing_reach() -> Vector2:
+	var stream: float = sqrt(_flow() / (PI * _jet_speed())) * 4.0
+	return Vector2(maxf(stream, FlowField.CELL_ALONG * 1.6), maxf(stream, FlowField.CELL_ACROSS * 2.2))
 
 
 func _strength() -> float:
@@ -98,14 +170,24 @@ func _strength() -> float:
 func _set_gush(strength: float) -> void:
 	_gush = strength
 	_stream.visible = strength > 0.05
-	# A slab of falling water from the mouth to where it lands in the gutter.
-	var throw: float = tuning.inflow_throw * (0.35 if kind == Kind.HOSE else lerpf(0.3, 1.0, strength))
-	var landing: Vector3 = Vector3(_mouth.x + throw, 0.0, _mouth.z)
+	_fall.strength = strength if strength > 0.05 else 0.0
+	_splash.emitting = strength > 0.15
+	_mist.emitting = strength > 0.15
+	_splash.amount_ratio = clampf(strength, 0.1, 1.0)
+	# A rope of falling water from the mouth to where it lands in the gutter.
+	# A weaker flow leaves slower and lands nearer the curb.
+	var throw: float = _jet_speed() * _air_time() * (1.0 if kind == Kind.HOSE else lerpf(0.4, 1.0, strength))
+	var landing: Vector3 = Vector3(_mouth.x + throw, street.profile_height(_mouth.x + throw), _mouth.z)
+	_splash.position = landing + Vector3(0.0, 0.02, 0.0)
+	_mist.position = landing + Vector3(0.0, 0.05, 0.0)
+	var splash: ParticleProcessMaterial = Spray.flight(_splash)
+	splash.initial_velocity_min = _strike_speed() * 0.25
+	splash.initial_velocity_max = _strike_speed() * 0.6
 	var fall: Vector3 = landing - _mouth
 	var length: float = fall.length()
 	var down: Vector3 = fall / length
 	var side: Vector3 = Vector3.BACK
-	var thickness: float = 0.014 if kind == Kind.HOSE else lerpf(0.02, 0.05, strength)
+	var thickness: float = sqrt(_flow() * maxf(strength, 0.1) / (PI * _jet_speed())) * 2.0
 	_stream.transform = Transform3D(
 		Basis(down.cross(side).normalized() * thickness, down * length, side * thickness * 1.2),
 		(_mouth + landing) * 0.5,

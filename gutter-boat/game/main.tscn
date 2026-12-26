@@ -117,14 +117,16 @@ index = 2
 [node name="Pothole" parent="." node_paths=PackedStringArray("street") instance=ExtResource("17_pothole")]
 street = NodePath("../Street")
 
-[node name="Hose" parent="." node_paths=PackedStringArray("street", "storm") instance=ExtResource("19_inflow")]
+[node name="Hose" parent="." node_paths=PackedStringArray("street", "storm", "flow") instance=ExtResource("19_inflow")]
 street = NodePath("../Street")
 storm = NodePath("../Storm")
+flow = NodePath("../Water")
 
-[node name="CurbPipe" parent="." node_paths=PackedStringArray("street", "storm") instance=ExtResource("19_inflow")]
+[node name="CurbPipe" parent="." node_paths=PackedStringArray("street", "storm", "flow") instance=ExtResource("19_inflow")]
 street = NodePath("../Street")
 kind = 1
 storm = NodePath("../Storm")
+flow = NodePath("../Water")
 
 [node name="Grate" parent="." node_paths=PackedStringArray("street") instance=ExtResource("18_grate")]
 street = NodePath("../Street")
@@ -187,10 +189,12 @@ street = NodePath("../Street")
 flow = NodePath("../Water")
 storm = NodePath("../Storm")
 
-[node name="BurstMain" type="Node3D" parent="." node_paths=PackedStringArray("street")]
+[node name="BurstMain" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow", "storm")]
 script = ExtResource("28_main")
 tuning = ExtResource("2_tuning")
 street = NodePath("../Street")
+flow = NodePath("../Water")
+storm = NodePath("../Storm")
 
 [node name="Car" type="Node3D" parent="." node_paths=PackedStringArray("street", "flow", "storm")]
 script = ExtResource("23_car")
