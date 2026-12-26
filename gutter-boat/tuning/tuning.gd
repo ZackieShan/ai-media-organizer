@@ -400,8 +400,33 @@ extends Resource
 @export_range(0.2, 3.0, 0.05, "suffix:m") var pothole_length: float = 1.2
 ## Width of the pothole across the gutter. Keep it clear of the curb.
 @export_range(0.2, 2.0, 0.01, "suffix:m") var pothole_width: float = 0.5
-## Depth of the pothole.
+## Depth of the pothole, from the road to its floor.
 @export_range(0.005, 0.2, 0.005, "suffix:m") var pothole_depth: float = 0.05
+## Which pothole it is. Every number makes a different outline, and every
+## gutter's pothole differs anyway because where it is counts too.
+@export_range(0, 9999, 1) var pothole_seed: int = 7
+## How ragged its outline is: 0 is a neat oval, 0.4 is in and out by
+## nearly half its width.
+@export_range(0.0, 0.6, 0.01) var pothole_roughness: float = 0.3
+## How much of the way in from the edge the broken wall takes before the
+## floor begins. Small is a sheer wall, 1 is a dish with no floor.
+@export_range(0.05, 1.0, 0.01) var pothole_wall: float = 0.3
+## How lumpy the floor is, as a share of the depth.
+@export_range(0.0, 0.6, 0.01) var pothole_rubble: float = 0.22
+## Height of the rim of broken bits heaped round the lip on the downstream
+## side. The water in the hole has to climb it to get out.
+@export_range(0.0, 0.03, 0.0005, "suffix:m") var pothole_lip: float = 0.007
+## How much of that rim there is on the upstream side, where less is heaped.
+@export_range(0.0, 1.0, 0.01) var pothole_lip_upstream: float = 0.25
+## How far out from the edge the rim reaches, as a share of the hole's half width.
+@export_range(0.05, 0.4, 0.01) var pothole_lip_width: float = 0.3
+## Thickness of the top layer of the road, which shows as a band round the
+## top of the wall. Under it the wall is darker, then gravel and dirt.
+@export_range(0.003, 0.05, 0.001, "suffix:m") var pothole_layer: float = 0.012
+## Roughness of the rubble on its floor (Manning's n). It slows the water in the hole.
+@export_range(0.01, 0.2, 0.005) var pothole_manning: float = 0.045
+## How many loose stones lie in it and round it.
+@export_range(0, 400, 1) var pothole_gravel: int = 90
 
 @export_group("Hose and curb pipe")
 ## Distance along the gutter of the garden hose.

@@ -475,7 +475,7 @@ func _bake(from_distance: float, to_distance: float) -> void:
 				# Rain running off the road comes in along its far edge.
 				_cell.storm_source += tuning.road_runoff / CELL_ACROSS
 			var index: int = (row * columns + column) * 4
-			_bed[index] = _low[column] + _profile[row] - street.pit_depth(distance, offset) + _cell.rise
+			_bed[index] = _low[column] + _profile[row] - street.pit_depth_over(distance, offset, CELL_ALONG, CELL_ACROSS) + _cell.rise
 			_bed[index + 1] = _cell.roughness
 			_bed[index + 2] = _cell.source
 			_bed[index + 3] = _cell.storm_source

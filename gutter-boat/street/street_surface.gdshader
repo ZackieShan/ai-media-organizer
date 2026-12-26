@@ -39,6 +39,19 @@ uniform float tar_relief = 1.1;
 uniform float stone_relief = 0.8;
 group_uniforms;
 
+group_uniforms pothole;
+// The pothole, as the street worked it out (see Street._pit_picture): how
+// far the ground is sunk in metres in red, how broken up the surface is in
+// green, and how far from the middle of the hole in blue, where 1 is its edge.
+uniform sampler2D pit_map : filter_linear, repeat_disable;
+// How much ground that picture covers, in metres along the street and across it.
+uniform vec2 pit_size = vec2(1.0, 1.0);
+// How deep the hole is. Zero on a street with no pothole.
+uniform float pit_deep = 0.0;
+// Thickness of the top layer of the road, which shows in the wall of the hole.
+uniform float pit_layer = 0.012;
+group_uniforms;
+
 varying vec3 world;
 varying vec3 world_normal;
 
@@ -76,6 +89,29 @@ vec2 untiled_lean(sampler2D map, vec2 at, float pick) {
 	return mix(lean_first, lean_second, pick);
 }
 
+// How far a spot is from the nearest crack in ground that has broken into
+// plates, the way a road does round a pothole. The plates are one unit across.
+float plates(vec2 at) {
+	vec2 cell = floor(at);
+	vec2 inside = fract(at);
+	float nearest = 9.0;
+	float next = 9.0;
+	for (int row = -1; row <= 1; row++) {
+		for (int column = -1; column <= 1; column++) {
+			vec2 step_to = vec2(float(column), float(row));
+			vec2 middle = step_to + 0.06 + 0.88 * vec2(hash(cell + step_to), hash(cell + step_to + 7.7));
+			float away = length(middle - inside);
+			if (away < nearest) {
+				next = nearest;
+				nearest = away;
+			} else if (away < next) {
+				next = away;
+			}
+		}
+	}
+	return next - nearest;
+}
+
 // Rings spreading from where raindrops land: each cell of a grid has one
 // drop at a time, at its own spot and its own moment, and two grids of
 // different sizes overlap so the pattern never shows.
@@ -107,14 +143,25 @@ void fragment() {
 	float tar = (1.0 - lawn) * (1.0 - smoothstep(0.3, 0.42, light));
 	float concrete = clamp(1.0 - lawn - tar, 0.0, 1.0);
 
-	// Flat ground is mapped from above, the curb's face from the side.
-	vec2 at = abs(world_normal.y) > 0.5 ? world.xz : vec2(world.x + world.z, world.y);
+	// The pothole, if this is near it. UV is where this spot is from its
+	// middle, in metres along the street and across it.
+	vec3 pit = vec3(0.0, 0.0, 9.0);
+	vec2 pit_at = UV / pit_size + 0.5;
+	if (pit_deep > 0.0 && pit_at.x > 0.0 && pit_at.x < 1.0 && pit_at.y > 0.0 && pit_at.y < 1.0) {
+		pit = textureLod(pit_map, pit_at, 0.0).rgb;
+	}
+	float sunk = pit.r;
+	float distress = pit.g;
+
+	// Flat ground is mapped from above, the curb's face from the side. The
+	// walls of the pothole are ground too, however steep.
+	vec2 at = (abs(world_normal.y) > 0.5 || distress > 0.02) ? world.xz : vec2(world.x + world.z, world.y);
 	// Fine grain turns to mush far away, so it fades out there.
 	float near = 1.0 / (1.0 + max(-VERTEX.z - 1.5, 0.0) * 0.6);
 
 	// Which copy of each photograph shows here.
 	float pick = smoothstep(0.38, 0.62, noise(at * 0.9 + 3.7));
-	float flat_ground = step(0.5, abs(world_normal.y));
+	float flat_ground = max(step(0.5, abs(world_normal.y)), step(0.02, distress));
 
 	// Asphalt: black binder with pale stones in it, patched and cracked.
 	// The stones are photographed. The patches and seams are not.
@@ -175,6 +222,64 @@ void fragment() {
 	float height = tar_height * tar * 0.0016 + stone_height * concrete * 0.0006 + blades * lawn * 0.006;
 	float rough = tar * 0.92 + concrete * 0.86 + lawn * 0.75;
 	rough += (tar_parts.g - 0.95) * 0.5 * tar + (stone_parts.g - 0.75) * 0.6 * concrete;
+
+	// The pothole. The top of the road is gone in a ragged patch: the wall
+	// shows what the road is made of, a band of the top layer, a darker band
+	// under it, then the gravel and dirt it was laid on, with silt settled
+	// in the deepest part. Round the hole the road has cracked into plates,
+	// and broken bits are heaped along the lip.
+	if (distress > 0.0) {
+		// Grain for broken things. The noise is made on a square grid, so it
+		// is laid askew, twice, or the rubble comes out in rows.
+		vec2 askew = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * UV;
+		vec2 askance = mat2(vec2(0.28, -0.96), vec2(0.96, 0.28)) * UV;
+		float chip = 0.6 * noise(askew * 63.0) + 0.4 * noise(askance * 171.0 + 3.1);
+		float wobble = (noise(askance * 26.0 + 5.0) - 0.5) * 0.006;
+		// Where the surface has broken away, chip by chip.
+		float broke = smoothstep(0.0015, 0.004, sunk + (chip - 0.5) * 0.004);
+		// Cracks: plates a hand across, smaller right at the edge. They
+		// are widest by the hole and thin to hairlines, and stop in places.
+		vec2 bent = UV + 0.012 * vec2(noise(UV * 21.0), noise(UV * 21.0 + 13.0));
+		float web = plates(bent / 0.085);
+		float fine = plates(bent / 0.04 + 11.0);
+		float spread = smoothstep(0.3, 0.75, distress + (noise(UV * 6.0 + 9.0) - 0.5) * 0.55);
+		float wide = mix(0.012, 0.05, spread) * (0.4 + 1.2 * noise(UV * 11.0 + 4.0));
+		float lines = (1.0 - smoothstep(wide * 0.3, wide, web)) * smoothstep(0.0, 0.25, spread);
+		lines = max(lines, (1.0 - smoothstep(0.02, 0.07, fine)) * smoothstep(0.7, 0.95, distress));
+		lines *= 1.0 - broke;
+		color = mix(color, color * 0.22, lines * 0.9);
+		height -= lines * 0.0022;
+		// Broken ground holds the damp.
+		color *= 1.0 - 0.15 * smoothstep(0.2, 0.9, distress) * (1.0 - broke);
+		// The wall, layer by layer.
+		float down = sunk + wobble;
+		vec3 cut = mix(stone_color * 1.15, tar_color * 0.8 + vec3(0.012), tar);
+		cut *= 0.75 + 0.5 * chip;
+		vec3 under = mix(stone_color * 0.5, vec3(0.014, 0.014, 0.016), tar) * (0.7 + 0.6 * chip);
+		float pebbles = smoothstep(0.55, 0.68, 0.6 * noise(askance * 95.0 + 17.0) + 0.4 * noise(askew * 140.0 + 5.0));
+		vec3 base = mix(vec3(0.062, 0.05, 0.038), vec3(0.2, 0.185, 0.16), pebbles * 0.8);
+		base *= clamp(stone_bright / stone_mean, 0.5, 1.6);
+		vec3 hole = mix(cut, under, smoothstep(pit_layer * 0.8, pit_layer * 1.15, down));
+		hole = mix(hole, base, smoothstep(pit_layer * 1.9, pit_layer * 2.6, down));
+		// Silt lies in the lowest places, fine and smooth.
+		float silt = smoothstep(0.78, 0.97, sunk / pit_deep + (noise(UV * 9.0 + 2.0) - 0.5) * 0.15);
+		hole = mix(hole, vec3(0.05, 0.042, 0.032) * (0.9 + 0.2 * noise(UV * 40.0)), silt * 0.85);
+		// The inside of a hole is in its own shade.
+		hole *= 1.0 - 0.45 * smoothstep(0.0, pit_deep, sunk) * (1.0 - silt * 0.4);
+		color = mix(color, hole, broke);
+		rough = mix(rough, mix(0.97, 0.7, silt), broke);
+		height = mix(height, (chip - 0.5) * 0.007 * (1.0 - silt * 0.85) + pebbles * 0.002 * (1.0 - silt), broke);
+		// A dark line of shadow under the lip.
+		color *= 1.0 - 0.5 * smoothstep(0.0, 0.004, sunk) * (1.0 - smoothstep(0.004, 0.016, sunk));
+		// Crumbs heaped on the rim.
+		float heap = smoothstep(0.0006, 0.003, -sunk + (chip - 0.5) * 0.002);
+		vec3 crumbs = mix(under * 1.6, cut, step(0.5, noise(askew * 120.0 + 31.0)));
+		color = mix(color, crumbs, heap * 0.85);
+		height += heap * (chip - 0.3) * 0.006;
+		rough = mix(rough, 0.95, heap);
+		// No mirror puddles of the road's own on broken ground: the water in the hole is real water.
+		puddle *= 1.0 - smoothstep(0.0, 0.3, distress);
+	}
 
 	// Wet ground is darker and shines. A puddle is a mirror.
 	float soaked = wetness * (1.0 - 0.5 * lawn);

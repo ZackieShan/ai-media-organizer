@@ -6,3 +6,5 @@
 [node name="Pothole" type="Node3D"]
 script = ExtResource("1_pothole")
 tuning = ExtResource("2_tuning")
+
+[node name="Stones" type="MultiMeshInstance3D" parent="."]

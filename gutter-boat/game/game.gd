@@ -438,6 +438,8 @@ func _become_gutter() -> void:
 		if node != null:
 			remove_child(node)
 			node.free()
+	# A street with no pothole has whole ground where one would have been.
+	(get_node(^"Street") as Street).pothole = get_node_or_null(^"Pothole") != null
 
 
 func _physics_process(_delta: float) -> void:

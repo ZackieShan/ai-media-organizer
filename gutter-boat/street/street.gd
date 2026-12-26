@@ -16,8 +16,17 @@ const STREET_PHOTOGRAPHS: Dictionary[String, String] = {
 }
 ## Spacing of the lookup table that turns a distance into a position.
 const FRAME_STEP: float = 0.1
-## Size of the small facets the pothole is cut from.
-const PIT_GRAIN: float = 0.07
+## Size of the small facets the ground is cut into round the pothole.
+const PIT_GRAIN: float = 0.022
+## How far out the pothole changes the ground, in half lengths and half
+## widths: the hole, the bites out of its edge and the rim heaped round it.
+const PIT_REACH: float = 1.45
+## The picture of the pothole that the surface is drawn from: this many
+## dots along it and across it.
+const PIT_MAP: Vector2i = Vector2i(320, 136)
+## How far that picture reaches, in half lengths and half widths. The
+## cracking round a pothole goes further out than the hole does.
+const PIT_MAP_REACH: float = 1.9
 
 ## The lawns climb gently away from the street: this much for each metre back.
 const LAWN_SLOPE: float = 0.06
@@ -29,7 +38,6 @@ const LAWN_SLOPE: float = 0.06
 @export var road_color: Color = Color(0.23, 0.22, 0.28)
 @export var lawn_color: Color = Color(0.37, 0.68, 0.24)
 @export var driveway_color: Color = Color(0.6, 0.58, 0.63)
-@export var pothole_color: Color = Color(0.1, 0.09, 0.13)
 @export var drain_color: Color = Color(0.04, 0.03, 0.06)
 ## How shiny the wet street is. Lower is shinier.
 @export_range(0.05, 1.0, 0.01) var wet_roughness: float = 0.36
@@ -40,6 +48,16 @@ const LAWN_SLOPE: float = 0.06
 
 ## Length of the gutter in metres.
 var length: float = 0.0
+## False on a street with no pothole: the ground is then left whole.
+var pothole: bool = true
+
+## What the pothole's shape was last worked out for.
+var _pit_key: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
+## The waves in its outline: how big and where each starts.
+var _pit_waves: PackedFloat32Array = PackedFloat32Array()
+## The bites out of its edge: where each is (x, y) and how big (z), in half lengths and half widths.
+var _pit_bites: Array[Vector3] = []
+var _pit_noise: FastNoiseLite = FastNoiseLite.new()
 
 var _positions: PackedVector3Array = PackedVector3Array()
 var _tangents: PackedVector3Array = PackedVector3Array()
@@ -138,19 +156,133 @@ func bed_offset(distance: float) -> float:
 
 
 ## How far the pothole sinks the ground below the street's smooth shape at
-## this spot. Zero everywhere outside it.
+## this spot: the hole itself, steep at its broken lip and flatter across
+## its lumpy floor. Just outside the lip the answer is below zero, where
+## broken bits are heaped into a low rim, highest on the downstream side.
+## Zero everywhere else. The water, the things that bump into the ground
+## and what is drawn all ask this.
 func pit_depth(distance: float, offset: float) -> float:
+	if not pothole:
+		return 0.0
 	var along: float = (distance - tuning.pothole_distance) / (tuning.pothole_length * 0.5)
-	if absf(along) >= 1.35:
+	if absf(along) >= PIT_REACH:
 		return 0.0
 	var across: float = (offset - tuning.pothole_offset) / (tuning.pothole_width * 0.5)
-	if absf(across) >= 1.35:
+	if absf(across) >= PIT_REACH:
 		return 0.0
-	# A ragged outline, not a neat oval.
+	var from_edge: float = pit_from_edge(distance, offset)
+	# The curb and the foot of it are not broken.
+	var clear: float = smoothstep(0.015, 0.06, offset)
+	if from_edge < 1.0:
+		# Down the wall: steepest at the lip, easing onto the floor.
+		var down: float = clampf((1.0 - from_edge) / maxf(tuning.pothole_wall, 0.02), 0.0, 1.0)
+		var bowl: float = 1.0 - pow(1.0 - down, 2.4)
+		# The floor is rubble, not a dish.
+		var lumps: float = 0.5 + 0.5 * _pit_noise.get_noise_2d(distance * 11.0 + 40.0, offset * 11.0)
+		return tuning.pothole_depth * bowl * (1.0 - tuning.pothole_rubble * lumps * down) * clear
+	var out: float = (from_edge - 1.0) / maxf(tuning.pothole_lip_width, 0.02)
+	if out >= 1.0 or tuning.pothole_lip <= 0.0:
+		return 0.0
+	# The heap is highest a little way out and thins to nothing.
+	var heap: float = sqrt(out) * pow(1.0 - out, 1.5) * 3.08
+	# Wheels and water both push what breaks off downstream.
+	var downstream: float = smoothstep(-0.5, 0.6, along / maxf(Vector2(along, across).length(), 0.001))
+	var side: float = lerpf(tuning.pothole_lip_upstream, 1.0, downstream)
+	# It is crumbs, with gaps the water finds.
+	var crumbs: float = clampf(0.55 + 1.5 * _pit_noise.get_noise_2d(distance * 23.0, offset * 23.0 + 90.0), 0.0, 1.3)
+	return -tuning.pothole_lip * heap * side * crumbs * clear
+
+
+## How far a spot is from the middle of the pothole, where 1 is its
+## broken edge. The edge is a ragged round with bites out of it, a
+## different one for each pothole.
+func pit_from_edge(distance: float, offset: float, chipped: bool = true) -> float:
+	_shape_pit()
+	var along: float = (distance - tuning.pothole_distance) / (tuning.pothole_length * 0.5)
+	var across: float = (offset - tuning.pothole_offset) / (tuning.pothole_width * 0.5)
 	var angle: float = atan2(across, along)
-	var edge: float = 1.0 + 0.2 * sin(angle * 3.0 + 1.3) + 0.1 * sin(angle * 7.0)
-	var from_middle: float = sqrt(along * along + across * across) / edge
-	return tuning.pothole_depth * (1.0 - smoothstep(0.45, 1.0, from_middle))
+	var edge: float = 1.0
+	for wave: int in _pit_waves.size() / 2:
+		edge -= _pit_waves[wave * 2] * (0.5 + 0.5 * sin(angle * float(wave + 2) + _pit_waves[wave * 2 + 1]))
+	var from_edge: float = sqrt(along * along + across * across) / edge
+	for bite: Vector3 in _pit_bites:
+		var from_bite: float = Vector2(along - bite.x, across - bite.y).length() / bite.z
+		# Whichever is nearer, run together where they meet.
+		var blend: float = maxf(0.25 - absf(from_edge - from_bite), 0.0) / 0.25
+		from_edge = minf(from_edge, from_bite) - blend * blend * 0.0625
+	if chipped:
+		# The edge itself is chipped, a few centimetres at a time.
+		from_edge += tuning.pothole_roughness * 0.3 * _pit_noise.get_noise_2d(distance * 14.0, offset * 14.0)
+	return from_edge
+
+
+## The pothole's depth over a patch of ground this big, for water that is
+## worked out in cells: the mean of a few spots, so that a round hole does
+## not come out as a stack of blocks.
+func pit_depth_over(distance: float, offset: float, long: float, wide: float) -> float:
+	if not pothole or absf(distance - tuning.pothole_distance) >= tuning.pothole_length * 0.5 * PIT_REACH + long:
+		return 0.0
+	var sum: float = 0.0
+	for step: Vector2 in [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]:
+		sum += pit_depth(distance + step.x * long, offset + step.y * wide)
+	return sum * 0.25
+
+
+## Works out this pothole's own shape, once, from where it is and the seed in the tuning.
+func _shape_pit() -> void:
+	var key: Vector4 = Vector4(
+		tuning.pothole_distance, tuning.pothole_offset, float(tuning.pothole_seed), tuning.pothole_roughness
+	)
+	if key == _pit_key:
+		return
+	_pit_key = key
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = hash(Vector3i(tuning.pothole_seed, roundi(tuning.pothole_distance * 10.0), roundi(tuning.pothole_offset * 100.0)))
+	# Five waves round the outline, the slow ones the biggest. Together
+	# they pull the edge in by as much as the roughness.
+	_pit_waves.clear()
+	var weights: Array[float] = [0.34, 0.26, 0.18, 0.13, 0.09]
+	for weight: float in weights:
+		_pit_waves.append(tuning.pothole_roughness * weight * random.randf_range(0.6, 1.4))
+		_pit_waves.append(random.randf_range(0.0, TAU))
+	# Two or three bites where another piece has broken away.
+	_pit_bites.clear()
+	for bite: int in random.randi_range(2, 3):
+		var angle: float = random.randf_range(0.0, TAU)
+		var size: float = random.randf_range(0.26, 0.4)
+		var out: float = random.randf_range(0.5, 0.62)
+		_pit_bites.append(Vector3(cos(angle) * out, sin(angle) * out, size))
+	_pit_noise.seed = random.randi()
+	_pit_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_pit_noise.frequency = 1.0
+	_pit_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_pit_noise.fractal_octaves = 2
+
+
+## The picture of the pothole the surface shader reads: in each dot, how
+## far the ground is sunk in metres (red), how broken up the surface is
+## from 0 to 1 (green: 1 in the hole, fading out through the cracked
+## ground round it), and how far the spot is from the middle of the hole
+## where 1 is its edge (blue).
+func _pit_picture() -> ImageTexture:
+	var dots: PackedFloat32Array = PackedFloat32Array()
+	dots.resize(PIT_MAP.x * PIT_MAP.y * 4)
+	var long: float = tuning.pothole_length * PIT_MAP_REACH
+	var wide: float = tuning.pothole_width * PIT_MAP_REACH
+	for row: int in PIT_MAP.y:
+		var offset: float = tuning.pothole_offset + ((float(row) + 0.5) / float(PIT_MAP.y) - 0.5) * wide
+		for column: int in PIT_MAP.x:
+			var distance: float = tuning.pothole_distance + ((float(column) + 0.5) / float(PIT_MAP.x) - 0.5) * long
+			var from_edge: float = pit_from_edge(distance, offset, false)
+			var dot: int = (row * PIT_MAP.x + column) * 4
+			dots[dot] = pit_depth(distance, offset)
+			dots[dot + 1] = (1.0 - smoothstep(1.0, 1.75, from_edge)) * smoothstep(0.015, 0.06, offset)
+			dots[dot + 2] = from_edge
+			dots[dot + 3] = 1.0
+	var picture: Image = Image.create_from_data(PIT_MAP.x, PIT_MAP.y, false, Image.FORMAT_RGBAF, dots.to_byte_array())
+	# Half floats: every renderer can blend between their dots.
+	picture.convert(Image.FORMAT_RGBAH)
+	return ImageTexture.create_from_image(picture)
 
 
 ## World height of the ground at this spot.
@@ -201,7 +333,7 @@ func _build_mesh() -> void:
 	var to_local_space: Transform3D = global_transform.affine_inverse()
 	var joints: PackedFloat32Array = _slab_joints()
 	var driveway_from: float = tuning.dip_distance - tuning.driveway_width
-	var pit_reach: float = tuning.pothole_length * 0.7
+	var pit_reach: float = tuning.pothole_length * 0.5 * PIT_REACH + PIT_GRAIN * 2.0 if pothole else -1.0
 	for slab: int in joints.size() - 1:
 		var start: float = joints[slab]
 		var end: float = joints[slab + 1]
@@ -219,7 +351,10 @@ func _build_mesh() -> void:
 		var slopes: Array[Vector2] = _section_normals(section)
 		var across_start: Vector3 = to_local_space.basis * road_dir_at(start)
 		var across_end: Vector3 = to_local_space.basis * road_dir_at(end)
+		var along_start: Vector3 = to_local_space.basis * tangent_at(start)
+		var along_end: Vector3 = to_local_space.basis * tangent_at(end)
 		var up: Vector3 = to_local_space.basis * Vector3.UP
+		var in_pit: bool = absf(middle - tuning.pothole_distance) < pit_reach
 		for strip: int in section.size() - 1:
 			var near: Vector2 = section[strip]
 			var far: Vector2 = section[strip + 1]
@@ -253,24 +388,26 @@ func _build_mesh() -> void:
 			elif is_equal_approx(near.x, far.x):
 				color = curb_color
 			color *= shade
-			var hole: float = (sunk[0] + sunk[1] + sunk[2] + sunk[3]) * 0.25 / tuning.pothole_depth
-			if hole > 0.0:
-				# Broken asphalt: darker the deeper it goes, in uneven chips.
-				var chip: float = 0.8 + 0.4 * absf(sin(across * 91.0 + middle * 57.0))
-				color = color.lerp(pothole_color * chip, clampf(hole * 1.6, 0.0, 1.0))
-			if open_mouth:
-				pass
-			elif hole > 0.0:
-				# Broken ground stays sharp.
-				_add_triangle(surface, a, c, d, color)
-				_add_triangle(surface, a, b, c, color)
-			else:
+			# Where each corner is from the middle of the pothole, for the shader that draws it.
+			var places: Array[Vector2] = [
+				Vector2(start - tuning.pothole_distance, near.x - tuning.pothole_offset),
+				Vector2(start - tuning.pothole_distance, far.x - tuning.pothole_offset),
+				Vector2(end - tuning.pothole_distance, far.x - tuning.pothole_offset),
+				Vector2(end - tuning.pothole_distance, near.x - tuning.pothole_offset),
+			]
+			if not open_mouth:
 				var na: Vector3 = across_start * slopes[strip].x + up * slopes[strip].y
 				var nb: Vector3 = across_start * slopes[strip + 1].x + up * slopes[strip + 1].y
 				var nc: Vector3 = across_end * slopes[strip + 1].x + up * slopes[strip + 1].y
 				var nd: Vector3 = across_end * slopes[strip].x + up * slopes[strip].y
-				_add_smooth_triangle(surface, [a, c, d], [na, nc, nd], color)
-				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], color)
+				if in_pit and not is_equal_approx(near.x, far.x):
+					# The ground leans the way the hole does, corner by corner.
+					na += _pit_lean(start, near.x, along_start, across_start)
+					nb += _pit_lean(start, far.x, along_start, across_start)
+					nc += _pit_lean(end, far.x, along_end, across_end)
+					nd += _pit_lean(end, near.x, along_end, across_end)
+				_add_smooth_triangle(surface, [a, c, d], [na, nc, nd], color, [places[0], places[2], places[3]])
+				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], color, [places[0], places[1], places[2]])
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
 
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
@@ -284,6 +421,11 @@ func _build_mesh() -> void:
 	material.shader = preload("res://street/street_surface.gdshader")
 	for map: String in ["tar_map", "tar_normal", "tar_arm", "stone_map", "stone_normal", "stone_arm", "lawn_map"]:
 		material.set_shader_parameter(map, Textures.map(STREET_PHOTOGRAPHS[map]))
+	if pothole:
+		material.set_shader_parameter(&"pit_map", _pit_picture())
+		material.set_shader_parameter(&"pit_size", Vector2(tuning.pothole_length, tuning.pothole_width) * PIT_MAP_REACH)
+		material.set_shader_parameter(&"pit_deep", tuning.pothole_depth)
+		material.set_shader_parameter(&"pit_layer", tuning.pothole_layer)
 	surface.set_material(material)
 	_mesh_instance.mesh = surface.commit()
 
@@ -303,8 +445,8 @@ func _section(fine: bool) -> Array[Vector2]:
 	]
 	var inner: Array[float] = [tuning.channel_offset, tuning.pan_width]
 	if fine:
-		var from: float = maxf(tuning.pothole_offset - tuning.pothole_width * 0.7, 0.02)
-		var to: float = tuning.pothole_offset + tuning.pothole_width * 0.7
+		var from: float = maxf(tuning.pothole_offset - tuning.pothole_width * 0.5 * PIT_REACH, 0.02)
+		var to: float = tuning.pothole_offset + tuning.pothole_width * 0.5 * PIT_REACH
 		var steps: int = maxi(int(ceilf((to - from) / PIT_GRAIN)), 1)
 		for step: int in steps + 1:
 			inner.append(lerpf(from, to, float(step) / float(steps)))
@@ -377,43 +519,48 @@ func _slab_joints() -> PackedFloat32Array:
 	for extra: float in extras:
 		if extra > 0.0 and extra < length:
 			joints.append(extra)
-	# Fine slices through the pothole.
-	var pit_from: float = tuning.pothole_distance - tuning.pothole_length * 0.7
-	var pit_slices: int = int(ceilf(tuning.pothole_length * 1.4 / PIT_GRAIN))
-	for slice: int in pit_slices + 1:
-		var at: float = pit_from + float(slice) * PIT_GRAIN
-		if at > 0.0 and at < length:
-			joints.append(at)
+	# Fine slices through the pothole. It is longer than it is wide, so
+	# they can be a little further apart than the points across it.
+	var slice_length: float = PIT_GRAIN * 1.35
+	var pit_from: float = tuning.pothole_distance - tuning.pothole_length * 0.5 * PIT_REACH
+	var pit_to: float = tuning.pothole_distance + tuning.pothole_length * 0.5 * PIT_REACH
+	if pothole:
+		var pit_slices: int = int(ceilf((pit_to - pit_from) / slice_length))
+		for slice: int in pit_slices + 1:
+			var at: float = pit_from + float(slice) * slice_length
+			if at > 0.0 and at < length:
+				joints.append(at)
 	joints.sort()
 	var result: PackedFloat32Array = PackedFloat32Array()
 	for joint: float in joints:
 		# Skip joints that would make a sliver of a slab.
-		if result.is_empty() or joint - result[result.size() - 1] > 0.04:
+		var sliver: float = slice_length * 0.6 if pothole and joint > pit_from and joint <= pit_to + 0.001 else 0.04
+		if result.is_empty() or joint - result[result.size() - 1] > sliver:
 			result.append(joint)
 	result[result.size() - 1] = length
 	return result
 
 
-## Adds one flat-shaded triangle. Corners are given clockwise seen from above,
-## which is the way Godot's front faces wind.
-func _add_triangle(surface: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, color: Color) -> void:
-	var normal: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
-	color.a = 1.0
-	for point: Vector3 in [p0, p1, p2]:
-		surface.set_color(color)
-		surface.set_normal(normal)
-		surface.add_vertex(point)
-
-
 ## Adds one smooth-shaded triangle, each corner with its own normal.
+## [param places] says where each corner is from the middle of the pothole,
+## in metres along and across. Left out, the corner is nowhere near it.
 func _add_smooth_triangle(
-	surface: SurfaceTool, points: Array[Vector3], normals: Array[Vector3], color: Color
+	surface: SurfaceTool, points: Array[Vector3], normals: Array[Vector3], color: Color, places: Array[Vector2] = []
 ) -> void:
 	color.a = 1.0
 	for corner: int in 3:
 		surface.set_color(color)
 		surface.set_normal(normals[corner].normalized())
+		surface.set_uv(places[corner] if not places.is_empty() else Vector2(1000.0, 1000.0))
 		surface.add_vertex(points[corner])
+
+
+## How the pothole leans the ground at a spot: what to add to a normal that points up.
+func _pit_lean(distance: float, offset: float, along: Vector3, across: Vector3) -> Vector3:
+	var reach: float = 0.007
+	var down_along: float = (pit_depth(distance + reach, offset) - pit_depth(distance - reach, offset)) / (reach * 2.0)
+	var down_across: float = (pit_depth(distance, offset + reach) - pit_depth(distance, offset - reach)) / (reach * 2.0)
+	return along * down_along + across * down_across
 
 
 ## A lumpy lawn running along the back of a sidewalk. Scenery only.
