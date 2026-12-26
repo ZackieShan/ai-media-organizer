@@ -27,7 +27,9 @@ const COLORS: Array[Color] = [
 	Color(0.62, 0.36, 0.08), Color(0.55, 0.18, 0.07), Color(0.7, 0.55, 0.1), Color(0.4, 0.26, 0.1), Color(0.35, 0.42, 0.12),
 ]
 ## A lying leaf asks the wind what it is doing once in this many frames.
-const STRIDE: int = 6
+const STRIDE: int = 8
+## The least lift of a lying leaf's edge worth drawing, in radians: about half a degree.
+const SEEN: float = 0.01
 ## How much of the wind's full push a tumbling leaf feels, turning over and over as it goes.
 const TUMBLING: float = 0.6
 ## How much of it a leaf lying flat feels, on its curled edge.
@@ -74,6 +76,8 @@ var _from: PackedVector3Array = PackedVector3Array()
 var _gone: PackedFloat32Array = PackedFloat32Array()
 ## Where on the boat each leaf that is aboard is lying.
 var _berth: PackedVector3Array = PackedVector3Array()
+## 1 for a lying leaf that was drawn with its edge lifted, and so has to be laid flat again when the air drops.
+var _stirring: PackedByteArray = PackedByteArray()
 var _shown: MultiMesh = null
 var _frame: int = 0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -96,6 +100,7 @@ func _ready() -> void:
 	_pressure.resize(_count)
 	_gone.resize(_count)
 	_state.resize(_count)
+	_stirring.resize(_count)
 	_course.resize(_count)
 	_speed.resize(_count)
 	_from.resize(_count)
@@ -114,7 +119,7 @@ func _ready() -> void:
 	var middle: float = street.length * 0.5
 	for index: int in _count:
 		# Dead leaves on wet ground are dull things.
-		_shown.set_instance_color(index, (COLORS[index % COLORS.size()] * _random.randf_range(0.4, 0.65)).srgb_to_linear())
+		_shown.set_instance_color(index, (COLORS[index % COLORS.size()] * _random.randf_range(0.45, 0.7)).srgb_to_linear())
 		_size[index] = _random.randf_range(0.7, 1.3)
 		_lay(index, middle + _random.randf_range(-1.0, 1.0) * tuning.road_leaf_range)
 		_show(index)
@@ -144,8 +149,13 @@ func _process(delta: float) -> void:
 						# Left behind: another one is lying further on.
 						_lay(index, middle + signf(middle - _course[index].x) * tuning.road_leaf_range * _random.randf_range(0.7, 1.0))
 					_feel(index)
-				if _pressure[index] > 0.02:
+				# Only a leaf whose edge is lifting enough to see has to be drawn again.
+				if _pressure[index] * tuning.leaf_edge_give * _limp(index) > SEEN:
 					_beat[index] += TAU * tuning.flutter_beat * sqrt(2.0 * _pressure[index] / tuning.air_density) / _long(index) * delta
+					_stirring[index] = 1
+					_show(index)
+				elif _stirring[index] == 1:
+					_stirring[index] = 0
 					_show(index)
 			State.FLYING:
 				moving += 1
@@ -408,7 +418,7 @@ func _show(index: int) -> void:
 			# The edge the wind meets first lifts and shakes.
 			var lift: float = minf(_pressure[index] * tuning.leaf_edge_give * _limp(index), tuning.leaf_edge_most)
 			lift *= 0.55 + 0.45 * sin(_beat[index])
-			if lift > 0.001 and _from[index] != Vector3.ZERO:
+			if lift > SEEN * 0.1 and _from[index] != Vector3.ZERO:
 				tremble = maxf(tremble, lift)
 				var hinge: Vector3 = _from[index].cross(Vector3.UP).normalized()
 				turned = Basis(hinge, lift) * turned
@@ -466,13 +476,21 @@ func _limp(index: int) -> float:
 
 ## One leaf lying flat, stalk to the back, cupped side up.
 func _leaf_mesh() -> ArrayMesh:
-	var long: float = tuning.wind_leaf_size
-	var standing: ArrayMesh = PartLook.leaf_mesh(long * 0.36, long, long * 0.1)
-	var laid: SurfaceTool = SurfaceTool.new()
-	laid.append_from(standing, 0, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
+	var made: ArrayMesh = leaf_shape(tuning.wind_leaf_size)
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.vertex_color_use_as_albedo = true
 	look.cull_mode = BaseMaterial3D.CULL_DISABLED
 	look.roughness = 0.85
-	laid.set_material(look)
+	made.surface_set_material(0, look)
+	return made
+
+
+## The shape of a small fallen leaf this long, lying flat, or standing on
+## its stalk for the ones the wind carries. It has no material yet.
+static func leaf_shape(long: float, standing: bool = false) -> ArrayMesh:
+	var grown: ArrayMesh = PartLook.leaf_mesh(long * 0.36, long, long * 0.1)
+	if standing:
+		return grown
+	var laid: SurfaceTool = SurfaceTool.new()
+	laid.append_from(grown, 0, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
 	return laid.commit()

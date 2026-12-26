@@ -1019,6 +1019,9 @@ extends Resource
 @export_range(0.0, 0.6, 0.01, "suffix:rad") var leaf_curl: float = 0.22
 ## How much of that curl is left when the leaf is soaked through and limp.
 @export_range(0.0, 1.0, 0.01) var leaf_curl_soaked: float = 0.15
+## How fast a downpour soaks a leaf or a feather lying out in it, as a
+## share a second. In a drizzle it is that much slower. Foil does not soak.
+@export_range(0.0, 0.5, 0.005) var leaf_rain_soak: float = 0.03
 ## The air breaks away from an edge in beats: so many for each length of
 ## the plate that the wind blows past it (about 0.2 for a flat plate). At
 ## 2 m/s a 10 cm leaf trembles four times a second.
@@ -1048,7 +1051,7 @@ extends Resource
 
 @export_subgroup("Leaves on the road")
 ## How many dead leaves lie about on the road and the sidewalk.
-@export_range(0, 400, 1) var road_leaves: int = 90
+@export_range(0, 400, 1) var road_leaves: int = 70
 ## How far up and down the street from where the camera looks they are kept.
 @export_range(1.0, 30.0, 0.5, "suffix:m") var road_leaf_range: float = 7.0
 ## Weight of one dry leaf, and how much heavier it is wet.
@@ -1079,7 +1082,7 @@ extends Resource
 @export_subgroup("Trees and grass")
 ## How far the top of a tree leans in a wind of 5 m/s at head height. It
 ## goes with the square of the wind: a 10 m/s gust leans it four times as far.
-@export_range(0.0, 1.0, 0.005, "suffix:m") var sway_tree_lean: float = 0.12
+@export_range(0.0, 1.0, 0.005, "suffix:m") var sway_tree_lean: float = 0.08
 ## How many times a second it rocks.
 @export_range(0.05, 5.0, 0.05, "suffix:Hz") var sway_tree_rate: float = 0.45
 ## How far each leaf shivers for each metre a second of wind.

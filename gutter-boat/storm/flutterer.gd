@@ -15,7 +15,10 @@ extends RefCounted
 ## beats, faster the harder it blows, so the push swells and slackens and
 ## the plate trembles, rocks and twists. Water holds on to whatever lies
 ## on it by its skin, and a soaked leaf is limp and heavy, so wet things
-## stay put in a wind that sends dry ones flying. Off the water the same
+## stay put in a wind that sends dry ones flying. Rain soaks a leaf where
+## it lies, so by the time a storm is at its worst the old leaves are
+## stuck down, and it is the fresh ones off the tree, and the crisp
+## packets, which no rain can wet, that fly. Off the water the same
 ## push is what makes a leaf see-saw down and not drop like a stone.
 
 ## How long the plate is, front to back (the body's Z), and how wide (its X).
@@ -57,6 +60,9 @@ func step(body: FloatingBody, delta: float) -> void:
 	var tuning: Tuning = body.tuning
 	var turned: Basis = body.global_basis
 	var normal: Vector3 = turned.y
+	# Rain wets what can soak, wherever it lies: a leaf that has been out in a downpour is sodden.
+	if body.material.soak_rate > 0.0 and body.sogginess < 1.0:
+		body.sogginess = minf(body.sogginess + tuning.leaf_rain_soak * Storm.now * delta, 1.0)
 	var limp: float = lerpf(1.0, tuning.leaf_curl_soaked, body.sogginess)
 	# The wind is taken where the plate's curled edge stands up into it.
 	var stands: float = maxf(length * curl * tuning.leaf_curl * limp * 0.5, 0.004)
