@@ -39,7 +39,8 @@ The game follows the "Mall World" shared dream in the order people tell it:
     lamp. The furniture is photographed, and the two adults in the room are the
     only people in the dream with faces: a friendly teacher in a pink cardigan
     behind the desk, and a man in a black suit from the government, who sits
-    by the wall and says nothing. You see it from the
+    by the wall and says nothing. The teacher's lines are spoken aloud, and it is
+    her voice on the school loudspeaker that calls you in. You see it from the
     height of a third grader: the desk top is at your chest and the adults
     look down at you. You sit down and
     are given a paper cup of something pink that tastes of bubblegum (the same
@@ -209,6 +210,7 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/audio.gd` | room tone, footsteps, voices |
 | `native/mirror.gd`, `native/view.gd` | the water mirror and the doorway camera |
 | `native/signs.gd` | the signs you cannot read |
+| `tools/make_voices.py` | makes the teacher's spoken lines, `assets/audio/voice_*.wav`, from the recordings in `tools/voice_src/` (needs ffmpeg, numpy) |
 | `tools/make_audio.py` | makes the synthesised sounds in `assets/audio/synth_*.wav` (`python3 tools/make_audio.py`, needs numpy) |
 | `blender/fixtures.py` | lists every lamp in the build as `assets/lights.json` |
 
@@ -238,6 +240,8 @@ mixes the sound.
   panelling are its scans too; its furniture (`assets/models/`: the steel desk, chairs,
   shelves, desk lamp, television, cassette player and the rest) is its 3-D models, used
   as they are; and the two adults' clothes are its cloth scans (`assets/people/fabric/`).
+- **Layer** (layer.ai): the teacher's voice is generated speech, made with its text-to-speech
+  tool (an ElevenLabs library voice), then trimmed and treated by `tools/make_voices.py`.
 - **Tripo** (tripo3d.ai): the teacher and the government man in the office were generated
   and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed

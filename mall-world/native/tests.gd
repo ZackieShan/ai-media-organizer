@@ -488,14 +488,14 @@ func update(dt: float) -> Dictionary:
 		"sit":
 			if t > 1.6 and sub == "start":
 				sub = "said"
-				g.voice("\u201cthere you are.\u201d", 2.6)
+				g.voice("\u201cthere you are.\u201d", 2.6, "voice_there")
 			if t > 4.6:
 				go("drink")
 		"drink":
 			if sub == "start":
 				sub = "ask"
 				look = LOOK_DESK
-				g.voice("\u201cdrink this first.\u201d", 3.0)
+				g.voice("\u201cdrink this first.\u201d", 3.0, "voice_drink")
 				g.say("a paper cup. whatever is in it is pink.", 5.0)
 				g.ui.form("Step 1 of 4", "Drink it.", [["Drink", null]], 1, true)
 			elif sub == "drunk":
@@ -511,7 +511,7 @@ func update(dt: float) -> Dictionary:
 				score["tones"] = 0
 				score["ghosts"] = 0
 				score["early"] = 0
-				g.voice("\u201cput these on. tell me which ear.\u201d", 3.6)
+				g.voice("\u201cput these on. tell me which ear.\u201d", 3.6, "voice_phones")
 			elif sub == "on" and t > 2.2:
 				phones.visible = false
 				look = LOOK_DESK
@@ -532,14 +532,14 @@ func update(dt: float) -> Dictionary:
 				if sub_t > 0.8 and not phones.visible:
 					phones.visible = true
 					look = LOOK_FACE
-					g.voice("\u201cgood.\u201d", 2.2)
+					g.voice("\u201cgood.\u201d", 2.2, "voice_good")
 				if sub_t > 3.6:
 					go("cards")
 		"cards":
 			if sub == "start":
 				sub = "intro"
 				score["cards"] = 0
-				g.voice("\u201ci am looking at a card. tell me what is on it.\u201d", 4.6)
+				g.voice("\u201ci am looking at a card. tell me what is on it.\u201d", 4.6, "voice_card")
 			elif sub == "intro" and sub_t > 3.0:
 				look = LOOK_DESK
 				var b: Array = []
@@ -580,7 +580,7 @@ func update(dt: float) -> Dictionary:
 				sub = "intro"
 				score["lights"] = 0
 				look = LOOK_FACE
-				g.voice("\u201cwatch the lights. then show me.\u201d", 3.8)
+				g.voice("\u201cwatch the lights. then show me.\u201d", 3.8, "voice_lights")
 			elif sub == "intro":
 				board.visible = sub_t > 1.2
 				board.position = Vector3(lerpf(-0.42, -0.04, st.smooth(1.2, 2.2, sub_t)), 0.004, 0.0)
@@ -616,10 +616,10 @@ func update(dt: float) -> Dictionary:
 			board.visible = t < 0.9
 			if sub == "start" and t > 1.0:
 				sub = "a"
-				g.voice("\u201cthat\u2019s all for today.\u201d", 3.0)
+				g.voice("\u201cthat\u2019s all for today.\u201d", 3.0, "voice_all")
 			elif sub == "a" and t > 4.6:
 				sub = "b"
-				g.voice("\u201cyou did very well. you always do.\u201d", 4.0)
+				g.voice("\u201cyou did very well. you always do.\u201d", 4.0, "voice_well")
 			elif sub == "b" and t > 9.0:
 				g.say("you can go.", 4.0)
 				g.lock_move = false
@@ -637,7 +637,7 @@ func update(dt: float) -> Dictionary:
 			g.set_grade({ "exposure": maxf(1.7, 3.0 - 0.1 * t), "sat": maxf(0.25, 1.0 - 0.07 * t), "warp": 0.04 + 0.01 * t })
 			if sub == "start" and t > 2.4:
 				sub = "a"
-				g.voice("\u201clet\u2019s begin again.\u201d", 4.5)
+				g.voice("\u201clet\u2019s begin again.\u201d", 4.5, "voice_again")
 			elif sub == "a" and t > 4.2:
 				sub = "b"
 				g.say("this was never a dream.", 4.2)

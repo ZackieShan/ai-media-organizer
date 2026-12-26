@@ -1406,7 +1406,7 @@ func school_update(dt: float, t: float, _moved: float) -> void:
 	# the loudspeaker, and the door between the lockers that was never there
 	if SC.t > 11.0 and g.say_once("sch_pa", "the loudspeaker in the ceiling clicks on.", 3.5):
 		g.audio.play("synth_ding", 0.3, 0.6)
-		g.after(1.6, func(): g.voice("\u201c\u2026to the office, please.\u201d", 4.0))
+		g.after(1.6, func(): g.voice("\u201c\u2026to the office, please.\u201d", 4.0, "voice_office", 1.0))
 		g.after(5.5, func(): g.say("it said your name first. you did not hear it, but it was yours.", 5.5))
 	var od: Array = s.office_door
 	var near_door: bool = dist(p.x, p.z, od[0], od[2]) < 1.5

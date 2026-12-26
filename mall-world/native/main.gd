@@ -228,9 +228,11 @@ func _update_messages(t: float) -> void:
 
 
 ## Something said out loud by someone in the dream: sits higher, in quotes.
-func voice(text: String, hold := 2.6) -> void:
+func voice(text: String, hold := 2.6, sound := "", vol := 0.7) -> void:
 	ui.voice(text)
 	_voice_until = time + hold
+	if sound != "":
+		audio.play(sound, vol)                     # the teacher's lines are spoken (assets/audio/voice_*.wav)
 
 
 ## A thing you can do: shown as a small button, done with E, Enter or a click.
