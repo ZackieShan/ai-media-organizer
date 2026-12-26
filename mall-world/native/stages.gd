@@ -3,12 +3,13 @@ extends RefCounted
 ##
 ##   mall -> ride (the glass lift) -> hall (the hall that does not end, the escalator)
 ##   -> upper (windows on the sea, cinema, department store, break room, staff hallway)
-##   -> bath (the toilets) -> hosp (hospital corridor, airport) -> beach (trolley) -> school
+##   -> bath (the toilets) -> hosp (hospital corridor, airport) -> beach (trolley) -> school (the tests: tests.gd)
 
 const SHORE_Y := -600.0                         # see blender/zones_b.py
 const MALL := ["cw", "ce", "shops_w", "shops_e", "arcade", "court", "food"]
 const UPPER := ["up_lobby", "cinema", "dept", "breakroom", "staffhall"]
 const SHORE := ["sea", "beach", "trolley", "school", "classroom"]
+const Tests := preload("res://native/tests.gd")
 
 class Door:
 	var node: Node3D
@@ -28,6 +29,7 @@ var g                                           # the game (main.gd)
 var w: World
 var data: Dictionary
 var defs := {}
+var tests                                       # the tests at the end (tests.gd)
 var doors := {}
 
 # the lift
@@ -1386,8 +1388,9 @@ func school_enter(o: Dictionary) -> void:
 	else:
 		show("trolley", tro.state != "gone" and tro.state != "away")
 	p.y = data.school.floor
-	SC = { "t": 0.0, "end": 0.0, "out": false }
+	SC = { "t": 0.0 }
 	g.say("inside, it is your elementary school.", 5.5)
+	tests.enter(o)
 
 
 func school_update(dt: float, t: float, _moved: float) -> void:
@@ -1399,21 +1402,9 @@ func school_update(dt: float, t: float, _moved: float) -> void:
 	if SC.t > 7.0: g.say_once("sch2", "you know which coat hook was yours.", 5.0)
 	var in_class: bool = g.in_rect(s["class"], p.x, p.z)
 	if in_class: g.say_once("sch3", "your classroom. your desk is where you left it.", 5.5)
-	var d := dist(p.x, p.z, s.desk[0], s.desk[2])
-	if in_class and d < 1.5 and SC.end == 0.0:
-		SC.end = 0.001
-		g.lock_move = true
-		g.clear_messages()
-		g.say("this was never a dream.", 4.2)
-		g.say("it is a memory.", 5.0)
-	if SC.end > 0.0:
-		SC.end += dt
-		g.set_grade({ "exposure": 1.05 + SC.end * 0.22, "bloom": 0.75 + SC.end * 0.12, "sat": maxf(0.3, 0.82 - SC.end * 0.05) })
-		if SC.end > 7.5 and not SC.out:
-			SC.out = true
-			g.fade(1.0, Color.WHITE, 3200)
-			g.after(3.4, g.end_dream)
-	g.audio.mix({ "indoor": 0.15, "muzak": 0.0, "ocean": 0.08 if in_class else 0.2, "tones": 0.5 if SC.end > 0.0 else 0.2, "hum": 0.3, "air": 0.0, "radio": 0.0, "clock": 0.7, "arcade": 0.0, "party": 0.0 })
+	var m := { "indoor": 0.15, "muzak": 0.0, "ocean": 0.08 if in_class else 0.2, "tones": 0.2, "hum": 0.3, "air": 0.0, "radio": 0.0, "clock": 0.7, "arcade": 0.0, "party": 0.0 }
+	m.merge(tests.update(dt), true)
+	g.audio.mix(m)
 
 
 # ------------------------------------------------------------------------------------------- set-up
@@ -1466,6 +1457,7 @@ func init() -> void:
 	init_bath()
 	init_hosp()
 	init_shore()
+	tests = Tests.new(g, self)
 
 
 func always(_dt: float, _t: float) -> void:
@@ -1499,6 +1491,7 @@ func reset() -> void:
 	for m in movie:
 		m.set_shader_parameter("use_tex", false)
 	mem_next = 0
+	tests.reset()
 
 
 ## Keep what you are looking at now: the cinema shows these back to you.
@@ -1535,6 +1528,8 @@ func debug(what: String) -> void:
 		"block": U["block"] = true
 		"remember": remember()
 		"trolley": BE["now"] = true
+		"sit": tests.sit()
+		"t_drink", "t_tones", "t_cards", "t_lights", "t_done", "t_loop", "t_auto": tests.jump(what.substr(2))
 		"stall":
 			# open the nearest stall door that has one, and stand in front of it
 			if not stalls_live.is_empty():

@@ -9,6 +9,7 @@ signal resume_pressed
 signal quit_pressed
 signal use_pressed
 signal quality_picked(level: String)
+signal form_picked(index: int)
 
 const FACE := Color("c0c0c0")
 const HI := Color("ffffff")
@@ -37,6 +38,14 @@ var _endstat: Label
 var _styles := {}
 var _blink := 0.0
 var _quality: HBoxContainer
+var _form: Control
+var _form_box: VBoxContainer
+var _form_title: Label
+var _form_text: Label
+var _form_note: Label
+var _form_grid: GridContainer
+var _form_buttons: Array[Button] = []
+var _form_lit := -1
 
 
 func _ready() -> void:
@@ -85,6 +94,7 @@ func _ready() -> void:
 	_prompt.pressed.connect(func() -> void: use_pressed.emit())
 	add_child(_prompt)
 
+	_build_form()
 	_pause = _layer(Color(0, 0, 0, 0.35))
 	_build_pause()
 	_pause.visible = false
@@ -462,12 +472,122 @@ func _build_pause() -> void:
 
 
 func _build_end() -> void:
-	var again := _button("Dream again")
+	var again := _button("Begin again")
 	again.pressed.connect(func() -> void: again_pressed.emit())
 	var quit := _button("Wake up")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	var labels := _dialog(_end, [["It was never a dream.", 13, Color.BLACK, true], ["It is something you remember.", 13, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit])
+	var labels := _dialog(_end, [["\u201cLet\u2019s begin again.\u201d", 13, Color.BLACK, true], ["It was never a dream. It is something you remember.", 12, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit])
 	_endstat = labels[2]
+
+
+# ------------------------------------------------------------------------------------- the test form
+## The answer form for the tests at the end: a small window to the right of what you are looking at.
+func _build_form() -> void:
+	_form = Control.new()
+	_form.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_form.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_form)
+	var centre := CenterContainer.new()
+	centre.name = "centre"
+	centre.anchor_left = 0.62
+	centre.anchor_right = 0.98
+	centre.anchor_top = 0.18
+	centre.anchor_bottom = 0.9
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_form.add_child(centre)
+	var v := _window(_form, "Step", 300, ["×"])
+	_form_title = v.get_child(0).get_child(0).get_child(0)
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 14)
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_theme_constant_override("margin_top", 12)
+	m.add_theme_constant_override("margin_bottom", 10)
+	v.add_child(m)
+	_form_box = VBoxContainer.new()
+	_form_box.add_theme_constant_override("separation", 8)
+	m.add_child(_form_box)
+	_form_text = _label("", 13)
+	_form_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_form_box.add_child(_form_text)
+	_form_grid = GridContainer.new()
+	_form_grid.add_theme_constant_override("h_separation", 6)
+	_form_grid.add_theme_constant_override("v_separation", 6)
+	_form_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_form_box.add_child(_form_grid)
+	_form_note = _label("", 11, Color("444444"))
+	_form_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_form_box.add_child(_form_note)
+	_form.visible = false
+
+
+## Show the form. `buttons` is a list of [words, picture or null]; picking one sends form_picked with its place.
+func form(title: String, text: String, buttons: Array, columns: int, focus: bool) -> void:
+	_form_title.text = title
+	_form_text.text = text
+	_form_note.text = ""
+	_form_lit = -1
+	for b in _form_buttons:
+		_form_grid.remove_child(b)
+		b.queue_free()
+	_form_buttons.clear()
+	_form_grid.columns = maxi(1, columns)
+	var dotted := StyleBoxFlat.new()
+	dotted.bg_color = Color(0, 0, 0, 0)
+	dotted.border_color = Color.BLACK
+	dotted.set_border_width_all(1)
+	dotted.set_expand_margin_all(-4.0)
+	for i in buttons.size():
+		var b := _button(buttons[i][0], 13)
+		if buttons[i][1] != null:
+			b.icon = buttons[i][1]
+			b.expand_icon = false
+			b.custom_minimum_size = Vector2(56, 60)
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_theme_stylebox_override("normal", _pad(_bevel("raised"), 4, 4, 4, 4))
+			b.add_theme_stylebox_override("hover", _pad(_bevel("raised"), 4, 4, 4, 4))
+			b.add_theme_stylebox_override("disabled", _pad(_bevel("raised"), 4, 4, 4, 4))
+			b.add_theme_stylebox_override("pressed", _pad(_bevel("pressed"), 5, 5, 3, 3))
+		elif columns == 3:
+			b.custom_minimum_size = Vector2(52, 46)
+		if focus:
+			b.add_theme_stylebox_override("focus", dotted)
+		else:
+			b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void: form_picked.emit(i))
+		_form_grid.add_child(b)
+		_form_buttons.append(b)
+	_form.visible = true
+	_form.modulate.a = 1.0
+	if focus and not _form_buttons.is_empty():
+		_form_buttons[0].grab_focus.call_deferred()
+
+
+func form_text(text: String) -> void:
+	_form_text.text = text
+
+
+func form_note(text: String) -> void:
+	_form_note.text = text
+
+
+func form_enable(on: bool) -> void:
+	for b in _form_buttons:
+		b.disabled = not on
+
+
+## Light one of the form's buttons, as the lamp on the desk is lit (-1: none).
+func form_light(index: int) -> void:
+	if _form_lit >= 0 and _form_lit < _form_buttons.size():
+		_form_buttons[_form_lit].modulate = Color.WHITE
+	_form_lit = index
+	if index >= 0 and index < _form_buttons.size():
+		_form_buttons[index].modulate = Color(1.0, 0.78, 0.25)
+
+
+func form_hide() -> void:
+	if _form != null:
+		_form.visible = false
+	_form_lit = -1
 
 
 ## The row of links that sets how hard the graphics card is worked.

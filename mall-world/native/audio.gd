@@ -33,6 +33,7 @@ var _pool: Array[AudioStreamPlayer] = []
 var _bus := -1
 var _room := -1
 var _reverb: AudioEffectReverb
+var _tone: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -178,6 +179,31 @@ func step(surface: String) -> void:
 		play("synth_step_sand_%d" % (randi() % 4), 1.0, randf_range(0.9, 1.1))
 	else:
 		play("synth_step_tile_%d" % (randi() % 5), 1.0, randf_range(0.94, 1.06))
+
+
+## Two short beeps in one ear, as an audiometer gives them (the hearing test). pan: -1 left, +1 right.
+func tone(hz: float, pan: float, vol: float) -> void:
+	if _tone == null:
+		_tone = AudioStreamPlayer.new()
+		_tone.bus = "Dream"                      # dry: it is inside the headphones
+		add_child(_tone)
+	var rate := 22050
+	var n := int(0.85 * rate)
+	var bytes := PackedByteArray()
+	bytes.resize(n * 4)
+	var at := 0 if pan < 0.0 else 2
+	for i in n:
+		var sec := float(i) / rate
+		var beep := fmod(sec, 0.45)
+		var env := clampf(minf(beep, 0.36 - beep) / 0.03, 0.0, 1.0)
+		bytes.encode_s16(i * 4 + at, int(sin(TAU * hz * sec) * env * vol * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.stereo = true
+	w.mix_rate = rate
+	w.data = bytes
+	_tone.stream = w
+	_tone.play()
 
 
 func thud() -> void:

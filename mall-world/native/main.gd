@@ -63,6 +63,7 @@ var time := 0.0
 var started_at := 0.0
 var lock_move := false
 var lock_look := false
+var free_mouse := false              # the pointer is loose (the tests): a click answers a form, it does not look around
 var paused := false
 var player := Player.new()
 var fx := CamFx.new()
@@ -379,11 +380,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and mode == "play" and not paused and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look += ev.relative
 	elif ev is InputEventMouseButton and ev.pressed and mode == "play" and not paused:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if free_mouse:
+			pass
+		elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			do_use()
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		if mode == "play" and not paused and stages.tests.key(ev.physical_keycode):
+			return
 		match ev.physical_keycode:
 			KEY_ESCAPE:
 				if mode == "play":
@@ -395,7 +400,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				var w := get_window()
 				w.mode = Window.MODE_WINDOWED if w.mode != Window.MODE_WINDOWED else Window.MODE_EXCLUSIVE_FULLSCREEN
 	elif ev is InputEventJoypadButton and ev.pressed:
-		if ev.button_index == JOY_BUTTON_A and mode == "play" and not paused:
+		if mode == "play" and not paused and stages.tests.pad(ev.button_index):
+			pass
+		elif ev.button_index == JOY_BUTTON_A and mode == "play" and not paused:
 			do_use()
 		elif ev.button_index == JOY_BUTTON_START and mode == "play":
 			set_paused(not paused)
@@ -407,8 +414,15 @@ func set_paused(on: bool) -> void:
 	paused = on
 	ui.show_pause(on)
 	get_tree().paused = on
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or free_mouse else Input.MOUSE_MODE_CAPTURED
 	audio.hush(on)
+
+
+## Let the pointer loose to answer a form, or take it back to look around with.
+func set_free_mouse(on: bool) -> void:
+	free_mouse = on
+	if mode == "play" and not paused:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 
 func _notification(what: int) -> void:
@@ -489,6 +503,8 @@ func go_stage(sname: String, opts := {}) -> void:
 	dyn_colliders.clear()
 	lock_move = false
 	lock_look = false
+	if free_mouse:
+		set_free_mouse(false)
 	fx.roll = 0.0
 	fx.lift = 0.0
 	fx.shake = 0.0
@@ -561,7 +577,8 @@ func end_dream() -> void:
 		return
 	mode = "end"
 	var mins := maxi(1, roundi((Time.get_ticks_msec() - started_at) / 60000.0))
-	ui.show_end(true, "%d minute%s asleep" % [mins, "" if mins == 1 else "s"])
+	var marks: String = stages.tests.result_line()
+	ui.show_end(true, "%d minute%s asleep%s" % [mins, "" if mins == 1 else "s", "" if marks == "" else " · " + marks])
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	audio.fade_out()
 
@@ -681,7 +698,7 @@ func _run_shots() -> void:
 		test_move = Vector2(wk[0], wk[1])
 		var until := time + float(st.get("wait", wait))
 		var n := 0
-		while (time < until and not paused) or n < int(st.get("frames", args.get("frames", "3"))):
+		while (time < until and not paused and mode != st.get("until", "")) or n < int(st.get("frames", args.get("frames", "3"))):
 			await get_tree().process_frame
 			n += 1
 		await RenderingServer.frame_post_draw

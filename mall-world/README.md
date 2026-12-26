@@ -29,6 +29,16 @@ The game follows the "Mall World" shared dream in the order people tell it:
    with nobody at the controls, a hotel with a party on the top floor.
 10. **The trolley.** Everyone on board applauds. It takes you round the building
     to a door you have not tried.
+11. **Your elementary school, and the tests.** Somebody has been waiting at your
+    desk. You sit down and are given a paper cup of something pink that tastes
+    of bubblegum (the same cup is on the family's table in the food court),
+    then three tests: **hearing** (headphones: which ear was the tone in? They
+    get quieter, and the last two are never played), **cards** (say what is on
+    a card you cannot see; the last one is blank), and **lights** (watch a
+    board of nine lamps and repeat the order). Nobody tells you how you did.
+12. **The proctor.** You are told you can go. The door out opens onto the same
+    classroom, the cup is full again, and you hear "let's begin again."
+    The end screen is the only place your marks are shown.
 
 The people have no faces. Captions are short and in the game's own words.
 
@@ -68,6 +78,17 @@ reflections, the heaviest ambient occlusion and indirect light settings, an
 Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school>`
 (start somewhere else), `--quality=<ultra|high|medium|low>`, `--scale=0.75`
 (render the 3-D view at a fraction of the window), `--auto` (skip the title).
+
+Skips for development, each with its `--stage`: `--o.escalator=1` (hall: start
+at the escalator), `--o.at=dept|cinema|hall` (upper), `--o.exit=1` (bath: the
+first stall door opens), `--o.at=airport` (hosp), `--o.trolley=1` (beach: the
+trolley comes at once), `--o.test=drink|tones|cards|lights|done|loop` (school:
+start seated at that test).
+
+The tests are answered with the mouse on a small form, or from the keyboard:
+E for the drink, A / D or the arrow keys for an ear, 1 to 5 for a card, 1 to 9
+for a lamp. A gamepad uses the shoulder buttons for the ears and the d-pad and
+A for the rest.
 
 To make a stand-alone program, use Godot's *Project > Export* (it downloads the
 export templates the first time).
@@ -153,6 +174,7 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/main.gd` | the game: player, camera, grade, stages, picture quality |
 | `native/world.gd` | loads `mall.glb`, the lightmaps, lamps and probes; makes the materials |
 | `native/stages.gd` | the dream itself: one stage per place, in order |
+| `native/tests.gd` | the tests at the end: the drink, hearing, cards, lights, the proctor |
 | `native/people.gd` | the people |
 | `native/ui.gd` | the title screen, menus and captions, in system fonts |
 | `native/audio.gd` | room tone, footsteps, voices |
