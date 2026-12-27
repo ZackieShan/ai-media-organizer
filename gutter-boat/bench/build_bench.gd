@@ -227,12 +227,12 @@ func show_pages(fresh: int) -> void:
 		_book_button.caption = "New page" if fresh > 0 else "Paper folds"
 
 
-func show_gutter(gutter: Gutter, index: int, open_count: int) -> void:
+func show_gutter(gutter: Gutter, index: int, count: int) -> void:
 	if gutter == null:
 		_canvas.where = ""
 	else:
-		_canvas.where = "Gutter %d of %d: %s" % [index + 1, open_count, gutter.display_name]
-		if index >= open_count:
+		_canvas.where = "Gutter %d of %d: %s" % [index + 1, count, gutter.display_name]
+		if index >= count:
 			_canvas.where = gutter.display_name
 	_canvas.queue_redraw()
 

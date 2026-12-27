@@ -42,6 +42,8 @@ const CHOICES: Array[Dictionary] = [
 	{&"id": &"where", &"label": "Where", &"options": ["Street", "Alley", "Park", "Hill", "After dark"], &"tint": 4},
 	{&"id": &"rain", &"label": "Rain", &"options": ["Light", "Heavy", "Wild"], &"tint": 3},
 ]
+## The club gutter each of the "Where" options takes its look from, by id.
+const LOOKS: Array[StringName] = [&"home", &"alley", &"park", &"hill", &"low"]
 const EXTRAS: Array[Array] = [[&"cars", "Cars"], [&"frogs", "Frogs"], [&"junk", "Junk"]]
 const PAGE_MAX: float = 1200.0 * Style.U
 
@@ -207,7 +209,10 @@ func build() -> Gutter:
 	gutter.display_name = "My gutter"
 	gutter.path = path()
 	# The look of the place comes from one of the club's own gutters.
-	var like: Gutter = tuning.gutters[mini(choice[&"where"], tuning.gutters.size() - 1)]
+	var like: Gutter = tuning.gutters[0]
+	for one: Gutter in tuning.gutters:
+		if one.id == LOOKS[choice[&"where"]]:
+			like = one
 	for number: StringName in like.changes:
 		var name: String = String(number)
 		if not (name.ends_with("_distance") or name.ends_with("_distances")):

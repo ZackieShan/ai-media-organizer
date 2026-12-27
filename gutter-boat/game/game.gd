@@ -14,8 +14,14 @@ const PIECES: StringName = &"boat_pieces"
 ## Which gutter is being sailed, counting from 0. It outlasts the scene,
 ## which is loaded afresh for each gutter.
 static var gutter_index: int = 0
-## How many gutters are open to the kid so far.
-static var gutters_open: int = 1
+## What is said when a boat gets to the end, and in its report, for each way a gutter can end.
+const ENDINGS: Dictionary[String, Array] = {
+	"curb": ["Down the storm drain, and off to the creek.", "Your boat went down the storm drain."],
+	"grate": ["Through the broken grate, and off to the creek.", "Your boat dropped through the broken grate."],
+	"pipe": ["Into the pipe, and away under the lane.", "Your boat sailed away down the pipe."],
+}
+## The gutters open to the kid so far, by [member Gutter.id]. The first always is.
+static var opened: Dictionary[StringName, bool] = {}
 ## What a change of gutter carries over: the tuning with its own numbers
 ## put by, the boat on the bench, and what has gone from the pocket.
 static var _tuning_kept: Tuning = null
@@ -222,7 +228,7 @@ func show_title() -> void:
 		_hall.close()
 		_open_bench()
 	keep_player()
-	_title.open(gutter_index, mini(gutters_open, tuning.gutters.size()))
+	_title.open(gutter_index, opened)
 
 
 ## Sets the game up as a player left it: their pocket, the boat on their
@@ -230,8 +236,15 @@ func show_title() -> void:
 ## like the pages. The boat goes on the mat when the scene is next ready.
 func _take_player(player: Profile) -> void:
 	Pocket.take_from(player, tuning)
-	gutters_open = clampi(player.gutters_open, 1, maxi(tuning.gutters.size(), 1))
-	gutter_index = mini(gutter_index, gutters_open - 1)
+	opened = player.opened.duplicate()
+	if not tuning.gutters.is_empty():
+		opened[tuning.gutters[0].id] = true
+	# Everything before the furthest one they know is open too, so that a
+	# gutter put into the middle of the list later is not shut to them.
+	for index: int in _furthest():
+		opened[tuning.gutters[index].id] = true
+	if gutter_index >= tuning.gutters.size() or not is_open(gutter_index):
+		gutter_index = _furthest()
 	own_gutter = null
 	# Whatever is on the mat now is the last player's, not theirs.
 	_mat_is_theirs = false
@@ -251,7 +264,7 @@ func keep_player() -> void:
 		return
 	Pocket.keep_in(player, tuning)
 	_keep_bench_boat(player)
-	player.gutters_open = gutters_open
+	player.opened = opened.duplicate()
 	player.dark = Style.dark
 	player.maker = GutterMaker.to_keep()
 	player.save()
@@ -293,7 +306,7 @@ func change_player(who: String) -> void:
 		return
 	_take_player(Profile.open(who))
 	keep_player()
-	gutter_index = gutters_open - 1
+	gutter_index = _furthest()
 	_title_seen = false
 	get_tree().reload_current_scene()
 
@@ -363,7 +376,7 @@ func gutter() -> Gutter:
 func go_to_gutter(index: int, sail_at_once: bool = false) -> void:
 	gutter_index = index
 	if index < tuning.gutters.size():
-		gutters_open = maxi(gutters_open, index + 1)
+		opened[tuning.gutters[index].id] = true
 	# A run in hand ends here. What is left of a boat off the bench goes
 	# back on the mat and its losses come out of the pocket, just as if the
 	# kid had walked back to the bench. A boat out of the hall of fame
@@ -391,10 +404,25 @@ func _on_gutter_made(made: Gutter) -> void:
 ## Goes to the gutter this many along from the one being sailed. Only
 ## gutters the kid has opened, unless told otherwise.
 func change_gutter(step: int, even_if_shut: bool = false) -> void:
-	var last: int = tuning.gutters.size() if even_if_shut else mini(gutters_open, tuning.gutters.size())
-	var to: int = clampi(mini(gutter_index, tuning.gutters.size() - 1) + step, 0, maxi(last - 1, 0))
-	if to != gutter_index:
-		go_to_gutter(to)
+	var to: int = mini(gutter_index, tuning.gutters.size() - 1) + step
+	while to >= 0 and to < tuning.gutters.size():
+		if even_if_shut or is_open(to):
+			go_to_gutter(to)
+			return
+		to += signi(step)
+
+
+## True if the kid has opened the gutter in this place in the list.
+func is_open(index: int) -> bool:
+	return index >= 0 and index < tuning.gutters.size() and opened.has(tuning.gutters[index].id)
+
+
+## The furthest gutter down the list that is open.
+func _furthest() -> int:
+	for index: int in range(tuning.gutters.size() - 1, 0, -1):
+		if is_open(index):
+			return index
+	return 0
 
 
 ## Turns the scene into the gutter being sailed: puts the tuning's own
@@ -405,12 +433,16 @@ func _become_gutter() -> void:
 		# The first time through: whoever played last is playing again.
 		# TITLE=0 in the environment plays as a passer-by nothing is kept for.
 		_take_player(Profile.passer_by() if OS.get_environment("TITLE") == "0" else Profile.start())
-		# GUTTER=2 in the environment starts on the
-		# second gutter, for the command line checks.
+		# GUTTER=2 in the environment starts on the second gutter,
+		# and GUTTER=creek on the one with that id, for the command line checks.
 		var asked: String = OS.get_environment("GUTTER")
 		if asked.is_valid_int():
 			gutter_index = clampi(asked.to_int() - 1, 0, maxi(tuning.gutters.size() - 1, 0))
-			gutters_open = maxi(gutters_open, gutter_index + 1)
+		for index: int in tuning.gutters.size():
+			if not asked.is_empty() and String(tuning.gutters[index].id) == asked:
+				gutter_index = index
+		if not tuning.gutters.is_empty():
+			opened[tuning.gutters[gutter_index].id] = true
 	_tuning_kept = tuning
 	for number: StringName in _own_numbers:
 		tuning.set(number, _own_numbers[number])
@@ -432,6 +464,12 @@ func _become_gutter() -> void:
 		if row != null and not row.is_wanted():
 			remove_child(row)
 			row.free()
+			continue
+		# And folded grates.
+		var folded: FoldedGrate = child as FoldedGrate
+		if folded != null and not folded.is_wanted():
+			remove_child(folded)
+			folded.free()
 	# A candle lights the water round it after dark, and hardly at all by day.
 	Flame.tune(tuning)
 	var culvert: Node = get_node_or_null(^"Culvert")
@@ -565,7 +603,7 @@ func _open_bench() -> void:
 	_hall.close()
 	_bench.open(_design, lost)
 	_bench.show_pages(_book.new_pages())
-	_bench.show_gutter(gutter(), gutter_index, mini(gutters_open, tuning.gutters.size()))
+	_bench.show_gutter(gutter(), gutter_index, tuning.gutters.size())
 	if was_sailing:
 		# What came back is on the mat and what did not is out of the
 		# pocket: write that down.
@@ -833,7 +871,7 @@ func _on_drain_swallowed(body: Node3D) -> void:
 	# Watch it go from inside the catch basin, then say how the run went.
 	_kid.active = false
 	_let_go_of_handle()
-	_hud.say("Down the storm drain, and off to the creek.", 4.0)
+	_hud.say(ENDINGS[tuning.ending][0], 4.0)
 	var run: int = _run
 	await get_tree().create_timer(tuning.drain_swallow_time * 0.7, false).timeout
 	if run != _run:
@@ -842,7 +880,7 @@ func _on_drain_swallowed(body: Node3D) -> void:
 	await get_tree().create_timer(tuning.drain_swallow_time * 0.3 + tuning.drain_fall_time + tuning.drain_drift_time, false).timeout
 	if run != _run:
 		return
-	_end_run("Your boat went down the storm drain.")
+	_end_run(ENDINGS[tuning.ending][1])
 
 
 ## A boat has reached the storm drain. A boat the kid built earns street
@@ -853,7 +891,7 @@ func _reward_voyage() -> PackedStringArray:
 	var player: Profile = Profile.current
 	var built: BuiltBoat = _boat as BuiltBoat
 	var is_club_gutter: bool = gutter_index < tuning.gutters.size()
-	var first_time: bool = is_club_gutter and not player.cleared.has(gutter_index)
+	var first_time: bool = is_club_gutter and not player.cleared.has(gutter().id)
 	player.drains += 1
 	if built != null:
 		var ship: ShipLog = built.ship
@@ -911,10 +949,10 @@ func _reward_voyage() -> PackedStringArray:
 		ship.design.cred += _cred_won
 		if ship.design.best <= 0.0 or ship.time < ship.design.best:
 			ship.design.best = ship.time
-		if is_club_gutter and (not player.best.has(gutter_index) or ship.time < player.best[gutter_index]):
-			if player.best.has(gutter_index):
+		if is_club_gutter and (not player.best.has(gutter().id) or ship.time < player.best[gutter().id]):
+			if player.best.has(gutter().id):
 				told.append("Your quickest run here.")
-			player.best[gutter_index] = ship.time
+			player.best[gutter().id] = ship.time
 		var prize: BoatPart = tuning.parts.get(gutter().prize) as BoatPart
 		if first_time and prize != null:
 			Pocket.give(prize, prize.pocket)
@@ -941,13 +979,15 @@ func _reward_voyage() -> PackedStringArray:
 			var next: String = tuning.cred_ranks[rank_before + 1]
 			told.append("%d more street cred makes you %s %s." % [to_go, Pocket.a(next), _lower_first(next)])
 	if first_time and built != null:
-		player.cleared[gutter_index] = true
+		player.cleared[gutter().id] = true
 		var needed: int = mini(tuning.gutters_for_maker, tuning.gutters.size())
-		if gutter_index < needed and player.cleared_count(needed) >= needed:
-			told.append("That is the first %d gutters. You can make your own now." % needed)
-	if is_club_gutter and gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
-		gutters_open += 1
-		told.append("You know the way to %s now." % _lower_first(tuning.gutters[gutter_index + 1].display_name))
+		if player.cleared.size() == needed:
+			told.append("That is %d gutters. You can make your own now." % needed)
+	if is_club_gutter:
+		var next: int = gutter_index + 1
+		if next < tuning.gutters.size() and not is_open(next):
+			opened[tuning.gutters[next].id] = true
+			told.append("You know the way to %s now." % _lower_first(tuning.gutters[next].display_name))
 	return told
 
 

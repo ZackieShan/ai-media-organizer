@@ -22,9 +22,9 @@ WHO IS PLAYING
 THE FRONT PAGE
   Sail            put the boat on your bench in the water
   Build           go to the build bench
-  Gutters         pick a street you have opened (there are seventeen)
+  Gutters         pick a street you have opened (there are 23)
   Hall of fame    the puddle where the boats you kept are floating
-  Make a gutter   design your own. Opens when you have cleared the first ten
+  Make a gutter   design your own. Opens when you have cleared any ten
   Players         add a player, or switch
   Dark            switch the pages to the dark theme
 
@@ -188,23 +188,27 @@ THINGS HAPPEN
   Which and when is chance. A line on the screen says what has started.
 
 THE GUTTERS
-  Reach the storm drain at the bottom to open the next one.
-   1 Our street             6 The school road
-   2 The back alley         7 Under the side street (a tunnel)
-   3 The park road          8 Stair street (five waterfalls)
-   4 The hill               9 The flood
-   5 The bottom road       10 The storm of the year
-  11 Car wash Saturday     12 The quiet close
-  13 Main Street           14 The farm lane
-  15 The mountain road     16 The big blow
-  17 The Roman road
-  Eleven has no rain at all. The water is from a hose where somebody is
-  washing a car, and from a pool being drained. It is shallow, so build
-  light. Twelve has a light rain and no wind. Thirteen is downtown,
-with a car every few seconds. Fourteen is long and winding. Fifteen is
-the steepest of all. Sixteen is a gale: build low and heavy, and think
-twice about a sail. Seventeen is paved with old stones, and nothing is
-flat: thread the gaps in the stepping stones.
+  Get to the bottom to open the next one.
+   1 Our street             13 The cul-de-sac (no rain)
+   2 Maple Court            14 Under the side street (a tunnel)
+   3 The park road          15 The Roman road
+   4 The ditch              16 Stair street (five waterfalls)
+   5 The back alley         17 The dry wash
+   6 Car wash Saturday      18 Main Street
+   7 The hill               19 The flood
+   8 The woods              20 Cedar Hill Drive
+   9 The school road        21 The mountain road
+  10 The quiet close        22 The big blow
+  11 The bottom road        23 The storm of the year
+  12 The farm lane
+  Some have no curb, only a V of concrete with iron grates across it.
+  A grate drinks water, so the gutter below it runs thinner. Get over it
+  before you lose your float. The last grate has its middle bars gone:
+  that is the way out.
+  Some are streams that only run when it rains. Aim for the gaps in the
+  bars of stones, rest in the pools, and duck under the logs. A stream
+  ends in a pipe under a lane.
+  Three have hardly any rain or none. Build light for those.
   [ and ]                  jump to any of them straight away
 
 MAKE A GUTTER

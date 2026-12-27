@@ -38,7 +38,7 @@ var home_path: Curve3D = null
 
 var _page: Page = Page.HOME
 var _gutter_index: int = 0
-var _gutters_open: int = 1
+var _opened: Dictionary[StringName, bool] = {}
 var _canvas: TitleCanvas = null
 var _tiles: Array[UiTile] = []
 var _cards: Array[UiTile] = []
@@ -105,9 +105,9 @@ func is_open() -> bool:
 
 
 ## Puts the page up.
-func open(gutter_index: int, gutters_open: int) -> void:
+func open(gutter_index: int, opened: Dictionary[StringName, bool]) -> void:
 	_gutter_index = gutter_index
-	_gutters_open = gutters_open
+	_opened = opened
 	visible = true
 	get_viewport().disable_3d = true
 	show_page(Page.HOME)
@@ -148,7 +148,7 @@ func show_page(page: Page) -> void:
 	_tiles[0].line = "Take the boat on your bench down %s." % where
 	_tiles[1].line = "Twigs, bottle caps and string. Make it float."
 	_tiles[2].line = "%d of %d open. Reach the drain to open the next." % [
-		mini(_gutters_open, tuning.gutters.size()), tuning.gutters.size(),
+		_opened.size(), tuning.gutters.size(),
 	]
 	var player: Profile = Profile.current
 	var kept: int = player.hall.size()
@@ -156,11 +156,11 @@ func show_page(page: Page) -> void:
 		"%d of your boats float here. Sail one again or scrap it." % kept if kept > 1 else "One boat floats here. Sail it again or scrap it."
 	)
 	var needed: int = mini(tuning.gutters_for_maker, tuning.gutters.size())
-	var to_go: int = needed - player.cleared_count(needed)
+	var to_go: int = maxi(needed - player.cleared.size(), 0)
 	_tiles[4].disabled = to_go > 0
 	_tiles[4].action = "Make" if to_go == 0 else "Shut"
 	_tiles[4].line = "Bend it, tip it and fill it with trouble." if to_go == 0 else (
-		"Reach the first %d storm drains to open this. %d to go." % [needed, to_go]
+		"Reach the end of %d gutters to open this. %d to go." % [needed, to_go]
 	)
 	_tiles[5].line = "%s is playing. Each player has their own book." % ("Nobody" if player.name.is_empty() else player.name)
 	_who.text = "%s: %d cred" % [player.name, player.cred]
@@ -197,10 +197,10 @@ func _build_cards() -> void:
 		card.heading = gutter.display_name
 		card.line = gutter.blurb
 		card.arrives_after = 0.07 * float(index)
-		var is_open_now: bool = index < _gutters_open
+		var is_open_now: bool = _opened.has(gutter.id)
 		card.status_ok = is_open_now
-		if player.cleared.has(index) and player.best.has(index):
-			card.status = "Cleared in %d s" % int(round(player.best[index]))
+		if player.cleared.has(gutter.id) and player.best.has(gutter.id):
+			card.status = "Cleared in %d s" % int(round(player.best[gutter.id]))
 		elif index == _gutter_index:
 			card.status = "You are here"
 		elif is_open_now:
@@ -215,7 +215,7 @@ func _build_cards() -> void:
 			card.tags = PackedStringArray(["%d m" % int(round(long)), "%.1f%%" % (drop / maxf(long, 1.0) * 100.0)])
 		var prize: BoatPart = tuning.parts.get(gutter.prize) as BoatPart
 		if prize != null:
-			card.tags.append(("Won: %s" if Profile.current.cleared.has(index) else "Wins %s") % Pocket.some(prize))
+			card.tags.append(("Won: %s" if player.cleared.has(gutter.id) else "Wins %s") % Pocket.some(prize))
 		card.pressed.connect(func() -> void: gutter_picked.emit(index))
 		_canvas.add_child(card)
 		_cards.append(card)

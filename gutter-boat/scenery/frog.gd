@@ -137,7 +137,7 @@ func _swim(delta: float) -> void:
 	_body.rotation.x = 0.06 if _bones != null else -0.24
 	if _clock >= tuning.frog_swim_time:
 		_course = Vector2(_course.x + 0.4, -0.07)
-		_start_hop(street.to_world(_course.x, _course.y, tuning.curb_height), State.JUMPING_OUT)
+		_start_hop(street.to_world(_course.x, _course.y, _bank()), State.JUMPING_OUT)
 
 
 ## Sets the back legs somewhere between folded up (1) and stretched out
@@ -225,10 +225,15 @@ func _hop() -> bool:
 func _go_home() -> void:
 	_course = Vector2(_home(), -0.07)
 	_state = State.SITTING
-	global_position = street.to_world(_course.x, _course.y, tuning.curb_height)
+	global_position = street.to_world(_course.x, _course.y, _bank())
 	_face(street.road_dir_at(_course.x))
 	_body.rotation.x = 0.0
 	_pose(1.0, 0.0)
+
+
+## How high what it sits on is: the curb, or a stream's bank.
+func _bank() -> float:
+	return street.ground_height(_course.x, _course.y) - street.position_at(_course.x).y if street.stones != null else tuning.curb_height
 
 
 func _home() -> float:

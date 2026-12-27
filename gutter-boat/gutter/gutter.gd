@@ -7,6 +7,9 @@ extends Resource
 ## A gutter is the shared tuning with some numbers changed, a path for the
 ## street to follow, and a list of things this street does not have.
 
+## A short name that never changes. Players' books keep their progress by
+## it, so the gutters can be put in any order in the tuning resource.
+@export var id: StringName = &""
 ## What the kid calls this street.
 @export var display_name: String = ""
 ## A line about it, shown at the build bench.

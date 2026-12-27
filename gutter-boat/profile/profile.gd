@@ -10,6 +10,13 @@ extends RefCounted
 const FOLDER: String = "user://players"
 const LAST: String = "user://players/last.txt"
 
+## The order the gutters were in when books kept them by their place in the
+## list. Only for reading a book from before they had ids.
+const OLD_ORDER: Array[StringName] = [
+	&"home", &"alley", &"park", &"hill", &"low", &"school", &"culvert", &"steps", &"flood", &"storm",
+	&"sunny", &"quiet", &"city", &"country", &"mountain", &"gale", &"roman",
+]
+
 ## Who is playing now. Never null once the game has started.
 static var current: Profile = null
 
@@ -22,12 +29,12 @@ var cred: int = 0
 ## Boats put in the water, and boats that reached the drain.
 var voyages: int = 0
 var drains: int = 0
-## How many of the club's gutters are open, counting from the first.
-var gutters_open: int = 1
-## The gutters whose storm drain a boat of theirs has reached, by place in the list.
-var cleared: Dictionary[int, bool] = {}
-## The quickest run down each gutter, in seconds.
-var best: Dictionary[int, float] = {}
+## The club's gutters they have opened, by [member Gutter.id].
+var opened: Dictionary[StringName, bool] = {}
+## The gutters a boat of theirs has reached the end of, by id.
+var cleared: Dictionary[StringName, bool] = {}
+## The quickest run down each gutter, in seconds, by id.
+var best: Dictionary[StringName, float] = {}
 ## Parts kept for good, by their name in the tuning resource.
 var owned: Dictionary[StringName, int] = {}
 ## Kinds of part they have ever had.
@@ -107,12 +114,21 @@ static func open(who: String) -> Profile:
 		player.cred = int(data.get("cred", 0))
 		player.voyages = int(data.get("voyages", 0))
 		player.drains = int(data.get("drains", 0))
-		player.gutters_open = maxi(int(data.get("gutters_open", 1)), 1)
-		for index: Variant in data.get("cleared", []):
-			player.cleared[int(index)] = true
+		for at: Variant in data.get("opened", []):
+			player.opened[StringName(str(at))] = true
+		# An older book says how many were open, counting from the first.
+		for index: int in mini(int(data.get("gutters_open", 0)), OLD_ORDER.size()):
+			player.opened[OLD_ORDER[index]] = true
+		for at: Variant in data.get("cleared", []):
+			var id: StringName = _gutter_id(at)
+			if id != &"":
+				player.cleared[id] = true
+				player.opened[id] = true
 		var bests: Dictionary = data.get("best", {})
-		for index: Variant in bests:
-			player.best[int(str(index))] = float(bests[index])
+		for at: Variant in bests:
+			var id: StringName = _gutter_id(at)
+			if id != &"":
+				player.best[id] = float(bests[at])
 		var parts: Dictionary = data.get("owned", {})
 		for id: Variant in parts:
 			player.owned[StringName(str(id))] = int(parts[id])
@@ -151,14 +167,18 @@ func save() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var data: Dictionary = {
-		"name": name, "tint": tint, "cred": cred, "voyages": voyages, "drains": drains, "gutters_open": gutters_open,
-		"cleared": cleared.keys(), "best": {}, "owned": {}, "known": [], "hall": hall, "maker": maker, "dark": dark,
+		"name": name, "tint": tint, "cred": cred, "voyages": voyages, "drains": drains,
+		"opened": [], "cleared": [], "best": {}, "owned": {}, "known": [], "hall": hall, "maker": maker, "dark": dark,
 	}
 	data["pages"] = pages.keys().map(func(id: StringName) -> String: return String(id))
 	data["folded"] = folded.keys().map(func(id: StringName) -> String: return String(id))
 	data["fold_along"] = fold_along
-	for index: int in best:
-		(data["best"] as Dictionary)[str(index)] = best[index]
+	for id: StringName in opened:
+		(data["opened"] as Array).append(String(id))
+	for id: StringName in cleared:
+		(data["cleared"] as Array).append(String(id))
+	for id: StringName in best:
+		(data["best"] as Dictionary)[String(id)] = best[id]
 	for id: StringName in owned:
 		(data["owned"] as Dictionary)[String(id)] = owned[id]
 	for id: StringName in known:
@@ -176,12 +196,13 @@ func save() -> void:
 		last.store_string(name)
 
 
-## How many of the first [param count] gutters they have cleared.
-func cleared_count(count: int) -> int:
-	var done: int = 0
-	for index: int in count:
-		done += 1 if cleared.has(index) else 0
-	return done
+## The id of a gutter as a book has it: the id itself, or in an older book its place in the old order.
+static func _gutter_id(kept: Variant) -> StringName:
+	var written: String = str(kept)
+	if not written.is_valid_float():
+		return StringName(written)
+	var index: int = int(written.to_float())
+	return OLD_ORDER[index] if index >= 0 and index < OLD_ORDER.size() else &""
 
 
 ## Which rank this much street cred makes, counting from 0.

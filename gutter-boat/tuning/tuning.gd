@@ -165,9 +165,8 @@ extends Resource
 @export_range(0.2, 1.5, 0.01) var compatibility_exposure: float = 0.62
 
 @export_group("Club")
-## How many of the club's gutters, counted from the first, have to be
-## sailed to the drain before you can make your own. The ones after these
-## are extra.
+## How many different gutters have to be sailed to their end before you can
+## make your own. Any of the club's gutters count.
 @export_range(1, 40, 1) var gutters_for_maker: int = 10
 @export_group("Street scenery")
 ## The picture of far-off trees and roofs that stands round the street, a
@@ -193,7 +192,7 @@ extends Resource
 ## sidewalk, parked cars and parking meters. "country" is a lane between
 ## rail fences, with fields, hay bales and a barn. "mountain" is pines,
 ## boulders, a guard rail and a log cabin. "roman" is an old Roman town.
-@export_enum("houses", "alley", "park", "city", "country", "mountain", "roman") var setting: String = "houses"
+@export_enum("houses", "alley", "park", "city", "country", "mountain", "roman", "backyard", "woods", "desert") var setting: String = "houses"
 ## City: how much of the far curb has a car parked at it.
 @export_range(0.0, 1.0, 0.05) var parked_share: float = 0.6
 ## Country and mountain: how many hay bales or boulders lie about for every ten metres of street.
@@ -400,6 +399,59 @@ extends Resource
 @export_range(0.01, 0.2, 0.005) var leaf_dam_manning: float = 0.08
 ## How long the dam takes to wash away once poked.
 @export_range(0.1, 5.0, 0.1, "suffix:s") var leaf_dam_clear_time: float = 1.2
+
+@export_group("Valley gutter")
+## How bleached and worn the road is. 0 is dark new tar, 1 is old pale grey.
+@export_range(0.0, 1.0, 0.05) var road_worn: float = 0.0
+## How many weeds have come up along the joint between the gutter and the road.
+@export_range(0, 2000, 10) var joint_weeds: int = 0
+## Where there is an iron grate folded across the bottom of the gutter. Up to three.
+## Each drinks some of the water going over it, so the gutter below runs thinner.
+@export var folded_distances: PackedFloat32Array = PackedFloat32Array()
+## How long each is down the gutter, and how far it reaches either side of the deepest line.
+@export_range(0.1, 1.0, 0.01, "suffix:m") var folded_long: float = 0.3
+@export_range(0.1, 0.8, 0.01, "suffix:m") var folded_half: float = 0.34
+## How much of the water over a grate goes down it each second.
+@export_range(0.0, 20.0, 0.1, "suffix:/s") var folded_drain: float = 1.8
+## Trees on the front lawns, and a basketball hoop by a driveway.
+@export var yard_trees: bool = false
+@export var yard_hoop: bool = false
+
+@export_group("Stream")
+## On for a stream that only runs when it rains, in place of a gutter and a
+## road. The curb and road numbers then shape its banks: channel_offset is
+## where its deepest line is, pan_width the far edge of its bed, curb_height
+## how high the near bank is and road_width where the far bank ends.
+@export var stream_bed: bool = false
+## Photographs the bed and the banks are made from (folders in art/textures), and their colours.
+@export var stream_floor: String = "ganges_river_pebbles"
+@export var stream_bank: String = "forrest_ground_01"
+@export var stream_floor_color: Color = Color(1.0, 1.0, 1.0)
+@export var stream_bank_color: Color = Color(1.0, 1.0, 1.0)
+## How high the far bank is.
+@export_range(0.02, 1.0, 0.01, "suffix:m") var far_bank_height: float = 0.12
+## How far each bank takes to climb from the water's edge to its top.
+@export_range(0.1, 2.0, 0.05, "suffix:m") var bank_run: float = 0.6
+## How lumpy the bed is, and the ground above the banks.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var bed_lumps: float = 0.012
+@export_range(0.0, 0.5, 0.01, "suffix:m") var bank_lumps: float = 0.07
+## Where a bar of stones holds the water back, with a gap in it, and a pool below.
+@export var pool_distances: PackedFloat32Array = PackedFloat32Array()
+@export_range(0.0, 0.3, 0.005, "suffix:m") var sill_height: float = 0.05
+@export_range(0.1, 1.0, 0.01, "suffix:m") var sill_gap: float = 0.36
+@export_range(0.0, 0.3, 0.005, "suffix:m") var pool_depth: float = 0.07
+@export_range(0.3, 4.0, 0.05, "suffix:m") var pool_length: float = 1.4
+## Rocks: which models, how many for each metre of stream, how big, and how
+## many of them stand out in the water rather than along its edges.
+@export var stream_rocks: Array[StringName] = [&"stream_rock_a", &"stream_rock_b", &"stream_rock_c", &"stream_rock_d", &"stream_rock_e"]
+@export_range(0.0, 20.0, 0.1) var rocks_per_metre: float = 5.0
+@export_range(0.02, 0.5, 0.01, "suffix:m") var rock_smallest: float = 0.05
+@export_range(0.02, 0.6, 0.01, "suffix:m") var rock_biggest: float = 0.2
+@export_range(0.0, 1.0, 0.01) var rocks_midstream: float = 0.2
+## Deals the rocks and lumps out differently.
+@export var stream_seed: int = 5
+## Where a fallen log lies right across from bank to bank, for the boat to pass under.
+@export var log_distances: PackedFloat32Array = PackedFloat32Array()
 
 @export_group("Roman paving")
 ## The road is big uneven stones with open joints, instead of tar.
@@ -772,6 +824,12 @@ extends Resource
 @export_range(1.0, 30.0, 0.5, "suffix:m") var debris_ahead_max: float = 9.0
 
 @export_group("Storm drain")
+## How this gutter ends. "curb" is an opening in the curb. "grate" is a hole
+## in the bottom of the gutter whose grate has lost its middle bars. "pipe"
+## is a round pipe that a stream runs away into under a lane.
+@export_enum("curb", "grate", "pipe") var ending: String = "curb"
+## Radius of that pipe.
+@export_range(0.15, 1.0, 0.01, "suffix:m") var end_pipe_radius: float = 0.42
 ## Length of the drain opening in the curb.
 @export_range(0.3, 5.0, 0.05, "suffix:m") var drain_length: float = 1.6
 ## Height of the drain opening.

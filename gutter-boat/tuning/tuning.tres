@@ -818,6 +818,7 @@ point_count = 7
 
 [sub_resource type="Resource" id="Gutter_school"]
 script = ExtResource("4_gutter")
+id = &"school"
 prize = &"crayon"
 display_name = "The school road"
 blurb = "Home time. Cars nose to tail, and everything that gets dropped ends up in the gutter."
@@ -858,6 +859,7 @@ without = Array[StringName]([&"Branch", &"Bricks", &"Can", &"Hydrant", &"BurstMa
 
 [sub_resource type="Resource" id="Gutter_culvert"]
 script = ExtResource("4_gutter")
+id = &"culvert"
 prize = &"pencil"
 display_name = "Under the side street"
 blurb = "The gutter goes through a tunnel. It is dark, quick and low. A tall mast will not fit."
@@ -881,6 +883,7 @@ without = Array[StringName]([&"LeafDam", &"Branch", &"Bricks", &"Can", &"Hose", 
 
 [sub_resource type="Resource" id="Gutter_steps"]
 script = ExtResource("4_gutter")
+id = &"steps"
 prize = &"jar_lid"
 display_name = "Stair street"
 blurb = "The steepest street in town goes down in steps. Five waterfalls, one after another."
@@ -909,6 +912,7 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"Branch", &"Brick
 
 [sub_resource type="Resource" id="Gutter_flood"]
 script = ExtResource("4_gutter")
+id = &"flood"
 prize = &"ping_pong"
 display_name = "The flood"
 blurb = "The main road is under water. Deep, wide and pushy, and a hydrant and a burst main add to it."
@@ -945,6 +949,7 @@ without = Array[StringName]([&"Branch", &"Bricks", &"Can"])
 
 [sub_resource type="Resource" id="Gutter_storm"]
 script = ExtResource("4_gutter")
+id = &"storm"
 prize = &"umbrella"
 display_name = "The storm of the year"
 blurb = "Everything at once, at night. Thunder, hail, a tunnel and three waterfalls on the long way down."
@@ -1083,6 +1088,7 @@ point_count = 5
 
 [sub_resource type="Resource" id="Gutter_city"]
 script = ExtResource("4_gutter")
+id = &"city"
 prize = &"foil_dish"
 display_name = "Main Street"
 blurb = "Downtown. Brick fronts, parked cars, a car every few seconds, bricks, a can, a hydrant and a burst main."
@@ -1125,6 +1131,7 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Branch"])
 
 [sub_resource type="Resource" id="Gutter_country"]
 script = ExtResource("4_gutter")
+id = &"country"
 prize = &"bark"
 display_name = "The farm lane"
 blurb = "Long and winding between rail fences. Gravel, a fallen branch, leaves, frogs, and hardly a car all day."
@@ -1165,6 +1172,7 @@ without = Array[StringName]([&"BurstMain", &"Hydrant", &"Bricks", &"Can", &"Hose
 
 [sub_resource type="Resource" id="Gutter_mountain"]
 script = ExtResource("4_gutter")
+id = &"mountain"
 prize = &"tea_light"
 display_name = "The mountain road"
 blurb = "Nearly one in ten, and it bends. White water over every crack, a drop, a branch, and runoff pouring off the rock."
@@ -1210,6 +1218,7 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Br
 
 [sub_resource type="Resource" id="Gutter_gale"]
 script = ExtResource("4_gutter")
+id = &"gale"
 prize = &"balloon"
 display_name = "The big blow"
 blurb = "It is pouring from the first second and it does not let up, and the wind wants your sail. Build low and heavy."
@@ -1269,6 +1278,7 @@ point_count = 5
 
 [sub_resource type="Resource" id="Gutter_roman"]
 script = ExtResource("4_gutter")
+id = &"roman"
 prize = &"candle"
 display_name = "The Roman road"
 blurb = "Two thousand years old and nothing is flat. Water runs in the joints and the cart ruts. Thread the stepping stones."
@@ -1314,6 +1324,7 @@ without = Array[StringName]([&"Car", &"LeafDam", &"BurstMain", &"Hydrant", &"Hos
 
 [sub_resource type="Resource" id="Gutter_sunny"]
 script = ExtResource("4_gutter")
+id = &"sunny"
 prize = &"sponge"
 display_name = "Car wash Saturday"
 blurb = "The sun is out. Somebody is washing a car and somebody is draining a pool, and it all goes down the gutter."
@@ -1348,6 +1359,7 @@ without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Hydrant", &"Poth
 
 [sub_resource type="Resource" id="Gutter_quiet"]
 script = ExtResource("4_gutter")
+id = &"quiet"
 prize = &"marble"
 display_name = "The quiet close"
 blurb = "New kerbs, clipped lawns, not a crack in it. A light rain, no wind at all, and nothing in your way but leaves."
@@ -1377,6 +1389,7 @@ without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Branch", &"Hydra
 
 [sub_resource type="Resource" id="Gutter_home"]
 script = ExtResource("4_gutter")
+id = &"home"
 prize = &"cork"
 display_name = "Our street"
 blurb = "Where you learn. A heap of leaves, a hose, a fallen branch, a driveway drop and a leaky hydrant."
@@ -1384,6 +1397,7 @@ without = Array[StringName]([&"BurstMain", &"Bricks", &"Can"])
 
 [sub_resource type="Resource" id="Gutter_alley"]
 script = ExtResource("4_gutter")
+id = &"alley"
 prize = &"straw"
 display_name = "The back alley"
 blurb = "Short and quick, between walls that keep the wind out. Bins, a downpipe, fallen bricks and a garbage can blown over."
@@ -1420,6 +1434,7 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Ca
 
 [sub_resource type="Resource" id="Gutter_park"]
 script = ExtResource("4_gutter")
+id = &"park"
 prize = &"walnut"
 display_name = "The park road"
 blurb = "The long one. It winds under trees that drop leaves all the way, then goes flat and wide."
@@ -1454,6 +1469,7 @@ without = Array[StringName]([&"Branch", &"Bricks", &"Can", &"Hydrant", &"BurstMa
 
 [sub_resource type="Resource" id="Gutter_hill"]
 script = ExtResource("4_gutter")
+id = &"hill"
 prize = &"feather"
 display_name = "The hill"
 blurb = "Steep and fast. Waves over every crack, a proper drop, a burst main, and gusts."
@@ -1481,6 +1497,7 @@ without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"Branch", &"Can"]
 
 [sub_resource type="Resource" id="Gutter_low"]
 script = ExtResource("4_gutter")
+id = &"low"
 prize = &"balsa"
 display_name = "The bottom road, after dark"
 blurb = "Where the water ends up. Slow, deep and wide, the lamps lit, and a car every minute."
@@ -1662,6 +1679,447 @@ locks = 0.5
 wind_catch = 0.8
 page_gutter = 7
 
+[sub_resource type="Curve3D" id="Curve_maple"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.3667, 0.06, 3, -0.3667, -0.06, -3, 0, 0.72, 0, -0.15, 0.06, 3, 0.15, -0.06, -3, -1.1, 0.54, -9, -0.0667, 0.06, 3, 0.0667, -0.06, -3, 0.9, 0.36, -18, 0.15, 0.06, 3, -0.15, -0.06, -3, -0.7, 0.18, -27, -0.2333, 0.06, 3, 0.2333, -0.06, -3, 0, 0, -36),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_maple"]
+script = ExtResource("4_gutter")
+id = &"maple"
+prize = &"soap"
+display_name = "Maple Court"
+blurb = "No curb here. The gutter is a shallow V of pale concrete with weeds in the joint, and iron grates folded across it that drink the water."
+path = SubResource("Curve_maple")
+changes = Dictionary[StringName, Variant]({
+&"curb_height": 0.055,
+&"curb_fillet_height": 0.045,
+&"channel_offset": 0.5,
+&"pan_width": 1.0,
+&"pan_slope": 0.1,
+&"sidewalk_width": 0.2,
+&"curb_rounding": 0.012,
+&"sidewalk_slope": 0.03,
+&"road_worn": 0.9,
+&"joint_weeds": 700,
+&"camera_side_distance": 0.78,
+&"grass_tufts": 2600,
+&"yard_trees": true,
+&"ending": "grate",
+&"drain_length": 0.9,
+&"drain_catch_width": 0.5,
+&"water_reach": 1.95,
+&"snag_gap": 0.68,
+&"lawn_slope_near": 0.05,
+&"tree_spacing": 9.0,
+&"folded_drain": 0.8,
+&"folded_distances": PackedFloat32Array(17.0),
+&"branch_distance": 11.0,
+&"leaf_dam_distance": 25.0,
+&"leaf_dam_width": 0.95,
+&"leaf_dam_height": 0.05,
+&"hose_distance": 5.0,
+&"depth_drizzle": 0.014,
+&"pipe_distance": 21.0,
+&"pipe_flow": 3.4,
+&"storm_strength": 1.0,
+&"frog_distances": PackedFloat32Array(8.0, 22.0),
+&"lamp_spacing": 0.0,
+&"yard_hoop": true,
+&"dip_distance": 30.0,
+&"dip_drop": 0.04,
+&"crack_distances": PackedFloat32Array(8.0)
+})
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Hydrant", &"Pothole", &"Gravel", &"Grate"])
+
+[sub_resource type="Curve3D" id="Curve_orchard"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.4, 0.05, 2.8333, 0.4, -0.05, -2.8333, 0, 0.62, 0, -0.2667, 0.0517, 2.8333, 0.2667, -0.0517, -2.8333, 1.2, 0.47, -8.5, 0.0833, 0.0525, 2.8333, -0.0833, -0.0525, -2.8333, 1.6, 0.31, -17, 0.2667, 0.0517, 2.8333, -0.2667, -0.0517, -2.8333, 0.7, 0.155, -25.5, 0.2333, 0.0517, 2.8333, -0.2333, -0.0517, -2.8333, 0, 0, -34),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_orchard"]
+script = ExtResource("4_gutter")
+id = &"orchard"
+prize = &"sugar_cube"
+display_name = "The cul-de-sac"
+blurb = "A dry day in the suburbs. The only water is from a garden hose and a pool, and two grates want it. Do not be slow."
+path = SubResource("Curve_orchard")
+changes = Dictionary[StringName, Variant]({
+&"curb_height": 0.055,
+&"curb_fillet_height": 0.045,
+&"channel_offset": 0.5,
+&"pan_width": 1.0,
+&"pan_slope": 0.1,
+&"sidewalk_width": 0.2,
+&"curb_rounding": 0.012,
+&"sidewalk_slope": 0.03,
+&"road_worn": 0.9,
+&"joint_weeds": 700,
+&"camera_side_distance": 0.78,
+&"grass_tufts": 2600,
+&"yard_trees": true,
+&"ending": "grate",
+&"drain_length": 0.9,
+&"drain_catch_width": 0.5,
+&"water_reach": 1.95,
+&"snag_gap": 0.68,
+&"lawn_slope_near": 0.05,
+&"tree_spacing": 9.0,
+&"storm_strength": 0.0,
+&"cloud_count": 6,
+&"cloud_cover_sun": 0.15,
+&"rainbow_strength": 0.0,
+&"backdrop": "suburb_sun",
+&"folded_distances": PackedFloat32Array(10.5, 23.0),
+&"folded_drain": 1.1,
+&"car_wash": true,
+&"pool": true,
+&"hose_distance": 2.0,
+&"hose_flow": 2.0,
+&"pipe_distance": 13.0,
+&"pipe_flow": 4.0,
+&"pipe_steady": true,
+&"wind_speed_drizzle": 0.6,
+&"wind_gap_drizzle": 45.0,
+&"window_lit_share": 0.0,
+&"lamp_spacing": 0.0,
+&"yard_hoop": true,
+&"crack_distances": PackedFloat32Array(),
+&"dip_distance": 28.0,
+&"dip_drop": 0.03,
+&"frog_distances": PackedFloat32Array(15.0),
+&"happening_chances": Dictionary[StringName, float]({
+&"car": 1.5,
+&"wave": 4.0,
+&"ball": 2.5,
+&"duck": 1.5,
+&"rival": 2.0,
+&"bottle": 1.0,
+&"flip_flop": 1.5
+})
+})
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Branch", &"Hydrant", &"Pothole", &"LeafDam", &"Gravel", &"Grate"])
+
+[sub_resource type="Curve3D" id="Curve_cedar"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.4667, 0.2167, 3.1667, 0.4667, -0.2167, -3.1667, 0, 2.95, 0, 0.15, 0.225, 3.1667, -0.15, -0.225, -3.1667, 1.4, 2.3, -9.5, 0.0667, 0.2333, 3.25, -0.0667, -0.2333, -3.25, -0.9, 1.6, -19, -0.0833, 0.2117, 3.1667, 0.0833, -0.2117, -3.1667, 1, 0.9, -29, 0.1667, 0.15, 2.8333, -0.1667, -0.15, -2.8333, -0.4, 0.33, -38, -0.1333, 0.11, 2.6667, 0.1333, -0.11, -2.6667, 0, 0, -46),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Resource" id="Gutter_cedar"]
+script = ExtResource("4_gutter")
+id = &"cedar"
+prize = &"glow_stick"
+display_name = "Cedar Hill Drive"
+blurb = "Steep, fast and three grates deep. The hill's whole storm runs down one V, with a broken branch and a trash can in it."
+path = SubResource("Curve_cedar")
+changes = Dictionary[StringName, Variant]({
+&"curb_height": 0.055,
+&"curb_fillet_height": 0.045,
+&"channel_offset": 0.5,
+&"pan_width": 1.0,
+&"pan_slope": 0.1,
+&"sidewalk_width": 0.2,
+&"curb_rounding": 0.012,
+&"sidewalk_slope": 0.03,
+&"road_worn": 0.9,
+&"joint_weeds": 700,
+&"camera_side_distance": 0.78,
+&"grass_tufts": 2600,
+&"yard_trees": true,
+&"ending": "grate",
+&"drain_length": 0.9,
+&"drain_catch_width": 0.5,
+&"water_reach": 1.95,
+&"snag_gap": 0.68,
+&"lawn_slope_near": 0.05,
+&"tree_spacing": 9.0,
+&"storm_kinds": PackedFloat32Array(0.4, 1, 2),
+&"folded_distances": PackedFloat32Array(12.0, 24.0, 36.0),
+&"folded_drain": 2.6,
+&"depth_downpour": 0.085,
+&"road_runoff": 0.0003,
+&"branch_distance": 18.0,
+&"can_distance": 31.0,
+&"can_turn": 62.0,
+&"pipe_distance": 26.5,
+&"pipe_flow": 5.0,
+&"hose_distance": 6.0,
+&"lamp_spacing": 14.0,
+&"crack_distances": PackedFloat32Array(9.0, 28.5),
+&"gravel_distance": 15.0,
+&"dip_distance": 40.0,
+&"dip_drop": 0.07,
+&"frog_distances": PackedFloat32Array(21.0),
+&"wind_speed_downpour": 8.0,
+&"car_first_wait": 8.0,
+&"car_gap_min": 8.0,
+&"car_gap_max": 18.0
+})
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Hydrant", &"Pothole", &"LeafDam", &"Grate"])
+
+[sub_resource type="Curve3D" id="Curve_ditch"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.5333, 0.07, 2.8333, -0.5333, -0.07, -2.8333, 0, 0.85, 0, -0.2167, 0.0717, 2.8333, 0.2167, -0.0717, -2.8333, -1.6, 0.64, -8.5, -0.1, 0.0733, 2.8333, 0.1, -0.0733, -2.8333, 1.3, 0.42, -17, 0.2167, 0.07, 2.8333, -0.2167, -0.07, -2.8333, -1, 0.2, -25.5, -0.3333, 0.0667, 2.8333, 0.3333, -0.0667, -2.8333, 0, 0, -34),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_ditch"]
+script = ExtResource("4_gutter")
+id = &"ditch"
+prize = &"snail"
+display_name = "The ditch behind the houses"
+blurb = "Dry all week. When it rains it is a stream, over pebbles and between garden fences, with pools to turn in."
+path = SubResource("Curve_ditch")
+changes = Dictionary[StringName, Variant]({
+&"stream_bed": true,
+&"camera_side_distance": 0.85,
+&"camera_height": 0.3,
+&"road_width": 2.3,
+&"sidewalk_width": 0.4,
+&"curb_height": 0.24,
+&"curb_fillet_height": 0.06,
+&"channel_offset": 0.55,
+&"pan_width": 1.15,
+&"far_bank_height": 0.13,
+&"bank_run": 0.6,
+&"water_reach": 1.75,
+&"water_curb_margin": 0.4,
+&"ending": "pipe",
+&"drain_length": 1.7,
+&"road_line": false,
+&"far_traffic": false,
+&"lamp_spacing": 0.0,
+&"flower_count": 0,
+&"dip_distance": 2.0,
+&"dip_drop": 0.0,
+&"crack_distances": PackedFloat32Array(),
+&"car_gap_max": 0.0,
+&"snag_gap": 0.74,
+&"manning_roughness": 0.024,
+&"road_runoff": 0.0002,
+&"setting": "backyard",
+&"stream_bank_color": Color(0.72, 0.92, 0.55, 1),
+&"lawn_width": 16.0,
+&"house_setback": 9.0,
+&"lawn_slope_near": 0.03,
+&"lawn_slope_far": 0.03,
+&"grass_tufts": 1500,
+&"tree_spacing": 5.0,
+&"pool_distances": PackedFloat32Array(9.0, 20.0),
+&"sill_gap": 0.46,
+&"sill_height": 0.04,
+&"rocks_per_metre": 4.0,
+&"rocks_midstream": 0.16,
+&"rock_biggest": 0.16,
+&"leaf_dam_distance": 14.5,
+&"leaf_dam_width": 0.95,
+&"leaf_dam_height": 0.055,
+&"branch_distance": 25.0,
+&"log_distances": PackedFloat32Array(),
+&"frog_distances": PackedFloat32Array(7.0, 18.5),
+&"stream_seed": 5,
+&"storm_strength": 0.85,
+&"happening_chances": Dictionary[StringName, float]({
+&"wave": 1.0,
+&"cloudburst": 1.5,
+&"flurry": 2.0,
+&"duck": 1.0,
+&"rival": 1.5,
+&"leaves": 2.5,
+&"thunder": 1.0,
+&"sun": 1.5,
+&"ball": 2.0,
+&"flip_flop": 1.0
+})
+})
+without = Array[StringName]([&"Car", &"BurstMain", &"Hydrant", &"Hose", &"CurbPipe", &"Bricks", &"Can", &"Pothole", &"Gravel", &"Grate", &"DrivewayDip"])
+
+[sub_resource type="Curve3D" id="Curve_woods"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.6667, 0.1167, 2.6667, 0.6667, -0.1167, -2.6667, 0, 1.6, 0, 0.25, 0.1133, 2.75, -0.25, -0.1133, -2.75, 2, 1.25, -8, 0.0333, 0.1167, 2.8333, -0.0333, -0.1167, -2.8333, -1.5, 0.92, -16.5, -0.1333, 0.1133, 2.75, 0.1333, -0.1133, -2.75, 1.8, 0.55, -25, 0.3, 0.0917, 2.6667, -0.3, -0.0917, -2.6667, -0.7, 0.24, -33, -0.2333, 0.08, 2.6667, 0.2333, -0.08, -2.6667, 0, 0, -41),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Resource" id="Gutter_woods"]
+script = ExtResource("4_gutter")
+id = &"woods"
+prize = &"ladybird"
+display_name = "The stream in the woods"
+blurb = "It was not here yesterday. Step pools, mossy rocks, a log to slip under and a branch right across the way."
+path = SubResource("Curve_woods")
+changes = Dictionary[StringName, Variant]({
+&"stream_bed": true,
+&"camera_side_distance": 0.85,
+&"camera_height": 0.3,
+&"road_width": 2.3,
+&"sidewalk_width": 0.4,
+&"curb_height": 0.24,
+&"curb_fillet_height": 0.06,
+&"channel_offset": 0.55,
+&"pan_width": 1.15,
+&"far_bank_height": 0.13,
+&"bank_run": 0.6,
+&"water_reach": 1.75,
+&"water_curb_margin": 0.4,
+&"ending": "pipe",
+&"drain_length": 1.7,
+&"road_line": false,
+&"far_traffic": false,
+&"lamp_spacing": 0.0,
+&"flower_count": 0,
+&"dip_distance": 2.0,
+&"dip_drop": 0.0,
+&"crack_distances": PackedFloat32Array(),
+&"car_gap_max": 0.0,
+&"snag_gap": 0.74,
+&"manning_roughness": 0.024,
+&"road_runoff": 0.0002,
+&"setting": "woods",
+&"backdrop": "mountain_rain",
+&"backdrop_height": 40.0,
+&"backdrop_fade_from": 0.7,
+&"backdrop_fade_to": 0.92,
+&"lawn_width": 17.0,
+&"lawn_slope_near": 0.12,
+&"lawn_slope_far": 0.05,
+&"grass_tufts": 260,
+&"tree_spacing": 4.2,
+&"stream_bank_color": Color(0.78, 0.66, 0.5, 1),
+&"pool_distances": PackedFloat32Array(7.5, 15.0, 23.0, 31.0),
+&"sill_height": 0.06,
+&"pool_depth": 0.09,
+&"rocks_per_metre": 6.5,
+&"rocks_midstream": 0.24,
+&"rock_biggest": 0.24,
+&"bank_lumps": 0.12,
+&"branch_distance": 19.0,
+&"log_distances": PackedFloat32Array(11.5, 27.5),
+&"leaf_dam_distance": 34.5,
+&"leaf_dam_width": 1.1,
+&"leaf_dam_height": 0.08,
+&"frog_distances": PackedFloat32Array(9.0, 16.5, 29.0),
+&"stream_seed": 11,
+&"happening_chances": Dictionary[StringName, float]({
+&"wave": 1.0,
+&"cloudburst": 1.5,
+&"flurry": 2.0,
+&"duck": 1.0,
+&"rival": 1.5,
+&"leaves": 2.5,
+&"thunder": 1.0,
+&"sun": 1.5
+})
+})
+without = Array[StringName]([&"Car", &"BurstMain", &"Hydrant", &"Hose", &"CurbPipe", &"Bricks", &"Can", &"Pothole", &"Gravel", &"Grate", &"DrivewayDip"])
+
+[sub_resource type="Curve3D" id="Curve_wash"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.7333, 0.11, 3.1667, -0.7333, -0.11, -3.1667, 0, 1.55, 0, -0.3167, 0.1083, 3.1667, 0.3167, -0.1083, -3.1667, -2.2, 1.22, -9.5, -0.1, 0.1067, 3.1667, 0.1, -0.1067, -3.1667, 1.9, 0.9, -19, 0.1167, 0.1033, 3.1667, -0.1167, -0.1033, -3.1667, -1.6, 0.58, -28.5, -0.2667, 0.0967, 3.0833, 0.2667, -0.0967, -3.0833, 1.2, 0.28, -38, 0.4, 0.0933, 3, -0.4, -0.0933, -3, 0, 0, -47),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Resource" id="Gutter_wash"]
+script = ExtResource("4_gutter")
+id = &"wash"
+prize = &"dinosaur"
+display_name = "The dry wash"
+blurb = "Sand and boulders, dry for months. The rain fell somewhere else, up in the hills, and now it is coming down here all at once."
+path = SubResource("Curve_wash")
+changes = Dictionary[StringName, Variant]({
+&"stream_bed": true,
+&"camera_side_distance": 0.85,
+&"camera_height": 0.3,
+&"road_width": 2.3,
+&"sidewalk_width": 0.4,
+&"curb_height": 0.24,
+&"curb_fillet_height": 0.06,
+&"channel_offset": 0.55,
+&"pan_width": 1.15,
+&"far_bank_height": 0.13,
+&"bank_run": 0.6,
+&"water_reach": 1.75,
+&"water_curb_margin": 0.4,
+&"ending": "pipe",
+&"drain_length": 1.7,
+&"road_line": false,
+&"far_traffic": false,
+&"lamp_spacing": 0.0,
+&"flower_count": 0,
+&"dip_distance": 2.0,
+&"dip_drop": 0.0,
+&"crack_distances": PackedFloat32Array(),
+&"car_gap_max": 0.0,
+&"snag_gap": 0.74,
+&"manning_roughness": 0.024,
+&"road_runoff": 0.0002,
+&"setting": "desert",
+&"backdrop": "mountain_rain",
+&"backdrop_tint": Color(1, 0.86, 0.68, 1),
+&"backdrop_height": 30.0,
+&"backdrop_fade_from": 0.6,
+&"backdrop_fade_to": 0.85,
+&"lawn_width": 22.0,
+&"lawn_slope_near": 0.05,
+&"lawn_slope_far": 0.04,
+&"grass_tufts": 160,
+&"tree_spacing": 9.0,
+&"stream_floor": "dry_river_pebbles",
+&"stream_bank": "gravelly_sand",
+&"stream_floor_color": Color(1, 0.86, 0.7, 1),
+&"stream_bank_color": Color(1, 0.82, 0.64, 1),
+&"stream_rocks": Array[StringName]([&"desert_rock_a", &"desert_rock_b"]),
+&"pool_distances": PackedFloat32Array(13.0, 27.0),
+&"sill_height": 0.045,
+&"pool_depth": 0.08,
+&"sill_gap": 0.42,
+&"rocks_per_metre": 4.5,
+&"rocks_midstream": 0.3,
+&"rock_biggest": 0.3,
+&"bank_lumps": 0.1,
+&"bed_lumps": 0.02,
+&"branch_distance": 21.0,
+&"log_distances": PackedFloat32Array(),
+&"frog_distances": PackedFloat32Array(),
+&"stream_seed": 23,
+&"storm_strength": 0.45,
+&"depth_drizzle": 0.022,
+&"depth_downpour": 0.12,
+&"wave_water": 26.0,
+&"water_deep_color": Color(0.42, 0.27, 0.15, 1),
+&"water_shallow_color": Color(0.92, 0.8, 0.64, 1),
+&"water_murk": 34.0,
+&"foam_color": Color(0.9, 0.8, 0.66, 1),
+&"sky_top_gloom": Color(0.42, 0.42, 0.48, 1),
+&"sky_horizon_gloom": Color(0.82, 0.7, 0.56, 1),
+&"sun_energy_gloom": 0.9,
+&"sun_color_gloom": Color(1, 0.86, 0.68, 1),
+&"rainbow_strength": 0.0,
+&"happening_chances": Dictionary[StringName, float]({
+&"wave": 5.0,
+&"flurry": 2.0,
+&"rival": 1.5,
+&"thunder": 1.5,
+&"sun": 1.5,
+&"bottle": 1.0
+})
+})
+without = Array[StringName]([&"Car", &"BurstMain", &"Hydrant", &"Hose", &"CurbPipe", &"Bricks", &"Can", &"Pothole", &"Gravel", &"Grate", &"DrivewayDip", &"LeafDam"])
+
 [resource]
 script = ExtResource("1_tuning")
 storm_curve = SubResource("Curve_storm")
@@ -1692,7 +2150,7 @@ folds = Dictionary[StringName, ExtResource("6_fold")]({
 &"box": SubResource("Fold_box"),
 &"sampan": SubResource("Fold_sampan")
 })
-gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet"), SubResource("Gutter_city"), SubResource("Gutter_country"), SubResource("Gutter_mountain"), SubResource("Gutter_gale"), SubResource("Gutter_roman")])
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_maple"), SubResource("Gutter_park"), SubResource("Gutter_ditch"), SubResource("Gutter_alley"), SubResource("Gutter_sunny"), SubResource("Gutter_hill"), SubResource("Gutter_woods"), SubResource("Gutter_school"), SubResource("Gutter_quiet"), SubResource("Gutter_low"), SubResource("Gutter_country"), SubResource("Gutter_orchard"), SubResource("Gutter_culvert"), SubResource("Gutter_roman"), SubResource("Gutter_steps"), SubResource("Gutter_wash"), SubResource("Gutter_city"), SubResource("Gutter_flood"), SubResource("Gutter_cedar"), SubResource("Gutter_mountain"), SubResource("Gutter_gale"), SubResource("Gutter_storm")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),

@@ -36,6 +36,8 @@ uniform float stone_mean = 0.136;
 uniform float lawn_mean = 0.237;
 // How deep the photographed bumps are.
 uniform float tar_relief = 1.1;
+// How bleached the road is: 0 is new tar, 1 is old pale grey.
+uniform float tar_worn = 0.0;
 uniform float stone_relief = 0.8;
 group_uniforms;
 
@@ -177,6 +179,7 @@ void fragment() {
 	tar_color *= mix(1.0, tar_parts.r, 0.8);
 	tar_color = mix(tar_color, vec3(0.012), seam * 0.8);
 	tar_color *= 0.35 + 0.65 * smoothstep(0.0, 0.35, light);
+	tar_color = mix(tar_color, tar_color * 3.4 + vec3(0.075, 0.072, 0.066), tar_worn);
 	float tar_height = -seam * 0.8;
 	vec2 tar_lean = untiled_lean(tar_normal, at / tar_size, pick) * tar_relief;
 	// Puddles gather in the low patches of the road when it is wet.

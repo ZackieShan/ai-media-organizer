@@ -1,5 +1,5 @@
 class_name PavingStones
-extends RefCounted
+extends LaidBed
 ## A road of big, uneven stones, the way the Romans laid one: each stone its
 ## own shape and its own height, domed with wear, with open joints between
 ## them and two ruts worn along it by cartwheels.

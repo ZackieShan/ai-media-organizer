@@ -65,7 +65,7 @@ var _slopes: PackedFloat32Array = PackedFloat32Array()
 ## How steeply the whole block falls, end to end.
 var mean_slope: float = 0.02
 ## The road's stones, on a street that is paved with them. Null on tar.
-var stones: PavingStones = null
+var stones: LaidBed = null
 
 @onready var _path: Path3D = $GutterPath
 @onready var _mesh_instance: MeshInstance3D = $Mesh
@@ -75,7 +75,9 @@ var stones: PavingStones = null
 func _ready() -> void:
 	_bake_frames()
 	_measure_slope()
-	if tuning.paving_stones:
+	if tuning.stream_bed:
+		stones = StreamBed.new(tuning, self)
+	elif tuning.paving_stones:
 		stones = PavingStones.new(tuning, length, drain_start())
 	_build_mesh()
 
@@ -117,6 +119,8 @@ func to_world(distance: float, offset: float, height: float = 0.0) -> Vector3:
 
 ## Height of the ground above the gutter's deepest line, at this offset from the curb.
 func profile_height(offset: float) -> float:
+	if tuning.stream_bed:
+		return StreamBed.profile(tuning, offset)
 	if offset < 0.0:
 		# The sidewalk tips gently toward the street, so it sheds water.
 		return tuning.curb_height - offset * tuning.sidewalk_slope
@@ -130,6 +134,25 @@ func profile_height(offset: float) -> float:
 		(tuning.pan_width - tuning.channel_offset) * tuning.pan_slope
 		+ maxf(from_edge - tuning.pan_width, 0.0) * tuning.road_slope
 	)
+
+
+## Height of the top of the far curb or the far bank, above the gutter's deepest line.
+func far_height() -> float:
+	return profile_height(tuning.road_width) + (0.0 if tuning.stream_bed else tuning.curb_height)
+
+
+## The holes in the street that something is built down inside: each is how
+## far along and out from the curb it starts, and how long and wide it is.
+func openings() -> Array[Rect2]:
+	var holes: Array[Rect2] = []
+	if tuning.stream_bed:
+		return holes
+	var from: float = tuning.channel_offset - tuning.folded_half
+	for distance: float in tuning.folded_distances:
+		holes.append(Rect2(distance - tuning.folded_long * 0.5, from, tuning.folded_long, tuning.folded_half * 2.0))
+	if tuning.ending == "grate":
+		holes.append(Rect2(drain_start(), from, tuning.drain_length, tuning.folded_half * 2.0))
+	return holes
 
 
 ## Distance along the gutter where the storm drain opening begins.
@@ -330,8 +353,8 @@ func _measure_slope() -> void:
 
 
 func _build_mesh() -> void:
-	var curb_top: float = tuning.curb_height
-	var far_walk: float = profile_height(tuning.road_width) + tuning.curb_height
+	var far_walk: float = far_height()
+	var holes: Array[Rect2] = openings()
 
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -368,6 +391,9 @@ func _build_mesh() -> void:
 				pit_depth(start, near.x), pit_depth(start, far.x),
 				pit_depth(end, far.x), pit_depth(end, near.x),
 			]
+			# A stream is a mesh of its own, banks and all.
+			if tuning.stream_bed:
+				continue
 			# A road of stones is a mesh of its own, laid between the curbs.
 			if stones != null and near.x > -0.0005 and far.x < tuning.road_width + 0.0005 and not is_equal_approx(near.x, far.x):
 				continue
@@ -387,7 +413,7 @@ func _build_mesh() -> void:
 					is_zero_approx(near.x) and is_zero_approx(far.x)
 					and maxf(near.y, far.y) <= tuning.drain_height + 0.001
 				)
-				if at_drain and in_mouth:
+				if at_drain and in_mouth and tuning.ending == "curb":
 					color = drain_color / shade
 					open_mouth = true
 			elif across < tuning.pan_width:
@@ -397,6 +423,9 @@ func _build_mesh() -> void:
 			elif is_equal_approx(near.x, far.x):
 				color = curb_color
 			color *= shade
+			for hole: Rect2 in holes:
+				if hole.has_point(Vector2(middle, across)):
+					open_mouth = true
 			# Where each corner is from the middle of the pothole, for the shader that draws it.
 			var places: Array[Vector2] = [
 				Vector2(start - tuning.pothole_distance, near.x - tuning.pothole_offset),
@@ -425,6 +454,8 @@ func _build_mesh() -> void:
 	shape.set_faces(faces)
 	_collision.shape = shape
 
+	if tuning.stream_bed:
+		return
 	_add_lawn(surface, to_local_space, -tuning.sidewalk_width, profile_height(-tuning.sidewalk_width), -1.0)
 	_add_lawn(surface, to_local_space, tuning.road_width + tuning.sidewalk_width, far_walk, 1.0)
 
@@ -432,6 +463,7 @@ func _build_mesh() -> void:
 	material.shader = preload("res://street/street_surface.gdshader")
 	for map: String in ["tar_map", "tar_normal", "tar_arm", "stone_map", "stone_normal", "stone_arm", "lawn_map"]:
 		material.set_shader_parameter(map, Textures.map((STREET_PHOTOGRAPHS[map] as String).replace("granular_concrete", tuning.curb_stone)))
+	material.set_shader_parameter(&"tar_worn", tuning.road_worn)
 	if pothole:
 		material.set_shader_parameter(&"pit_map", _pit_picture())
 		material.set_shader_parameter(&"pit_size", Vector2(tuning.pothole_length, tuning.pothole_width) * PIT_MAP_REACH)
@@ -446,15 +478,18 @@ func _build_mesh() -> void:
 func _section(fine: bool) -> Array[Vector2]:
 	var curb_top: float = tuning.curb_height
 	var road_edge: float = profile_height(tuning.road_width)
-	var far_walk: float = road_edge + tuning.curb_height
+	var far_walk: float = far_height()
 	var section: Array[Vector2] = [
 		Vector2(-tuning.sidewalk_width, profile_height(-tuning.sidewalk_width)),
 		Vector2(-0.16, profile_height(-0.16)),
 		Vector2(0.0, curb_top),
-		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
+		Vector2(0.0, clampf(tuning.drain_height, tuning.curb_fillet_height, curb_top)),
 		Vector2(0.0, tuning.curb_fillet_height),
 	]
 	var inner: Array[float] = [tuning.channel_offset, tuning.pan_width, (tuning.road_width + tuning.pan_width) * 0.5]
+	if not openings().is_empty():
+		inner.append(tuning.channel_offset - tuning.folded_half)
+		inner.append(tuning.channel_offset + tuning.folded_half)
 	if fine:
 		var from: float = maxf(tuning.pothole_offset - tuning.pothole_width * 0.5 * PIT_REACH, 0.02)
 		var to: float = tuning.pothole_offset + tuning.pothole_width * 0.5 * PIT_REACH
@@ -528,6 +563,9 @@ func _slab_joints() -> PackedFloat32Array:
 	for step: float in tuning.step_distances:
 		extras.append(step)
 		extras.append(step + tuning.dip_ramp_length)
+	for hole: Rect2 in openings():
+		extras.append(hole.position.x)
+		extras.append(hole.end.x)
 	for extra: float in extras:
 		if extra > 0.0 and extra < length:
 			joints.append(extra)

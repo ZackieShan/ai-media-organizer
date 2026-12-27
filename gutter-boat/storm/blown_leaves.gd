@@ -90,7 +90,7 @@ func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_count = tuning.road_leaves
-	_far_curb = street.profile_height(tuning.road_width) + tuning.curb_height
+	_far_curb = street.far_height()
 	_y.resize(_count)
 	_wet.resize(_count)
 	_size.resize(_count)

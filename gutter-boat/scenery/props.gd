@@ -13,6 +13,8 @@ const FOLDER: String = "res://art/models/props/"
 ## and facing of the one it stands in for. Where there is one with a
 ## prop's name it is used in place of the Blender one.
 const GENERATED: String = "res://art/models/tripo/"
+## Plants, rocks and logs scanned from real ones (see art/models/wild/README.md).
+const SCANNED: String = "res://art/models/wild/"
 
 ## False to show only the models built in Blender (Tuning.generated_models).
 ## Read as each model is first fetched, so set it before anything is drawn.
@@ -22,6 +24,8 @@ static var use_generated: bool = true
 const SWAYS: Dictionary[StringName, Sway.Plant] = {
 	&"tree_a": Sway.Plant.TREE, &"tree_b": Sway.Plant.TREE, &"tree_c": Sway.Plant.TREE,
 	&"hedge": Sway.Plant.HEDGE, &"grass_tuft": Sway.Plant.GRASS,
+	&"fern_a": Sway.Plant.GRASS, &"fern_b": Sway.Plant.GRASS, &"sprig": Sway.Plant.GRASS,
+	&"nettle": Sway.Plant.GRASS, &"bush_a": Sway.Plant.HEDGE, &"bush_b": Sway.Plant.HEDGE,
 }
 
 static var _meshes: Dictionary[StringName, Mesh] = {}
@@ -59,6 +63,8 @@ static func has_generated(prop: StringName) -> bool:
 
 
 static func _path(prop: StringName) -> String:
+	if ResourceLoader.exists(SCANNED + String(prop) + ".gltf"):
+		return SCANNED + String(prop) + ".gltf"
 	return (GENERATED if has_generated(prop) else FOLDER) + String(prop) + ".glb"
 
 

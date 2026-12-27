@@ -60,9 +60,19 @@ func _ready() -> void:
 			_build_mountain()
 		"roman":
 			_build_roman()
+		"backyard":
+			_build_houses()
+			for side: float in [-1.0, 1.0]:
+				_build_garden_fence(side, 3.0)
+		"woods", "desert":
+			pass
 		_:
 			_build_houses()
-	_build_flowers()
+	if tuning.stream_bed:
+		Wilds.new(self, street, tuning).build()
+	else:
+		_build_flowers()
+	_build_yard_things()
 	_build_backdrop()
 	_build_road_line()
 	_build_dry_day()
@@ -152,7 +162,7 @@ func _build_houses() -> void:
 	lit.emission = tuning.window_lit_color
 	var near_edge: float = -tuning.sidewalk_width - tuning.house_setback
 	var far_edge: float = tuning.road_width + tuning.sidewalk_width + tuning.house_setback
-	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	var far_height: float = street.far_height()
 	# The lawn is level where the houses stand, and they stand on it, not in it.
 	var up: float = street.lawn_rise(tuning.house_setback) - 0.05
 	for planned: HouseRow.House in HouseRow.plan(tuning, street.length):
@@ -188,6 +198,69 @@ func _build_houses() -> void:
 		add_child(house)
 		house.global_transform = Transform3D(Basis(along, Vector3.UP, front).orthonormalized().scaled_local(Vector3.ONE * planned.size), ground)
 	_build_paving()
+
+
+## A board fence along the bottom of the gardens, this far back.
+func _build_garden_fence(side: float, back: float) -> void:
+	var edge: float = -tuning.sidewalk_width - back if side < 0.0 else tuning.road_width + tuning.sidewalk_width + back
+	var height: float = (tuning.curb_height if side < 0.0 else street.far_height()) + street.lawn_rise(back, side) - 0.12
+	var along: float = -6.0
+	while along < street.length + 6.0:
+		_stand_along(&"board_fence", along, 2.0, edge, height, side)
+		along += 2.0
+
+
+## Trees on the front lawns, and a basketball hoop by a driveway.
+func _build_yard_things() -> void:
+	if tuning.setting != "houses":
+		return
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 77
+	if tuning.yard_trees:
+		var kinds: Array[StringName] = [&"tree_a", &"tree_b", &"tree_c"]
+		for side: float in [-1.0, 1.0]:
+			var paved: Array[Vector2] = HouseRow.level_spots(tuning, street.length, side)
+			var along: float = dice.randf_range(-3.0, 3.0)
+			while along < street.length + 4.0:
+				var clear: bool = true
+				for strip: Vector2 in paved:
+					clear = clear and absf(along - strip.x) > strip.y * 0.5 + 0.7
+				if clear:
+					_stand(kinds[dice.randi() % 3], along, side, dice.randf_range(1.5, 2.8), dice.randf_range(0.62, 0.95), dice.randf() * TAU, 0.2)
+					along += tuning.tree_spacing * dice.randf_range(0.8, 1.4)
+				else:
+					along += 0.6
+	if tuning.yard_hoop and Props.has_generated(&"basketball_hoop"):
+		_stand(&"basketball_hoop", street.length * 0.36, 1.0, 0.7)
+
+
+## Weeds that have come up along the joint between the gutter and the road, in runs with gaps between.
+func _build_joint_weeds() -> void:
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 19
+	var kinds: Array[StringName] = [&"weed_a", &"weed_b", &"grass_tuft", &"dandelion"]
+	var places: Dictionary[StringName, Array] = {}
+	for kind: StringName in kinds:
+		places[kind] = []
+	var middle: float = 0.0
+	for weed: int in tuning.joint_weeds:
+		if weed % 9 == 0:
+			middle = dice.randf_range(0.0, street.length)
+		var distance: float = clampf(middle + dice.randfn(0.0, 0.32), 0.0, street.length)
+		# Most in the road's joint. Some along the lawn's edge.
+		var by_lawn: bool = weed % 5 == 0
+		var offset: float = -0.01 if by_lawn else tuning.pan_width + dice.randfn(0.0, 0.012)
+		var roll: float = dice.randf()
+		var kind: StringName = kinds[0 if roll < 0.32 else (1 if roll < 0.6 else (2 if roll < 0.93 else 3))]
+		var size: float = dice.randf_range(0.22, 0.6) if kind != &"grass_tuft" else dice.randf_range(0.25, 0.7)
+		places[kind].append(Transform3D(
+			Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3.ONE * size),
+			street.to_world(distance, offset, street.profile_height(offset) - 0.004),
+		))
+	for kind: StringName in kinds:
+		var stood: Array[Transform3D] = []
+		stood.assign(places[kind])
+		_stand_many(kind, stood)
 
 
 ## The far-off trees and roofs: a picture on a wall standing in a ring round
@@ -324,7 +397,7 @@ func _build_paving() -> void:
 	concrete.uv1_scale = Vector3.ONE * 0.6
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	var far_height: float = street.far_height()
 	for side: float in [-1.0, 1.0]:
 		var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
 		var lawn: float = tuning.curb_height if side < 0.0 else far_height
@@ -368,7 +441,7 @@ func _add_slab(surface: SurfaceTool, from: Array[Vector3], to: Array[Vector3], s
 ## both sidewalks, and bins put out along them. The backs of the houses
 ## show over the top.
 func _build_alley() -> void:
-	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	var far_height: float = street.far_height()
 	for side: float in [-1.0, 1.0]:
 		var edge: float = -tuning.sidewalk_width - 0.12 if side < 0.0 else tuning.road_width + tuning.sidewalk_width + 0.12
 		var height: float = street.profile_height(-tuning.sidewalk_width) if side < 0.0 else far_height
@@ -440,7 +513,7 @@ func _beside(distance: float, offset: float, height: float) -> Vector3:
 ## otherwise turned that far round, in radians.
 func _stand(prop: StringName, distance: float, side: float, back: float, size: float = 1.0, turn: float = NAN, sink: float = 0.0) -> MeshInstance3D:
 	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
-	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var lawn: float = tuning.curb_height if side < 0.0 else street.far_height()
 	var at: float = clampf(distance, 0.0, street.length)
 	var rise: float = street.lawn_rise(maxf(back, 0.0), side) if back > 0.0 else 0.0
 	var ground: Vector3 = _beside(distance, edge + side * back, lawn + rise - sink)
@@ -475,7 +548,7 @@ func _stand_many(prop: StringName, places: Array[Transform3D]) -> void:
 ## Where a thing scattered on the lawn stands: turned any way round, and sunk a little.
 func _strewn(distance: float, side: float, back: float, size: float, sink: float) -> Transform3D:
 	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
-	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var lawn: float = tuning.curb_height if side < 0.0 else street.far_height()
 	var turned: Basis = Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
 	return Transform3D(turned, _beside(distance, edge + side * back, lawn + street.lawn_rise(back, side) - sink))
 
@@ -484,7 +557,7 @@ func _strewn(distance: float, side: float, back: float, size: float, sink: float
 func _run_along(prop: StringName, side: float, back: float, sink: float = 0.0) -> void:
 	var piece: float = maxf(Props.mesh(prop).get_aabb().size.x, 0.5)
 	var edge: float = (-tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width) + side * back
-	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var lawn: float = tuning.curb_height if side < 0.0 else street.far_height()
 	var along: float = -6.0
 	while along < street.length + 6.0:
 		var from: Vector3 = _beside(along, edge, lawn + street.lawn_rise(back, side) - sink)
@@ -621,7 +694,7 @@ func _build_mountain() -> void:
 ## A park: trees on wide lawns, some of them leaning out over the gutter,
 ## a clipped hedge along the back, and a bench every so often.
 func _build_park() -> void:
-	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	var far_height: float = street.far_height()
 	var kinds: Array[StringName] = [&"tree_a", &"tree_b", &"tree_c"]
 	var stands: Dictionary[StringName, Array] = {&"tree_a": [], &"tree_b": [], &"tree_c": []}
 	for side: float in [-1.0, 1.0]:
@@ -677,7 +750,13 @@ func _build_flowers() -> void:
 		Color(0.92, 0.9, 0.84), Color(0.9, 0.7, 0.12), Color(0.85, 0.35, 0.5),
 		Color(0.75, 0.16, 0.12), Color(0.5, 0.38, 0.75),
 	]
-	var far_height: float = street.profile_height(tuning.road_width) + tuning.curb_height
+	if tuning.joint_weeds > 0:
+		_build_joint_weeds()
+	var far_height: float = street.far_height()
+	# Nothing grows through a driveway.
+	var paved: Dictionary[float, Array] = {}
+	for side: float in [-1.0, 1.0]:
+		paved[side] = HouseRow.paving(tuning, street.length, side) if HouseRow.has_walks(tuning) else []
 	if tuning.flower_count > 0:
 		for kind: StringName in [&"daisy", &"tulip"]:
 			# A copy of the model whose petals take each flower's own colour.
@@ -701,6 +780,8 @@ func _build_flowers() -> void:
 				# The models stand 20 cm tall.
 				var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
 				turn = turn.scaled_local(Vector3.ONE * _random.randf_range(0.7, 1.5))
+				if _is_paved(paved[-1.0 if near_side else 1.0], distance):
+					turn = turn.scaled(Vector3.ONE * 0.001)
 				patch.set_instance_transform(flower, Transform3D(turn, street.to_world(distance, offset, ground)))
 				patch.set_instance_color(flower, petal_colors[_random.randi() % petal_colors.size()].srgb_to_linear())
 			_show_patch(patch)
@@ -720,8 +801,17 @@ func _build_flowers() -> void:
 				ground = far_height
 			var turn: Basis = Basis(Vector3.UP, _random.randf_range(0.0, TAU))
 			turn = turn.scaled_local(Vector3.ONE * _random.randf_range(0.8, 1.9))
+			if _is_paved(paved[1.0 if tuft % 4 == 0 else -1.0], distance):
+				turn = turn.scaled(Vector3.ONE * 0.001)
 			tufts.set_instance_transform(tuft, Transform3D(turn, street.to_world(distance, offset, ground)))
 		_show_patch(tufts)
+
+
+func _is_paved(strips: Array, distance: float) -> bool:
+	for strip: Vector2 in strips:
+		if absf(distance - strip.x) < strip.y * 0.5 + 0.04:
+			return true
+	return false
 
 
 func _show_patch(patch: MultiMesh) -> void:

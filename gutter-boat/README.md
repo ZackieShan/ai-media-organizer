@@ -147,32 +147,70 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are seventeen gutters to work through: the ten the club started
-with, and seven more after them with weather and places of their own (a dry
-sunny day, a light rain with no wind, downtown, a farm lane, a mountain
-road, a gale, and a Roman road). Getting a boat to the storm drain
-at the bottom of one opens the next, and you carry the boat on your bench
-from one to the other. What is open is written in your player's book.
+There are twenty-three gutters. Our street is always the first. The rest
+are mixed: streets, valley gutters and streams follow one another in no
+grouping, and get harder on the whole as they go. Getting a boat to the end
+of one opens the next, and you carry the boat on your bench from one to
+the other. What is open is written in your player's book.
+
+To put them in another order, drag them about in the `gutters` list in the
+tuning resource. Books keep progress by each gutter's `id`, not by its
+place, so nobody loses anything. A book from before the gutters were mixed
+is read by the old order (`Profile.OLD_ORDER`) and keeps everything it had
+open, with whatever now stands in between.
 
 | | Gutter | Length | Fall | Where it is | What it is like |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Our street | 40 m | 2.1% | Painted houses behind lawns | A bit of everything, on a gentle slope. The heap of leaves, a fallen branch, the driveway, the storm drain |
-| 2 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top, a garbage can has blown over into the gutter and a lump of somebody's wall has come down further on. No cars fit, no leaf dam, no flowers |
+| 2 | Maple Court | 37 m | 2% | Houses behind lawns, with trees in the yards | The first valley gutter: no upright curb, only a shallow V of pale concrete with weeds in the joint. One iron grate folded across it drinks about a third of the water. A branch, a heap of leaves, a garden hose. It ends at a grate that has lost its middle bars. Prize: soap |
 | 3 | The park road | 65 m | 1.4% | Trees, hedges and benches on wide lawns, no houses | The long one. It winds, and half way down it goes nearly flat for a dozen metres, where the water slows and spreads. More leaves and twigs in the water than anywhere, open ground so the wind gets at a sail, hardly a car |
-| 4 | The hill | 53 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
-| 5 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
-| 6 | The school road | 47 m | 2.6% | Houses, at home time | A car every eight to sixteen seconds, twice as much junk as our street, and the things that happen lean toward what kids drop: balls, bottles, a flip flop, somebody else's paper boat. A leaf dam two thirds of the way down |
-| 7 | Under the side street | 35 m | 3.1% | Houses, and a side street that crosses the gutter | The gutter goes through a six metre concrete box under the crossing. It is dark in there, the rain and the wind stay out, the water is squeezed between two walls, and the roof is 20 cm up: a tall mast will not fit. The game follows the boat through from behind |
-| 8 | Stair street | 41 m | 8% | Houses on the steepest street in town | The street goes down in steps. Five 8 cm waterfalls six metres apart, each with a pool above it and white water at its foot, on a slope steeper than the hill |
-| 9 | The flood | 44 m | 1.9% | The main road, under water | Half as deep again as anywhere else in a downpour, with more running in off the road. A hydrant, a burst main, a hose and a big pipe add to it, the leaves dam it right across, and a car comes by every six to twelve seconds |
-| 10 | The storm of the year | 73 m | 4.8% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
-| 11 | Car wash Saturday | 40 m | 2.1% | Houses, in the sun | No rain at all. A garden hose at the top where somebody is washing a car on a driveway, and a curb pipe a third of the way down where somebody is draining a pool. Shallow and slow, so a heavy boat grounds. Buckets of water come often. Prize: sponge |
-| 12 | The quiet close | 40 m | 2.1% | Houses, new and neat | A light rain and no wind at all. No cracks, no pothole, no gravel, no grate: only a low heap of leaves near the bottom. Prize: marble |
-| 13 | Main Street | 52 m | 2% | Downtown: brick fronts, parked cars, meters | A car every few seconds. A garbage can, a grate, bricks, a pothole, a hydrant and a burst main. The road is four lanes wide. Prize: foil dish |
-| 14 | The farm lane | 61 m | 2.7% | A lane between rail fences, fields, a barn | The longest bends. A heap of leaves, gravel, a fallen branch, five frogs, and a car about once a run. Rain a little lighter. Prize: bark |
-| 15 | The mountain road | 49 m | 9.6% | Pines, boulders, a guard rail, a log cabin | The steepest gutter there is, and it bends. Three cracks, gravel, a branch, a pothole, a 10 cm drop, and runoff from a pipe. Prize: tea light |
-| 16 | The big blow | 57 m | 3.5% | Houses, in a gale | Full downpour from the first second to nearly the last, rain driven sideways, gusts every few seconds at twice the usual speed. Leaves, a branch, a garbage can. Prize: balloon |
-| 17 | The Roman road | 48 m | 3.1% | An old Roman town: shops, houses, a temple, a fountain | Paved with big uneven stones. Water runs in the joints and the cart ruts and breaks over the proud stones. Three rows of stepping stones to thread. No cars. Prize: candle |
+| 4 | The ditch behind the houses | 35 m | 2.4% | Between garden fences, long grass and nettles | The first stream: a pebble bed with soft banks, dry until it rains. Two bars of stones with a gap in each and a pool below, rocks, a heap of leaves, a branch. It runs away into a pipe under a lane. No cars. Prize: snail |
+| 5 | The back alley | 24 m | 4% | Brick walls and board fences close on both sides, bins out, the backs of houses over the top | Short and quick, over in twenty seconds if nothing goes wrong. The walls keep most of the wind out. A downpipe empties the roofs into the gutter near the top, a garbage can has blown over into the gutter and a lump of somebody's wall has come down further on. No cars fit, no leaf dam, no flowers |
+| 6 | Car wash Saturday | 40 m | 2.1% | Houses, in the sun | No rain at all. A garden hose at the top where somebody is washing a car on a driveway, and a curb pipe a third of the way down where somebody is draining a pool. Shallow and slow, so a heavy boat grounds. Buckets of water come often. Prize: sponge |
+| 7 | The hill | 53 m | 6.3% | Houses again, stepping down the slope | Three times as steep as our street. The water is thin and runs at nearly 2 m/s, well past the speed of its own waves, so it stands up over every crack and stone. A bigger drop off the driveway, three cracks, more gravel, a burst main in the road. Boats get hung up and knocked about |
+| 8 | The stream in the woods | 43 m | 3.7% | Trees, ferns, stumps, mossy rocks | Four step pools, rocks in midstream, two logs to sail under, a branch and a leaf dam. Prize: ladybird |
+| 9 | The school road | 47 m | 2.6% | Houses, at home time | A car every eight to sixteen seconds, twice as much junk as our street, and the things that happen lean toward what kids drop: balls, bottles, a flip flop, somebody else's paper boat. A leaf dam two thirds of the way down |
+| 10 | The quiet close | 40 m | 2.1% | Houses, new and neat | A light rain and no wind at all. No cracks, no pothole, no gravel, no grate: only a low heap of leaves near the bottom. Prize: marble |
+| 11 | The bottom road, after dark | 41 m | 0.5% | The same kind of street at dusk: lamps and windows lit, a deep blue sky | Nearly flat. The water is slow, deep and floods right across the road. The leaves dam it from side to side, a hose and a big pipe keep feeding it, the hydrant and a burst main add to it, and a car comes by every ten seconds or so to throw a wave at the curb |
+| 12 | The farm lane | 61 m | 2.7% | A lane between rail fences, fields, a barn | The longest bends. A heap of leaves, gravel, a fallen branch, five frogs, and a car about once a run. Rain a little lighter. Prize: bark |
+| 13 | The cul-de-sac | 34 m | 1.8% | The same kind of street, in the sun | No rain. A hose and a pool feed the V, and two folded grates take some of it back. Slow boats run out of water. Prize: sugar cube |
+| 14 | Under the side street | 35 m | 3.1% | Houses, and a side street that crosses the gutter | The gutter goes through a six metre concrete box under the crossing. It is dark in there, the rain and the wind stay out, the water is squeezed between two walls, and the roof is 20 cm up: a tall mast will not fit. The game follows the boat through from behind |
+| 15 | The Roman road | 48 m | 3.1% | An old Roman town: shops, houses, a temple, a fountain | Paved with big uneven stones. Water runs in the joints and the cart ruts and breaks over the proud stones. Three rows of stepping stones to thread. No cars. Prize: candle |
+| 16 | Stair street | 41 m | 8% | Houses on the steepest street in town | The street goes down in steps. Five 8 cm waterfalls six metres apart, each with a pool above it and white water at its foot, on a slope steeper than the hill |
+| 17 | The dry wash | 49 m | 3.2% | Desert: sand, boulders, grey bushes, quiver trees | A dry river bed. Hardly any rain falls here, but muddy water comes down from the hills in waves. Big boulders in midstream. Prize: toy dinosaur |
+| 18 | Main Street | 52 m | 2% | Downtown: brick fronts, parked cars, meters | A car every few seconds. A garbage can, a grate, bricks, a pothole, a hydrant and a burst main. The road is four lanes wide. Prize: foil dish |
+| 19 | The flood | 44 m | 1.9% | The main road, under water | Half as deep again as anywhere else in a downpour, with more running in off the road. A hydrant, a burst main, a hose and a big pipe add to it, the leaves dam it right across, and a car comes by every six to twelve seconds |
+| 20 | Cedar Hill Drive | 47 m | 6.3% | A steep street of houses | Three folded grates, a branch, a trash can, gravel, a drop and a hard storm, all in one V. Prize: glow stick |
+| 21 | The mountain road | 49 m | 9.6% | Pines, boulders, a guard rail, a log cabin | The steepest gutter there is, and it bends. Three cracks, gravel, a branch, a pothole, a 10 cm drop, and runoff from a pipe. Prize: tea light |
+| 22 | The big blow | 57 m | 3.5% | Houses, in a gale | Full downpour from the first second to nearly the last, rain driven sideways, gusts every few seconds at twice the usual speed. Leaves, a branch, a garbage can. Prize: balloon |
+| 23 | The storm of the year | 73 m | 4.8% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
+
+### Valley gutters
+
+An American suburb often has no upright curb, only a shallow V of concrete.
+The curb and pan numbers shape it (`curb_height`, `curb_fillet_height`,
+`channel_offset`, `pan_width`). `road_worn` bleaches the road,
+`joint_weeds` grows weeds along the joint, and `yard_trees` puts trees on
+the lawns. `folded_distances` places up to three iron grates, folded along
+the V (`obstacles/folded_grate.gd`). They are real plates with real holes
+and a pit below, and `folded_drain` says how much water each takes.
+
+### Streams
+
+`stream_bed` swaps the gutter and the road for the bed and banks of a
+stream (`street/stream_bed.gd`). The same numbers shape it, and the
+"Stream" group adds bars of stones with pools below them
+(`pool_distances`), rocks (`rocks_per_metre`, `rocks_midstream`), logs to
+sail under (`log_distances`) and the photographs of the bed and banks. The
+water, the boats and the picture all ask the same bed, so a rock that looks
+proud is one the water goes round. `scenery/wilds.gd` plants the banks:
+"backyard", "woods" or "desert".
+
+### How a gutter ends
+
+`ending` is "curb" (the opening in the curb), "grate" (a folded grate
+with its middle bars gone) or "pipe" (a round pipe under a lane,
+`obstacles/pipe_end.gd`). Each has its own view from inside.
 
 ### Weather is a number
 
@@ -186,8 +224,8 @@ a gutter can have rain and no wind (The quiet close) or sun and a breeze.
 and a pool on the lawn by the pipe. They are scenery: the hose and the
 pipe are the water.
 
-Making your own gutter opens after the first ten (`gutters_for_maker`),
-so adding gutters does not push that further away.
+Making your own gutter opens once you have cleared any ten
+(`gutters_for_maker`), so adding gutters does not push that further away.
 
 ### Places
 
@@ -696,7 +734,7 @@ its own. Things come thicker the harder it rains.
 
 ## Make a gutter
 
-A tile on the front page, shut until you have cleared the first ten of the
+A tile on the front page, shut until you have cleared any ten of the
 club's gutters. Pick how long the gutter is (20, 36 or
 56 m), how steep, whether it is straight, has one bend or wiggles, which
 of the club's streets it looks like, and how hard it rains. The gutter is
