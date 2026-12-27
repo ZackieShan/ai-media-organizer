@@ -38,6 +38,14 @@ WHO = {
     # the department store's two employees: standing, leaning in a little, hands together in front
     "clerk_f": {"pose": "stand", "height": 1.68, "seat": 0.0, "knees": 0.0, "fore": (0.34, 0.46, -0.82), "lean": 6.0, "twist": 20.0},
     "clerk_m": {"pose": "stand", "height": 1.80, "seat": 0.0, "knees": 0.0, "fore": (0.10, 0.05, -0.99), "lean": 6.0, "twist": 0.0},
+    # the crowd: no faces, dressed for 1990. Their files are Tripo's walk animations (with the figure in them); they
+    # get three clips: that walk, standing, and sitting
+    "man_a": {"pose": "crowd", "height": 1.78, "seat": 0.44, "knees": 0.10},
+    "man_b": {"pose": "crowd", "height": 1.74, "seat": 0.44, "knees": 0.10},
+    "woman_a": {"pose": "crowd", "height": 1.66, "seat": 0.44, "knees": 0.02},
+    "woman_b": {"pose": "crowd", "height": 1.64, "seat": 0.44, "knees": 0.03},
+    "boy": {"pose": "crowd", "height": 1.38, "seat": 0.44, "knees": 0.06},
+    "girl": {"pose": "crowd", "height": 1.30, "seat": 0.44, "knees": 0.03},
 }
 
 
@@ -181,6 +189,109 @@ def pose(arm, L, spec):
     bpy.context.view_layer.update()
 
 
+# Tripo's first rig names its bones
+NAMED = {"thighL": "L_Thigh", "shinL": "L_Calf", "footL": "L_Foot", "armL": "L_Upperarm", "foreL": "L_Forearm", "clavL": "L_Clavicle",
+         "thighR": "R_Thigh", "shinR": "R_Calf", "footR": "R_Foot", "armR": "R_Upperarm", "foreR": "R_Forearm", "clavR": "R_Clavicle",
+         "neck": "NeckTwist01", "head": "Head"}
+STAND = {"pose": "stand", "fore": (0.10, 0.05, -0.99), "lean": 1.0, "twist": 0.0}
+SIT = {"pose": "sit", "fore": (0.60, 0.34, -0.72), "lean": 3.0, "twist": 40.0}
+
+
+def rest(arm):
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.location = (0, 0, 0)
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+
+
+def curves(act):
+    """An action's curves, in this Blender or the last."""
+    if hasattr(act, "fcurves"):
+        return act.fcurves
+    out = []
+    for layer in act.layers:
+        for strip in layer.strips:
+            for slot in act.slots:
+                bag = strip.channelbag(slot)
+                if bag is not None:
+                    out.extend(bag.fcurves)
+    return out
+
+
+def use(arm, act):
+    arm.animation_data_create()
+    arm.animation_data.action = act
+    if act is not None and hasattr(act, "slots") and len(act.slots) and arm.animation_data.action_slot is None:
+        arm.animation_data.action_slot = act.slots[0]
+    bpy.context.view_layer.update()
+
+
+def walk_clip(arm, act, scale):
+    """Tripo's walk, made this figure's size and kept on the spot. Returns how fast it covers ground (m/s)."""
+    for fc in curves(act):
+        if fc.data_path.endswith("location"):
+            for k in fc.keyframe_points:
+                k.co[1] *= scale
+                k.handle_left[1] *= scale
+                k.handle_right[1] *= scale
+    act.name = "walk"
+    use(arm, act)
+    sc = bpy.context.scene
+    f0, f1 = act.frame_range
+    # Tripo's walk holds the arms well out from the sides. Bring each down to hang by the hip, keeping its swing:
+    # the same turn (about the shoulder) at every key, the one that takes where the arm points on average to there.
+    for side, sgn in (("L", 1.0), ("R", -1.0)):
+        name = NAMED["arm" + side]
+        pb = arm.pose.bones[name]
+        fcs = sorted([fc for fc in curves(act) if fc.data_path == 'pose.bones["%s"].rotation_quaternion' % name], key=lambda fc: fc.array_index)
+        if len(fcs) != 4:
+            continue
+        times = [k.co[0] for k in fcs[0].keyframe_points]
+        mean = Vector((0, 0, 0))
+        for t in times:
+            sc.frame_set(int(t), subframe=t - int(t))
+            mean += segment(arm, name, Vector((0, sgn, 0)))
+        want = Vector((0.0, 0.13 * sgn, -1.0)).normalized()     # the figure faces -Y here... sideways is X or Y; see below
+        side_axis = Vector((mean.x, mean.y, 0.0))
+        if side_axis.length > 1e-3:
+            side_axis.normalize()
+            want = (side_axis * 0.13 + Vector((0, 0, -1.0))).normalized()
+        q = mean.normalized().rotation_difference(want)
+        new = []
+        for t in times:
+            sc.frame_set(int(t), subframe=t - int(t))
+            at = pb.matrix.translation.copy()
+            pb.matrix = Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-at) @ pb.matrix
+            new.append(pb.rotation_quaternion.copy())
+        for i in range(1, len(new)):                        # no flips between keys
+            if new[i].dot(new[i - 1]) < 0:
+                new[i].negate()
+        for i, qq in enumerate(new):
+            for c in range(4):
+                k = fcs[c].keyframe_points[i]
+                k.co[1] = qq[c]
+                k.handle_left[1] = qq[c]
+                k.handle_right[1] = qq[c]
+        for fc in fcs:
+            fc.update()
+    n = 48
+    hip, foot = [], []
+    for i in range(n + 1):
+        f = f0 + (f1 - f0) * i / n
+        sc.frame_set(int(f), subframe=f - int(f))
+        hip.append(arm.pose.bones["Hip"].matrix.translation.copy())
+        foot.append(arm.pose.bones[NAMED["footL"]].matrix.translation.copy())
+    drift = (hip[-1] - hip[0]).length
+    # how far the left foot goes back and forth under the hips, twice over, is the ground covered
+    rel = [(foot[i] - hip[i]).y for i in range(n + 1)]
+    ground = sum(abs(rel[i + 1] - rel[i]) for i in range(n)) / 2.0
+    seconds = (f1 - f0) / sc.render.fps
+    print("walk: %.2f s, hips drift %.2f m, ground %.2f m" % (seconds, drift, ground))
+    return ground / seconds, drift
+
+
 def keys(arm, L, name, seconds=4.0, fps=30):
     """One looping clip: the seated pose, breathing."""
     act = bpy.data.actions.new(name)
@@ -244,6 +355,12 @@ def build(name, spec):
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, name + ".glb"))
     arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
     mesh = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.vertices) > 1000][0]
+    crowd = spec["pose"] == "crowd"
+    walk = arm.animation_data.action if (crowd and arm.animation_data) else None
+    fps = bpy.context.scene.render.fps
+    if walk is not None:
+        use(arm, None)
+        rest(arm)
     for o in list(bpy.data.objects):
         if o not in (arm, mesh) and o.type == "MESH":
             bpy.data.objects.remove(o)           # the importer's bone shapes
@@ -292,25 +409,58 @@ def build(name, spec):
             bake_normals(high, mesh, name)
             bpy.data.objects.remove(high)
     print("%s: %d triangles, %.2f m" % (name, sum(len(p.vertices) - 2 for p in mesh.data.polygons), mesh.dimensions.z))
-    L = find_limbs(arm)
-    # names the game (and the next person to open the file) can read
-    for b in arm.data.bones:
-        if "::" in b.name:
-            b.name = b.name.replace("tripo::", "").replace("::", "_")
-    L = find_limbs(arm)
-    for role, bn in list(L.items()):
-        if isinstance(bn, str):
-            arm.data.bones[bn].name = role
-            L[role] = role
-    L["spine"] = []
-    for i, bn in enumerate(find_limbs_spine(arm)):
-        arm.data.bones[bn].name = "spine%d" % i
-        L["spine"].append("spine%d" % i)
-    print(json.dumps(L))
-    pose(arm, L, spec)
-    keys(arm, L, spec["pose"])
+    info = {"height": spec["height"]}
+    if crowd:
+        L = dict(NAMED)
+        L["spine"] = ["Waist", "Spine01", "Spine02"]
+        _, drift = walk_clip(arm, walk, s)
+        speed = 0.60 * spec["height"]            # Tripo's walk, before it is put on the spot, covers 0.60 of the figure's height a second
+        if drift > 0.2:
+            raise SystemExit("%s: the walk travels (%.2f m); ask Tripo for it in place" % (name, drift))
+        clips = [walk]
+        for sp in (STAND, SIT):
+            use(arm, None)
+            rest(arm)
+            pose(arm, L, dict(spec, **sp))
+            clips.append(keys(arm, L, sp["pose"], fps=fps))
+        use(arm, None)
+        rest(arm)
+        for act in clips:                            # one track each, so each is exported as a clip
+            tr = arm.animation_data.nla_tracks.new()
+            tr.name = act.name
+            st = tr.strips.new(act.name, int(act.frame_range[0]), act)
+            st.name = act.name
+            if hasattr(st, "action_slot") and st.action_slot is None and len(act.slots):
+                st.action_slot = act.slots[0]
+        info.update({"clip": "stand", "crowd": True, "walkSpeed": round(speed, 3), "seatHeight": spec["seat"], "standUpAdvance": 0.33,
+                     "eyes": round(spec["height"] * 0.935, 3), "eyesSat": round(spec["seat"] + 0.80 * spec["height"] * 0.52, 3)})
+    else:
+        L = find_limbs(arm)
+        # names the game (and the next person to open the file) can read
+        for b in arm.data.bones:
+            if "::" in b.name:
+                b.name = b.name.replace("tripo::", "").replace("::", "_")
+        L = find_limbs(arm)
+        for role, bn in list(L.items()):
+            if isinstance(bn, str):
+                arm.data.bones[bn].name = role
+                L[role] = role
+        L["spine"] = []
+        for i, bn in enumerate(find_limbs_spine(arm)):
+            arm.data.bones[bn].name = "spine%d" % i
+            L["spine"].append("spine%d" % i)
+        print(json.dumps(L))
+        pose(arm, L, spec)
+        keys(arm, L, spec["pose"])
+        info.update({"clip": spec["pose"], "eyes": round((spec["seat"] + 0.80 * spec["height"] * 0.52 if spec["pose"] == "sit" else spec["height"] * 0.935), 3)})
     if PREVIEW:
+        if crowd:
+            use(arm, clips[0])                       # look at them mid-stride
+            bpy.context.scene.frame_set(14)
         shoot(name, mesh)
+        if crowd:
+            use(arm, None)
+            rest(arm)
     os.makedirs(OUT, exist_ok=True)
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -320,7 +470,7 @@ def build(name, spec):
                               export_image_format="JPEG", export_jpeg_quality=90, export_animations=True, export_skins=True,
                               export_yup=True, export_apply=False)
     # what the game needs to know about them
-    return {"clip": spec["pose"], "height": spec["height"], "eyes": round((spec["seat"] + 0.80 * spec["height"] * 0.52 if spec["pose"] == "sit" else spec["height"] * 0.935), 3)}
+    return info
 
 
 def shoot(name, mesh):

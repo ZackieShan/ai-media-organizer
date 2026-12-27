@@ -136,6 +136,11 @@ func spawn(def: Dictionary, zone: World.Zone, parent: Node3D = null) -> Person:
 	if not loaded:
 		return null
 	var who: String = def.get("who", "man_a")
+	if not World.lite.has("oldcrowd"):
+		# the crowd as scanned figures in the clothes of 1990 (no faces), where their files are there
+		var q := spawn_scan(who, def, zone, parent, true)
+		if q != null:
+			return q
 	var model: Dictionary = models.get(who, models.values()[0])
 	var p := Person.new()
 	p.def = def
@@ -196,7 +201,10 @@ func spawn(def: Dictionary, zone: World.Zone, parent: Node3D = null) -> Person:
 ## blender/tripo_people.py (assets/people/tripo/<name>.glb, one clip). They keep their own skin and clothes.
 var _scans := {}
 
-func spawn_scan(name: String, def: Dictionary, zone: World.Zone) -> Person:
+# what the scanned figures have in place of the first crowd's clips
+const SCAN_CLIP := { "idle": "stand", "browse": "stand", "staff": "stand", "eat": "sit", "drive": "sit", "applaud": "sit", "stand_up": "stand" }
+
+func spawn_scan(name: String, def: Dictionary, zone: World.Zone, parent: Node3D = null, crowd := false) -> Person:
 	var path := "res://assets/people/tripo/%s.glb" % name
 	if not ResourceLoader.exists(path) or World.lite.has("no_" + name):       # --lite=no_teacher,... for test runs short of memory
 		return null
@@ -207,13 +215,16 @@ func spawn_scan(name: String, def: Dictionary, zone: World.Zone) -> Person:
 	p.def = def
 	p.zone = zone
 	p.info = _scans.get(name, {})
+	if crowd != bool(p.info.get("crowd", false)):
+		return null
 	p.root = Node3D.new()
 	var body: Node3D = (load(path) as PackedScene).instantiate()
 	p.root.add_child(body)
 	p.anim = body.find_child("AnimationPlayer", true, false)
 	p.skel = body.find_child("Skeleton3D", true, false)
 	p.mesh = p.skel.find_children("*", "MeshInstance3D", true, false)[0]
-	p.mesh.layers = World.L_DYN | World.L_FACE
+	var outdoors := zone != null and zone.outdoors
+	p.mesh.layers = (World.L_DYN | World.L_SUN if outdoors else World.L_DYN) if crowd else World.L_DYN | World.L_FACE
 	p.mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	p.mesh.extra_cull_margin = 1.0
 	p.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -225,32 +236,71 @@ func spawn_scan(name: String, def: Dictionary, zone: World.Zone) -> Person:
 		m.rim_enabled = true                   # the soft edge skin and wool have under a lamp
 		m.rim = 0.18
 		m.rim_tint = 0.6
+		if crowd and not outdoors:
+			# a little of the light that comes back up off a pale floor, which the lamps overhead do not give
+			m.emission_enabled = true
+			m.emission_texture = m.albedo_texture
+			m.emission = Color.WHITE
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_energy_multiplier = 0.3
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if World.lite.has("clay"):
 			m.albedo_texture = null
 			m.albedo_color = World.CLAY
 		p.mesh.set_surface_override_material(i, m)
-	p.head = p.skel.find_bone("head")
-	p.neck = p.skel.find_bone("neck")
+	p.head = p.skel.find_bone("head") if p.skel.find_bone("head") >= 0 else p.skel.find_bone("Head")
+	p.neck = p.skel.find_bone("neck") if p.skel.find_bone("neck") >= 0 else p.skel.find_bone("NeckTwist01")
 	p.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	p.prefix = String(p.anim.get_node(p.anim.root_node).get_path_to(p.skel))
 	p.yaw = def.get("yaw", 0.0)
 	p.y = def.get("y", 0.0)
-	p.k = String(p.info.get("clip", "sit"))
-	p.x = def.p[0]
-	p.z = def.p[1]
-	p.bump = false
 	for an in p.anim.get_animation_list():
 		p.anim.get_animation(an).loop_mode = Animation.LOOP_LINEAR
-	if p.anim.has_animation(p.k):
-		p.anim.play(p.k, 0.0)
-		p.clip = p.k
-		p.anim.advance(randf() * 4.0)
+	if crowd:
+		p.k = def.get("k", "idle")
+		p.speed = p.info.get("walkSpeed", 1.0)
+		if not outdoors:
+			p.root.add_child(_shadow_blob())
+		if def.has("path"):
+			p.x = def.path[0][0]
+			p.z = def.path[0][1]
+			p.seg = 0
+			p.t = randf()
+			_advance(p, 0.0)
+		else:
+			p.x = def.p[0]
+			p.z = def.p[1]
+		play(p, CLIP_FOR.get(p.k, "idle"), 0.0)
+		p.anim.advance(randf() * 10.0)
+	else:
+		p.k = String(p.info.get("clip", "sit"))
+		p.x = def.p[0]
+		p.z = def.p[1]
+		p.bump = false
+		if p.anim.has_animation(p.k):
+			p.anim.play(p.k, 0.0)
+			p.clip = p.k
+			p.anim.advance(randf() * 4.0)
 	p.root.position = Vector3(p.x, p.y, p.z)
 	p.root.rotation.y = p.yaw
-	zone.group.add_child(p.root)
+	(parent if parent != null else zone.group).add_child(p.root)
 	list.append(p)
 	return p
+
+
+## A soft dark patch under somebody indoors, so they stand on the floor.
+func _shadow_blob() -> Decal:
+	var d := Decal.new()
+	d.texture_albedo = _blob
+	d.size = Vector3(1.0, 0.6, 1.0)
+	d.position = Vector3(0, 0.1, 0)
+	d.cull_mask = World.L_STATIC
+	d.upper_fade = 0.0
+	d.lower_fade = 0.0
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 28.0
+	d.distance_fade_length = 6.0
+	return d
 
 
 # Cloth and leather photographed by Poly Haven (CC0): [average colour of the photograph, repeats to the metre]
@@ -266,7 +316,7 @@ var _real: Shader
 ## Dress one person as a real one (the two adults in the office). `look` gives, for each part of them
 ## (skin, hair, top, bottom, shoes): { "fabric": name, "tint": Color or null for the cloth's own colours, ... }.
 func make_real(p: Person, look: Dictionary) -> void:
-	if p == null:
+	if p == null or p.scan:
 		return
 	if _real == null:
 		_real = load("res://native/shaders/person_real.gdshader")
@@ -340,7 +390,17 @@ func reset_crowd() -> void:
 
 
 func play(p: Person, clip: String, blend := 0.3) -> void:
-	if not p.anim.has_animation(clip):
+	if p.scan:
+		if clip == "stand_up" and p.clip == "sit":
+			# no clip of getting up: they are simply standing, a step in front of the chair
+			var adv: float = p.info.get("standUpAdvance", 0.33)
+			p.x += sin(p.yaw) * adv
+			p.z += cos(p.yaw) * adv
+			blend = 0.45
+		clip = SCAN_CLIP.get(clip, clip)
+		if not p.anim.has_animation(clip):
+			return
+	elif not p.anim.has_animation(clip):
 		clip = "idle"
 	if p.clip == clip:
 		return
@@ -462,6 +522,8 @@ func update(dt: float, _t: float, playing: bool) -> void:
 			var yaw := angle_difference(p.root.global_rotation.y, atan2(cp.x - w.x, cp.z - w.z))
 			yaw = clampf(yaw, -1.25, 1.25) * p.look_amt
 			var eyes: float = p.info.get("eyes", 1.55 * p.info.get("height", 1.7) / 1.7)
+			if p.clip == "sit" and p.info.has("eyesSat"):
+				eyes = p.info.eyesSat
 			var pitch := clampf(atan2(cp.y - (w.y + eyes), sqrt(d2)), -0.4, 0.4) * p.look_amt
 			p.look_yaw += (yaw - p.look_yaw) * minf(1.0, dt * 5.0)
 			p.look_pitch += (pitch - p.look_pitch) * minf(1.0, dt * 5.0)
