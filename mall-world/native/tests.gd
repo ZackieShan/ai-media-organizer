@@ -459,8 +459,6 @@ func picked(i: int) -> void:
 				sub_t = 0.0
 				g.audio.play("sfx_pencil", 1.0)
 				g.audio.play("sfx_card", 1.0, 1.0, 0.3)
-				if step == CARDS - 1:
-					g.say("the last one is blank.", 4.5)
 		"photos":
 			if sub == "pick" and i < 2:
 				if step < pairs.size() - 1 and i == pairs[step][2]:

@@ -86,6 +86,15 @@ void vertex() {
 #endif
 	v_local = VERTEX;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifndef WAVE
+	{
+		// Thin things (chair backs, partitions, leaves) are two faces in one place, back to back, and both are drawn.
+		// Slide whichever looks away a hair further along its line of sight: it stays put on the screen and always loses.
+		vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+		vec3 ray = VERTEX - eye;
+		VERTEX += ray * (smoothstep(-0.02, 0.06, dot(NORMAL, normalize(ray))) * 0.0009);
+	}
+#endif
 }
 
 void fragment() {

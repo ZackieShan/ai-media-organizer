@@ -58,7 +58,12 @@ WORLD["sun"] = [round(to_sun.x, 4), round(to_sun.z, 4), round(-to_sun.y, 4)]
 
 setup_cycles()
 if BAKE:
+    # The sand is a plane at height 0 that runs on under everything north of the beach: out of the way of the floors
+    # that are at height 0 too, or they are baked with it lying on top of them (black).
+    sand = bpy.data.objects.get("sea__unlit")
+    if sand: sand.location.z -= 0.06
     bake_atlases()
+    if sand: sand.location.z += 0.06
     bake_props()
     WORLD["probes"] = render_probes()
 

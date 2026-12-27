@@ -74,6 +74,8 @@ var lost := 0.0
 var grime: ShaderMaterial
 var sludge: ShaderMaterial
 var pool: MeshInstance3D
+var murk: StandardMaterial3D
+var shell: MeshInstance3D
 var sets: Array = []                             # three kinds of cell: { grime, piles, growth, floats: MultiMesh, counts }
 var decks: Array = []                            # for each cell copy: [the nodes that carry them]
 var tints: Array = []                            # [material, its clean colour, its filthy one]
@@ -82,11 +84,12 @@ var glow_mats: Array[StandardMaterial3D] = []
 var glow_lamp: OmniLight3D
 var cups: Node3D                                 # behind the first right door
 var telly: Node3D                                # behind the second
-var telly_mat: StandardMaterial3D
+var telly_mat: ShaderMaterial
 var burst: Node3D
 var flies: MultiMesh
 var fly_at: Array[Vector3] = []
 var drips: MultiMesh
+var toilet: ArrayMesh
 var folk: Array = []                             # the ones who are using it
 var portal: DreamView
 var portal_quad: MeshInstance3D
@@ -165,20 +168,26 @@ func _build() -> void:
 		grp().add_child(s.node)
 		stalls.append(s)
 	_build_portal()
+	for h in cells.holders:                             # the clean puddles that were here: it is not water any more
+		for mi in h.get_children():
+			if mi is MeshInstance3D and not (mi as MeshInstance3D).mesh is QuadMesh and (mi as MeshInstance3D).mesh.get_aabb().size.y < 0.01: mi.visible = false
 	# what gets dirty
 	var seen := {}
-	for mi in cells.holders[0].find_children("*", "MeshInstance3D", true, false):
+	var from: Array = cells.holders[0].find_children("*", "MeshInstance3D", true, false)
+	if src != null: from.append_array(src.find_children("*", "MeshInstance3D", true, false))
+	for mi in from:
 		for i in (mi as MeshInstance3D).mesh.get_surface_count():
 			var m := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
 			if m == null or seen.has(m):
 				continue
 			seen[m] = true
 			var to = { "bath_wall": Color(0.62, 0.50, 0.30), "bath_floor": Color(0.50, 0.38, 0.22), "partition": Color(0.62, 0.52, 0.36), "ceiling_plain": Color(0.55, 0.47, 0.32),
-				"porcelain": Color(0.80, 0.68, 0.45), "porcelain_stain": Color(0.62, 0.46, 0.26), "white": Color(0.7, 0.6, 0.4) }.get(m.resource_name)
+				"porcelain": Color(0.80, 0.68, 0.45), "porcelain_stain": Color(0.62, 0.46, 0.26), "white": Color(0.7, 0.6, 0.4), "metal": Color(0.55, 0.42, 0.28), "door_stall": Color(0.62, 0.52, 0.34) }.get(m.resource_name)
 			if to != null:
 				var c: Color = m.get_shader_parameter("albedo")
 				tints.append([m, c, Color(c.r * to.r, c.g * to.g, c.b * to.b)])
 	_build_filth()
+	_soil_doors()
 	_build_glow()
 	_build_behind()
 	flies = _swarm(64, _tiny(Vector3(0.007, 0.005, 0.010)), Color(0.01, 0.01, 0.012))
@@ -212,7 +221,7 @@ func _swarm(count: int, mesh: Mesh, c: Color) -> MultiMesh:
 	return mm
 
 
-## A turned shape: [[radius, height], ...], squashed to an oval.
+## A turned shape: [[radius, height], ...], squashed to an oval. The profile runs so that its outside is on the way out and down.
 static func _lathe(sf: SurfaceTool, prof: Array, segs: int, sx: float, sz: float, at := Vector3.ZERO) -> void:
 	for i in prof.size() - 1:
 		for k in segs:
@@ -224,25 +233,44 @@ static func _lathe(sf: SurfaceTool, prof: Array, segs: int, sx: float, sz: float
 				sf.add_vertex(q[v])
 
 
-static func _toilet() -> ArrayMesh:
+## One toilet: bowl, seat, lid up, cistern. Surface 0 is china, 1 is what is in it.
+static func _toilet(cistern := true) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var sf := SurfaceTool.new()
 	sf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sf.set_smooth_group(0)
-	_lathe(sf, [[0.11, 0.0], [0.13, 0.14], [0.19, 0.32], [0.205, 0.40], [0.19, 0.415], [0.15, 0.37], [0.11, 0.30]], 14, 0.86, 1.16)
+	_lathe(sf, [[0.12, 0.31], [0.15, 0.385], [0.192, 0.405], [0.20, 0.395], [0.185, 0.34], [0.135, 0.26], [0.10, 0.17], [0.105, 0.09], [0.128, 0.03], [0.125, 0.0]], 18, 0.90, 1.20)
+	sf.set_smooth_group(1)
+	_lathe(sf, [[0.140, 0.408], [0.146, 0.428], [0.178, 0.434], [0.207, 0.428], [0.212, 0.408]], 18, 0.90, 1.20)          # the seat
+	sf.index()                                         # (append_from brings its own indices: without this the bowl would have none)
 	sf.set_smooth_group(-1)
-	var b := BoxMesh.new()
-	b.size = Vector3(0.40, 0.40, 0.18)
-	sf.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.60, -0.41)))
+	var lid := CylinderMesh.new()
+	lid.top_radius = 0.205
+	lid.bottom_radius = 0.205
+	lid.height = 0.018
+	lid.radial_segments = 20
+	lid.rings = 1
+	sf.append_from(lid, 0, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 - 0.16) * Basis.from_scale(Vector3(0.90, 1.0, 1.16)), Vector3(0, 0.66, -0.27)))
+	if cistern:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.37, 0.30, 0.15)
+		sf.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.56, -0.385)))
+		b.size = Vector3(0.40, 0.03, 0.18)
+		sf.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.725, -0.385)))
 	sf.generate_normals()
 	sf.commit(out)
 	sf = SurfaceTool.new()
 	sf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sf.set_smooth_group(0)
-	_lathe(sf, [[0.142, 0.355], [0.06, 0.372], [0.001, 0.378]], 14, 0.86, 1.16)
+	_lathe(sf, [[0.001, 0.368], [0.06, 0.362], [0.142, 0.345]], 14, 0.90, 1.20)
 	sf.generate_normals()
 	sf.commit(out)
 	return out
+
+
+func _china(m: ArrayMesh) -> void:
+	m.surface_set_material(0, w.live_material("grown_porcelain", Color(0.60, 0.55, 0.42), 0.0, 0.2, { "detail": Vector4(0.25, 0.15, 0.0006, 7) }))
+	m.surface_set_material(1, w.live_material("bowl_filth", Color(0.13, 0.08, 0.03), 0.0, 0.15, { "detail": Vector4(0.4, 0.2, 0.002, 12) }))
 
 
 func _multi(mesh: Mesh, list: Array, customs := false) -> MultiMesh:
@@ -262,9 +290,9 @@ func _build_filth() -> void:
 	grime = ShaderMaterial.new()
 	grime.shader = load("res://native/shaders/grime.gdshader")
 	grime.set_shader_parameter("sheet", load("res://assets/art/grime.png"))
-	var toilet := _toilet()
-	toilet.surface_set_material(0, w.live_material("grown_porcelain", Color(0.60, 0.55, 0.42), 0.0, 0.2, { "detail": Vector4(0.25, 0.15, 0.0006, 7) }))
-	toilet.surface_set_material(1, w.live_material("bowl_filth", Color(0.13, 0.08, 0.03), 0.0, 0.15, { "detail": Vector4(0.4, 0.2, 0.002, 12) }))
+	toilet = _toilet()
+	var grown := _toilet(false)
+	for m in [toilet, grown]: _china(m)
 	var pile := SphereMesh.new()
 	pile.radius = 1.0
 	pile.height = 2.0
@@ -299,33 +327,41 @@ func _build_filth() -> void:
 				var xc := x0 + (i + 0.5) * sw
 				# round every toilet: rings on the floor, runs down the wall behind, something at the splash line
 				put.call(Vector3(xc + rng.randf_range(-0.15, 0.15), 0.0, wall + s * rng.randf_range(0.6, 0.95)), Vector3.UP, rng.randf_range(0.8, 1.25), rng.randf_range(0.8, 1.2), RING, [0.0, 0.0, 0.6][rng.randi() % 3], rng.randf_range(0.6, 0.95), rng.randf() * TAU)
-				put.call(Vector3(xc + rng.randf_range(-0.2, 0.2), 1.95 - rng.randf() * 0.4, wall), face, rng.randf_range(0.7, 1.2), rng.randf_range(1.2, 1.9), DRIPS, [0.0, 0.5, 1.0][rng.randi() % 3], rng.randf_range(0.55, 1.0), 0.0)
-				if rng.randf() < 0.7:
-					put.call(Vector3(xc + rng.randf_range(-0.3, 0.3), rng.randf_range(0.7, 1.1), wall), face, 0.9, 0.9, SPLAT, [0.0, 0.8, 1.4][rng.randi() % 3], rng.randf_range(0.7, 1.0), rng.randf_range(-0.4, 0.4))
+				var hh := rng.randf_range(1.5, 2.5)
+				put.call(Vector3(xc + rng.randf_range(-0.2, 0.2), H - hh * 0.5, wall), face, rng.randf_range(0.8, 1.4), hh, DRIPS, [-0.4, 0.0, 0.8][rng.randi() % 3], rng.randf_range(0.6, 1.0), 0.0)
+				if rng.randf() < 0.85:
+					put.call(Vector3(xc + rng.randf_range(-0.3, 0.3), rng.randf_range(0.7, 1.1), wall), face, 1.0, 1.0, SPLAT, [-0.4, 0.0, 1.2][rng.randi() % 3], rng.randf_range(0.7, 1.0), rng.randf_range(-0.4, 0.4))
 				if rng.randf() < 0.55:
-					put.call(Vector3(xc + rng.randf_range(-0.4, 0.4), rng.randf_range(1.6, 2.5), wall), face, rng.randf_range(0.7, 1.4), rng.randf_range(0.7, 1.4), MOULD, rng.randf_range(0.0, 1.4), 0.95, rng.randf() * TAU)
-				# on the partitions
-				var side: int = 1 if rng.randf() < 0.5 else -1
-				var xp := x0 + (i + (0 if side > 0 else 1)) * sw + side * 0.017
-				put.call(Vector3(xp, rng.randf_range(0.9, 1.5), wall + s * rng.randf_range(0.5, 1.1)), Vector3(side, 0, 0), 0.8, 0.8, [HANDS, SCRATCH, SMEAR, SPLAT, SCRATCH][rng.randi() % 5], rng.randf_range(0.0, 1.2), 0.95, rng.randf_range(-0.15, 0.15))
+					put.call(Vector3(xc + rng.randf_range(-0.4, 0.4), rng.randf_range(1.6, 2.5), wall), face, rng.randf_range(0.7, 1.4), rng.randf_range(0.7, 1.4), MOULD, rng.randf_range(-0.5, 1.2), 0.95, rng.randf() * TAU)
+				# on the partitions, both sides of every one of them
+				for side in [1, -1]:
+					var xp: float = x0 + (i + (0 if side > 0 else 1)) * sw + side * 0.017
+					put.call(Vector3(xp, rng.randf_range(0.8, 1.4), wall + s * rng.randf_range(0.5, 1.0)), Vector3(side, 0, 0), 0.95, 0.95, [HANDS, SCRATCH, SMEAR, SPLAT, SCRATCH][rng.randi() % 5], rng.randf_range(-0.7, 1.0), 1.0, rng.randf_range(-0.15, 0.15))
+					put.call(Vector3(xp, 1.95 - 0.85, wall + s * 0.75), Vector3(side, 0, 0), 1.5, 1.7, DRIPS, rng.randf_range(-0.6, 1.2), rng.randf_range(0.3, 0.6), 0.0)
+				# down the fronts, where hands have been, and out under every door into the aisle
+				var front: float = -s * A + s * 0.021
+				put.call(Vector3(x0 + i * sw + (0.17 if i == 0 else 0.0), rng.randf_range(0.95, 1.12), front), face, 0.62, rng.randf_range(1.4, 1.75), [DRIPS, SMEAR, DRIPS][rng.randi() % 3], rng.randf_range(-0.8, 0.8), rng.randf_range(0.6, 0.95), 0.0)
+				if rng.randf() < 0.5:
+					put.call(Vector3(x0 + i * sw + (0.17 if i == 0 else 0.0), rng.randf_range(1.0, 1.5), front + s * 0.002), face, 0.55, 0.55, HANDS, rng.randf_range(-0.5, 1.0), 1.0, rng.randf_range(-0.3, 0.3))
+				put.call(Vector3(xc + rng.randf_range(-0.15, 0.15), 0.0, front + s * rng.randf_range(-0.25, 0.25)), Vector3.UP, rng.randf_range(0.9, 1.5), rng.randf_range(0.9, 1.4), [RING, SPLAT, SMEAR, HAIR][rng.randi() % 4], rng.randf_range(-0.6, 0.6), 0.95, rng.randf() * TAU)
 			# along the aisle floor
-			for i in 3:
-				put.call(Vector3(rng.randf_range(-3.6, 4.0), 0.0, -s * rng.randf_range(0.2, 0.95)), Vector3.UP, rng.randf_range(0.7, 1.6), rng.randf_range(0.7, 1.6), [RING, SMEAR, HAIR, SPLAT][rng.randi() % 4], rng.randf_range(0.0, 1.2), 0.9, rng.randf() * TAU)
+			for i in 5:
+				put.call(Vector3(rng.randf_range(-4.2, 4.0), 0.0, -s * rng.randf_range(0.0, 0.8)), Vector3.UP, rng.randf_range(0.8, 1.8), rng.randf_range(0.8, 1.8), [RING, SMEAR, HAIR, SPLAT][rng.randi() % 4], rng.randf_range(-0.7, 1.0), 1.0, rng.randf() * TAU)
 			# the two ends of the row, in the cross corridor
-			for q in [[x0, Vector3(-1, 0, 0)], [px * 0.5, Vector3(1, 0, 0)]]:
+			for q in [[x0 - 0.017, Vector3(-1, 0, 0)], [px * 0.5 + 0.017, Vector3(1, 0, 0)]]:
 				put.call(Vector3(q[0], 1.62, -s * 1.95), q[1], 1.7, 2.1, DRIPS, 0.0, 0.9, 0.0)
 				put.call(Vector3(q[0], rng.randf_range(0.9, 1.5), -s * rng.randf_range(1.6, 2.3)), q[1], 1.1, 1.1, [HANDS, SPLAT, MOULD, HANDS][rng.randi() % 4], rng.randf_range(0.2, 1.1), 1.0, 0.0)
-		for i in 7:                                        # the ceiling
-			put.call(Vector3(rng.randf_range(-4.2, 4.2), H, rng.randf_range(-2.5, 2.5)), Vector3.DOWN, rng.randf_range(0.9, 2.1), rng.randf_range(0.9, 2.1), [MOULD, RING, RING, MOULD, SPLAT][rng.randi() % 5], rng.randf_range(0.0, 1.5), 0.9, rng.randf() * TAU)
+		for i in 9:                                        # the ceiling
+			put.call(Vector3(rng.randf_range(-4.2, 4.2), H, rng.randf_range(-2.5, 2.5)), Vector3.DOWN, rng.randf_range(0.9, 2.1), rng.randf_range(0.9, 2.1), [MOULD, RING, RING, MOULD, SPLAT][rng.randi() % 5], rng.randf_range(-0.7, 1.2), 1.0, rng.randf() * TAU)
 		# heaped in the bowls. the first few at once, the rest later
 		var P := []
 		for i in n:
 			for s in [1, -1]:
-				if rng.randf() < 0.8:
-					var bad := rng.randf_range(-0.6, 1.8)
+				if rng.randf() < 0.9:
+					var bad := rng.randf_range(-1.2, 1.7)
 					var at := Vector3(x0 + (i + 0.5) * sw, 0.385, -s * (bz - 0.52))
 					P.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.135, 0.05 + 0.05 * rng.randf(), 0.15)), at), bad])
-					if bad > 0.9:                          # and over the side
+					if bad > 0.6 or bad < -0.7:            # and over the side
 						P.append([Transform3D(Basis.from_scale(Vector3(0.11, 0.035, 0.12)), Vector3(at.x + rng.randf_range(-0.16, 0.16), 0.02, at.z + s * rng.randf_range(0.30, 0.42))), bad])
 						P.append([Transform3D(Basis.from_scale(Vector3(0.05, 0.16, 0.035)), Vector3(at.x + rng.randf_range(-0.08, 0.08), 0.29, at.z + s * 0.225)), bad])
 		P.sort_custom(func(a, b) -> bool: return a[1] < b[1])
@@ -337,19 +373,19 @@ func _build_filth() -> void:
 			var b := Basis(xx, nn, xx.cross(nn)) * Basis(Vector3.UP, rng.randf_range(-0.7, 0.7) + (rng.randf() * TAU if absf(nn.y) > 0.9 else PI))
 			b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2))
 			T.append([Transform3D(b * Basis.from_scale(Vector3.ONE * size), at - nn * 0.02), bad])
-		for c in 5:                                        # clusters: a big one and its young
-			var on_ceiling := c < 2
+		for c in 7:                                        # clusters: a big one and its young
+			var on_ceiling := c < 3 or c == 5
 			var s := 1.0 if rng.randf() < 0.5 else -1.0
 			var at := Vector3(rng.randf_range(-3.8, 4.0), H, s * rng.randf_range(0.0, 0.9)) if on_ceiling else Vector3(x0 + (rng.randi() % n + 0.5) * sw + rng.randf_range(-0.3, 0.3), rng.randf_range(1.3, 2.1), s * bz)
-			if c == 4: at = Vector3(x0, rng.randf_range(0.7, 1.9), s * 1.95)
+			if c == 4: at = Vector3(x0 - 0.01, rng.randf_range(0.7, 1.9), s * 1.95)
 			var nn := Vector3.DOWN if on_ceiling else (Vector3(-1, 0, 0) if c == 4 else Vector3(0, 0, -s))
-			var bad := [1.0, 1.8, 0.95, 1.7, 1.6][c] as float
-			grow.call(at, nn, rng.randf_range(0.55, 0.95), bad)
-			for q in 7:
+			var bad := [0.9, 1.6, 1.8, 0.95, 1.7, 1.4, 1.5][c] as float
+			grow.call(at, nn, rng.randf_range(0.7, 1.05), bad)
+			for q in 9:
 				var a := rng.randf() * TAU
 				var r := rng.randf_range(0.30, 0.75)
 				var off := Vector3(cos(a), 0, sin(a)) * r if on_ceiling else (Vector3(0, sin(a), cos(a)) * r if c == 4 else Vector3(cos(a), sin(a), 0) * r)
-				grow.call(at + off, nn, rng.randf_range(0.10, 0.36), bad + rng.randf_range(0.0, 0.25))
+				grow.call(at + off, nn, rng.randf_range(0.12, 0.48), bad + rng.randf_range(0.0, 0.25))
 		T.sort_custom(func(a, b) -> bool: return a[1] < b[1])
 		# afloat: paper cups, and other things
 		var F := []
@@ -358,8 +394,23 @@ func _build_filth() -> void:
 		var L := []
 		for i in 6:
 			L.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.026, 0.022, rng.randf_range(0.05, 0.10))), Vector3(rng.randf_range(-4.0, 4.3), 0.004, rng.randf_range(-0.95, 0.95)))])
-		sets.append({ "grime": _multi(sq, G, true), "piles": _multi(pile, P), "growth": _multi(toilet, T), "cups": _multi(cup, F), "lumps": _multi(pile, L),
+		sets.append({ "grime": _multi(sq, G, true), "piles": _multi(pile, P), "growth": _multi(grown, T), "cups": _multi(cup, F), "lumps": _multi(pile, L),
 			"pile_bad": P.map(func(q) -> float: return q[1]), "grow_bad": T.map(func(q) -> float: return q[1]) })
+	# past the last copy there is nothing: a dark the colour of the air, all round
+	murk = StandardMaterial3D.new()
+	murk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	murk.albedo_color = Color(0.10, 0.12, 0.07).linear_to_srgb()
+	murk.cull_mode = BaseMaterial3D.CULL_FRONT
+	var round_you := BoxMesh.new()
+	round_you.size = Vector3(px * (2 * ni + 1) - 0.4, 8.0, pz * (2 * nj + 1) - 0.4)
+	shell = MeshInstance3D.new()
+	shell.mesh = round_you
+	shell.material_override = murk
+	shell.layers = World.L_FX
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	shell.visible = false
+	grp().add_child(shell)
 	for h in cells.holders:
 		var d := {}
 		for what in ["grime", "piles", "growth", "cups", "lumps"]:
@@ -388,6 +439,29 @@ func _build_filth() -> void:
 	_show_level()
 
 
+func _soil_doors() -> void:
+	var sq := QuadMesh.new()
+	sq.material = grime
+	var kinds := []
+	for v in 4:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77 + v
+		var G := []
+		for q in [[DRIPS, 0.35, 0.95, 0.82, 1.7, -0.6, 0.62], [[HANDS, SMEAR, SCRATCH, SPLAT][v], 0.35 + rng.randf_range(-0.1, 0.1), rng.randf_range(0.75, 1.0), 0.6, 0.6, -0.4, 1.0], [MOULD, 0.30, 0.2, 0.7, 0.55, 0.2, 0.9],
+				[[SMEAR, HANDS, SPLAT, HANDS][v], 0.45, 0.6, 0.5, 0.5, 0.7, 1.0]]:
+			var out: float = 0.0185 + 0.0004 * G.size()
+			G.append([Transform3D(Basis.from_scale(Vector3(q[3], q[4], 1.0)), Vector3(q[1], q[2], out)), Color(q[0], q[5], q[6], 0.0)])
+			G.append([Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(q[3], q[4], 1.0)), Vector3(0.7 - q[1], q[2], -out)), Color(q[0], q[5], q[6], 0.0)])
+		kinds.append(_multi(sq, G, true))
+	for k in stalls.size():
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = kinds[k % 4]
+		mi.layers = World.L_FX
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		stalls[k].node.add_child(mi)
+
+
 func _dress_cells() -> void:
 	for k in decks.size():
 		var s: Dictionary = sets[(k * 5 + k / 7 + seed_n) % 3]
@@ -406,11 +480,18 @@ func _show_level() -> void:
 		for what in ["cups", "lumps"]:
 			d[what].visible = level > 0.7
 			d[what].position.y = deep
-	sludge.set_shader_parameter("amount", clampf(level * 0.95 + wrong * 0.03, 0.0, 1.0))
+	sludge.set_shader_parameter("amount", clampf(0.24 + level * 0.40 + wrong * 0.03, 0.0, 1.0))
 	sludge.set_shader_parameter("pink", st.smooth(0.9, 2.0, level) * 0.85)
 	pool.position.y = deep
+
+
+## How stained everything itself is, 0 to 1 (it has to be put back: other places are made of the same things).
+var stain := 0.0
+
+func _stain(k: float) -> void:
+	stain = k
 	for q in tints:
-		(q[0] as ShaderMaterial).set_shader_parameter("albedo", (q[1] as Color).lerp(q[2], level * 0.5))
+		(q[0] as ShaderMaterial).set_shader_parameter("albedo", (q[1] as Color).lerp(q[2], k))
 
 
 func depth() -> float:
@@ -478,11 +559,24 @@ func _build_behind() -> void:
 	paper.albedo_color = Color(0.80, 0.76, 0.70)
 	paper.roughness = 0.8
 	var pink := StandardMaterial3D.new()
-	pink.albedo_color = PINK
+	pink.albedo_color = Color(0.72, 0.17, 0.38)
 	pink.roughness = 0.12
+	var china := StandardMaterial3D.new()
+	china.albedo_color = Color(0.62, 0.58, 0.47)
+	china.roughness = 0.2
+	# its own toilet, over the one in the bake, so that the light in there falls on it
+	var own := MeshInstance3D.new()
+	own.mesh = toilet
+	own.set_surface_override_material(0, china)
+	own.set_surface_override_material(1, pink)
+	own.layers = World.L_DYN
+	own.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	own.position = Vector3(0.35, 0.0, -0.98)
+	own.scale = Vector3(1.04, 1.02, 1.04)
+	cups.add_child(own)
 	pink.emission_enabled = true
 	pink.emission = PINK
-	pink.emission_energy_multiplier = 0.35
+	pink.emission_energy_multiplier = 0.03
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.165
 	disc.bottom_radius = 0.165
@@ -532,9 +626,9 @@ func _build_behind() -> void:
 	shell.albedo_color = Color(0.09, 0.06, 0.04)
 	shell.roughness = 0.45
 	_part(telly, _tiny(Vector3(0.62, 0.50, 0.46)), Vector3(0.35, 0.70, -1.02), shell)
-	telly_mat = StandardMaterial3D.new()
-	telly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	telly_mat.albedo_color = Color(0.6, 0.62, 0.7)
+	telly_mat = ShaderMaterial.new()
+	telly_mat.shader = load("res://native/shaders/crt.gdshader")
+	telly_mat.set_shader_parameter("gain", 0.34)
 	var scr: MeshInstance3D = Clues.quad(0.46, 0.36, telly_mat)
 	scr.position = Vector3(0.31, 0.71, -0.786)
 	telly.add_child(scr)
@@ -611,6 +705,8 @@ func layout(force: bool) -> void:
 				g.add_colliders(st.zone("bath").def.colliders, b_x(i), b_z(j))
 	w.place_cells(cells, spots, near, Vector2(b_x(mini(ci, 0) if half else ci), b_z(cj)))
 	pool.position = Vector3(b_x(ci) if not half else b_x(mini(ci, 0)) - 45.0 + px * 0.5, pool.position.y, b_z(cj))
+	shell.visible = not half
+	shell.position = Vector3(b_x(ci), H * 0.5, b_z(cj))
 	var used := 0
 	live.clear()
 	for i in range(ci - 3, ci + 4):
@@ -728,6 +824,7 @@ func leave() -> void:
 	level = 0.0
 	wrong = 0
 	_show_level()
+	_stain(0.0)
 	glow.visible = false
 	for q in folk:
 		q.y = -60.0
@@ -742,6 +839,9 @@ func _people() -> void:
 			if q != null:
 				q.bump = false
 				folk.append(q)
+				if q.scan:                             # it is dark in there
+					for i in q.mesh.mesh.get_surface_count():
+						(q.mesh.get_surface_override_material(i) as BaseMaterial3D).emission_energy_multiplier = 0.05
 	for q in folk:
 		q.posted = false
 		q.seen = false
@@ -826,10 +926,9 @@ func _right_door(d: Stall) -> void:
 		thing.visible = true
 		if right == 1:
 			var pics: Array = g.stages.pictures()
-			telly_mat.albedo_texture = pics[-1].tex if not pics.is_empty() else null
+			telly_mat.set_shader_parameter("use_tex", 0.0 if pics.is_empty() else 1.0)
+			if not pics.is_empty(): telly_mat.set_shader_parameter("tex", pics[-1].tex)
 			g.say_once("bath_tv", "someone has left a television. it is showing you.", 4.5)
-		else:
-			g.say_once("bath_cups", "it is full of something pink.", 4.0)
 		return
 	# behind the last: the hospital corridor, seen by a camera that stands as far into it as you stand from the door
 	var h: Dictionary = w.data.hosp
@@ -890,8 +989,10 @@ func update(dt: float, now: float, moved: float) -> void:
 	if absf(level - level_to) > 0.001 or fmod(t, 0.5) < dt:
 		level = move_toward(level, level_to, dt * 0.35)
 		_show_level()
+	if absf(stain - (0.35 + 0.3 * level)) > 0.004: _stain(move_toward(stain, 0.35 + 0.3 * level, dt * 0.16))
 	var grade: Dictionary = GRADES[clampi(roundi(level_to), 0, 2)]
 	g.set_grade(grade)
+	murk.albedo_color = murk.albedo_color.lerp(Color(grade.fog[0], grade.fog[1], grade.fog[2]).linear_to_srgb(), minf(1.0, dt))
 	p.speed_k = 1.0 - 0.15 * level
 	p.surface = "wet" if level > 0.25 or fmod(walked, 5.0) < 1.6 else "tile"
 	sludge.set_shader_parameter("walker", Vector4(p.x, p.z, clampf(moved / maxf(dt, 0.001) / 3.0, 0.0, 1.0), 0.0))
@@ -908,9 +1009,9 @@ func update(dt: float, now: float, moved: float) -> void:
 		lost = lost + dt if far > 32.0 else 0.0
 		if lost > 6.0 and opened == "": aim()          # wandered off: it is somewhere nearer now
 	for m in glow_mats:
-		var c: Color = PINK * (0.05 + 0.20 * glow_k) * float(m.get_meta("k"))
+		var c: Color = PINK * (0.035 + 0.13 * glow_k) * float(m.get_meta("k"))
 		m.albedo_color = Color(c.r, c.g, c.b, 1.0)
-	glow_lamp.light_energy = 0.5 + 1.6 * glow_k
+	glow_lamp.light_energy = 0.10 + 0.35 * glow_k
 
 	var want := ""
 	var act := Callable()
@@ -954,9 +1055,9 @@ func update(dt: float, now: float, moved: float) -> void:
 
 
 const GRADES := [
-	{ "exposure": 2.6, "fog": [0.10, 0.12, 0.08], "density": 0.045, "tint": [0.96, 1.0, 0.88], "sat": 0.78, "warp": 0.04 },
-	{ "exposure": 2.35, "fog": [0.13, 0.11, 0.04], "density": 0.055, "tint": [1.04, 1.0, 0.80], "sat": 0.88, "warp": 0.10 },
-	{ "exposure": 2.2, "fog": [0.13, 0.055, 0.045], "density": 0.066, "tint": [1.08, 0.95, 0.84], "sat": 0.98, "warp": 0.18 },
+	{ "exposure": 2.9, "fog": [0.10, 0.12, 0.07], "density": 0.056, "tint": [0.96, 1.0, 0.88], "sat": 0.78, "warp": 0.04 },
+	{ "exposure": 3.2, "fog": [0.10, 0.085, 0.03], "density": 0.062, "tint": [1.04, 1.0, 0.80], "sat": 0.88, "warp": 0.10 },
+	{ "exposure": 3.3, "fog": [0.10, 0.045, 0.035], "density": 0.070, "tint": [1.08, 0.95, 0.84], "sat": 0.98, "warp": 0.18 },
 ]
 
 
@@ -1030,8 +1131,32 @@ func _stand(d: Stall, open: bool) -> void:
 	if open: knock(d)
 
 
-func make_bad(k: int) -> void:
+func make_bad(k: int, move := false) -> void:
 	right = k
 	level = float(k)
 	level_to = level
+	opened = ""
+	cups.visible = false
+	telly.visible = false
+	if move:                                       # and look down an aisle at it
+		g.player.x = b_x(ci) - 3.9
+		g.player.z = b_z(cj)
+		g.player.yaw = -PI / 2.0
+		g.player.pitch = -0.08
+		aim()
 	_show_level()
+	layout(true)
+
+
+func to_person() -> void:
+	var q = folk[0]
+	q.x = b_x(ci) + x0 + 1.5 * sw
+	q.z = b_z(cj) - (A + 1.5 - 0.56)
+	q.y = 0.0
+	q.yaw = 0.0
+	g.folk.play(q, "sit", 0.0)
+	g.player.x = q.x + 0.1
+	g.player.z = b_z(cj) + 0.4
+	g.player.yaw = 0.0
+	g.player.pitch = -0.15
+	layout(true)

@@ -603,7 +603,7 @@ func _build_rows() -> void:
 	_sign_lamp.light_color = Clues.AMBER
 	_sign_lamp.omni_range = 11.0
 	_sign_lamp.omni_attenuation = 1.2
-	_sign_lamp.light_energy = 9.0
+	_sign_lamp.light_energy = 20.0
 	_sign_lamp.light_cull_mask = World.L_DYN
 	_sign_lamp.light_bake_mode = Light3D.BAKE_DISABLED
 	_sign_lamp.position = Vector3(0, -0.4, 1.2)
@@ -702,7 +702,6 @@ func closing_tick(dt: float) -> void:
 				g.audio.play("sfx_lights_out", 0.8, 1.2)
 				H.dark = 1.0 - q[1]
 				g.set_grade({ "exposure": q[2], "fog": [0.47 * q[1], 0.47 * q[1], 0.43 * q[1]], "density": 0.019 + 0.10 * H.dark })
-		if before < 2.4 and since >= 2.4: g.say_once("closed2", "the lights come back. there is nobody here.", 4.5)
 		if since > 3.0:
 			H.closing = -2.0
 			H["closed"] = true
@@ -761,7 +760,6 @@ func hall_update(dt: float, _t: float, _moved: float) -> void:
 		if f > 0.10 and not H.has("rail"):
 			H["rail"] = true
 			g.voice("\u201cplease hold the handrail. please, do not look down.\u201d", 6.4, "voice_pa_rail", 0.9)
-		if f > 0.50: g.say_once("esc2", "it is getting steeper.", 4.0)
 		g.set_grade({ "density": 0.019 + 0.02 * f, "exposure": 1.0 + 0.5 * smooth(0.8, 1.0, f) })
 		if s > e_len - 1.4 and not H.out:
 			H.out = true
@@ -1067,7 +1065,6 @@ func upper_update(dt: float, t: float, _moved: float) -> void:
 			for q in folk("breakroom"):
 				g.folk.play(q, "stand_up", 0.15)
 				q.look = 1
-			g.say("everyone at the table stands up.", 4.0)
 		if t > U.stood + 1.3 and t > U.get("out_at", 0.0):
 			U["out_at"] = t + 3.2
 			g.voice("\u201cget out.\u201d" if U.has("outs") else "\u201cGET OUT!\u201d", 2.2, "voice_getout_%d" % (2 if U.has("outs") else 1), 1.0)
@@ -1255,7 +1252,6 @@ func hosp_update(dt: float, _t: float, _moved: float) -> void:
 	var f0: float = h.entry[2] - h.flare[0]
 	var f1: float = h.entry[2] - h.flare[1]
 	var k := smooth(f0, f1, ly)
-	if ly > f0 + 4.0: g.say_once("hosp2", "the hallway is getting wider.", 4.0)
 	var in_air: bool = g.in_rect(h.airport, p.x, p.z)
 	if in_air:
 		g.say_once("air1", "it is an airport. you have a flight to catch. you have no ticket.", 5.5)
@@ -1299,8 +1295,6 @@ func hosp_update(dt: float, _t: float, _moved: float) -> void:
 		if HP.ping < 0.0:
 			HP.ping = 4.2
 			clues.ping(goal, { "ticket": 500.0, "gate": 1000.0, "door": 2000.0 }[HP.step], 0.22, 60.0)
-	if in_air and far < 7.0 and HP.step != "door":
-		g.say_once("day1", "a door, with daylight around its edges. it is not your gate.", 5.0)
 	if HP.opening == 0.0 and far < 2.0 and HP.step == "door":
 		want = "open the door"
 		act = func() -> void:
@@ -1505,7 +1499,6 @@ func trolley_tick(dt: float, t: float) -> Array:
 				show("trolley", true)
 				for q in riders: g.folk.play(q, "sit", 0.0)
 				g.audio.tram()
-				g.say("a trolley is coming down the beach.", 4.5)
 		"arriving":
 			if tro_run(dt, 9.0)[0]:
 				tro.state = "stopped"
@@ -1643,7 +1636,6 @@ func beach_update(dt: float, t: float, _moved: float) -> void:
 		g.say("there is a party on the top floor. you can hear it. you cannot see anyone.", 5.5)
 	if p.z > sh.water - 6.0 and not BE.has("water"):
 		BE["water"] = true
-		g.say("there is nowhere left to go but the water.", 5.5)
 	# the sand goes on down under the water, and so do you, as far as you can
 	if not (tro.state in ["riding", "school", "boarding"]):
 		var sea: Dictionary = sh.sea
@@ -1721,7 +1713,8 @@ func school_update(dt: float, t: float, _moved: float) -> void:
 	var in_class: bool = g.in_rect(s["class"], p.x, p.z)
 	if in_class: g.say_once("sch3", "your desk is where you left it. you know which coat hook was yours.", 5.5)
 	# the loudspeaker, and the door between the lockers that was never there
-	if SC.t > 11.0 and g.say_once("sch_pa", "the loudspeaker in the ceiling clicks on.", 3.5):
+	if SC.t > 11.0 and not SC.has("pa"):
+		SC["pa"] = true
 		if not g.audio.play("sfx_pa_click", 1.0): g.audio.play("synth_ding", 0.3, 0.6)
 		g.after(1.6, func(): g.voice("\u201c\u2026to the office, please.\u201d", 4.0, "voice_office", 1.0))
 		g.after(5.5, func(): g.say("it said your name first.", 4.0))
@@ -2063,13 +2056,28 @@ func debug(what: String) -> void:
 		"office": to_office()
 		"closing": H.closing = 0.0
 		"stall": bath.to_door()
-		"bath1": bath.make_bad(1)
-		"bath2": bath.make_bad(2)
+		"stall0": bath.to_door(false)
+		"bathtv":
+			bath.make_bad(1, true)
+			bath.to_door()
+		"bathsit":
+			bath.to_person()
+		"bath1", "bath1b": bath.make_bad(1, what.ends_with("b"))
+		"bath2", "bath2b": bath.make_bad(2, what.ends_with("b"))
 		"ticket":
 			HP.step = "gate"
 			HP["tries"] = 0
 			clues.ticket_on = true
 		"cast": tests.cast()
+		"lastgate":
+			HP.step = "door"
+			_boards(-1)
+		"photos":
+			# (nothing has been seen in a run that starts here: take a few of this room)
+			while memories.size() < 6:
+				snap()
+				memories[-1].stage = ["mall", "upper", "hosp"][memories.size() % 3]
+			tests.jump("photos")
 		"seat": watch.sit()
 		"down": R.t = 12.0
 		_:

@@ -115,6 +115,7 @@ func ink(symbol: int, c: Color, glow := 0.0) -> StandardMaterial3D:
 	m.render_priority = 2
 	if glow > 0.0:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.disable_fog = true                         # it carries through the dark
 	return m
 
 
@@ -144,7 +145,7 @@ func build() -> void:
 	if food.def.has("familyTable"):
 		var ft: Array = food.def.familyTable
 		for s in [1.0, -1.0]:
-			var p := plate(food.group, Vector3(ft[0] + 0.05, 0.855, ft[2] + 0.02 + s * 0.028), 0.0 if s > 0.0 else PI, 0.2, TABLE, Color(0.86, 0.85, 0.80), Color(0.03, 0.03, 0.04), 0.0, 4.2)
+			var p := plate(food.group, Vector3(ft[0] + 0.05, 0.855, ft[2] + 0.02 + s * 0.028), 0.0 if s > 0.0 else PI, 0.2, TABLE, Color(0.86, 0.85, 0.80), Color(0.03, 0.03, 0.04), 0.0, 5.0)
 			p.node.rotation.x = -0.26
 	# 2. the lift: the button you press, and what is lit over the doors all the way down
 	var lift: World.Zone = st.zone("lift")

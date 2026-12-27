@@ -91,7 +91,7 @@ func tick(dt: float) -> void:
 	match g.stage_name:
 		"mall":
 			if not g.seen.has("family"):
-				path([[-4.0, 3.0], [-3.5, -10.0], [-2.6, -18.0], [-2.7, -25.0], [-4.5, -26.0, 0.5]])
+				if path([[-4.0, 3.0], [-3.5, -10.0], [-2.6, -18.0], [-4.2, -25.0]]): to(-4.5, -28.5, 2.4)
 			else:
 				if step < 10: step = 10
 				if step == 10 and to(-2.7, -22.0): step = 11
@@ -201,6 +201,7 @@ func _office() -> void:
 
 func finish(ended: String) -> void:
 	for q in times: print("bot         %-7s %5.0f s" % q)
+	print("bot: %d captions" % g.said)
 	print("bot: ended '%s' after %.1f minutes, %d of 7 clues noticed%s, %d pictures kept%s" % [ended, total / 60.0, g.stages.clues.found.keys().filter(func(k) -> bool: return k is int).size(),
 		" and the lights" if g.stages.clues.found.has("lights") else "", g.stages.memories.size(), "" if ended == how else "   (WANTED %s)" % how])
 	g.get_tree().quit(0 if ended == how else 1)

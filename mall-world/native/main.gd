@@ -192,6 +192,8 @@ func _ready() -> void:
 		bot = load("res://native/bot.gd").new(self, String(args.bot))
 		if args.has("continue"): resume_dream()
 		else: begin()
+	elif args.has("continue"):
+		resume_dream()
 	elif args.has("auto") or args.has("stage"):
 		begin()
 	if args.has("shot"):
@@ -304,6 +306,8 @@ func restart_place() -> void:
 
 # ----------------------------------------------------------------------------------------- messages
 ## A caption. One that has waited too long to be about what is happening is never shown.
+var said := 0            # captions shown so far
+
 func say(text: String, hold := 4.4) -> void:
 	_msg_queue.append([text, hold, time])
 
@@ -338,6 +342,7 @@ func _update_messages(t: float) -> void:
 		var m: Array = _msg_queue.pop_front()
 		if t - m[2] < 7.0:
 			ui.caption(m[0])
+			said += 1
 			_msg_until = t + m[1]
 	if _cue_until > 0.0 and t > _cue_until:
 		ui.cue("")
@@ -854,7 +859,13 @@ func _run_shots() -> void:
 		test_move = Vector2(wk[0], wk[1])
 		var until := time + float(st.get("wait", wait))
 		var n := 0
-		while (time < until and not paused and mode != st.get("until", "")) or n < int(st.get("frames", args.get("frames", "3"))):
+		# nothing is drawn while it waits: without a graphics card that is nearly all of the time a picture takes.
+		# then a few frames are, for the probes and anything seen by a second camera to catch up
+		RenderingServer.render_loop_enabled = args.has("draw")
+		while time < until and not paused and mode != st.get("until", ""):
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		while n < int(st.get("frames", args.get("frames", "8"))):
 			await get_tree().process_frame
 			n += 1
 		await RenderingServer.frame_post_draw

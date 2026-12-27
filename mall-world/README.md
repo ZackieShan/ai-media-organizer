@@ -11,10 +11,14 @@ The game follows the "Mall World" shared dream in the order people tell it:
    shops are stocked with their gates down and the lights on. People shop, eat
    and walk past as if you were not there, in loops.
 2. **The family** at a food-court table stops moving when you come near. Closer,
-   something is wrong with their skin.
-3. **The glass lift.** You press a button. It goes down about fifty floors, then
-   sideways.
-4. **The concourse.** A hundred storefronts; you cannot see the end of it.
+   something is wrong with their skin. There is a card on their table.
+3. **The glass lift** arrives once you have been to the food court: a tone from
+   beside the fountain, and a lit sign over its door. You press a button. It goes
+   down about fifty floors, then sideways.
+4. **The concourse.** A hundred storefronts; you cannot see the end of it. Part of
+   the way along the mall closes: the gates come down behind you, the lamps go out
+   row by row, and everyone who was shopping is standing in the dark between you and
+   the one sign still lit.
 5. **The escalator** takes far too long and gets steeper. You do not look down.
 6. **Upstairs:** a wall of windows with an ocean behind the mall and no door to
    it, and a wave as tall as a skyscraper that does not move. A cinema showing
@@ -24,18 +28,25 @@ The game follows the "Mall World" shared dream in the order people tell it:
    every few seconds one of them is suddenly in front of your face, asking brightly
    whether you are finding everything alright.
 7. **Out the back:** a break room where everyone stands up; a staff hallway and a
-   voice through the wall; a bathroom that is a maze of stalls with no doors. A
-   few stalls have doors. One opens.
-8. **A hospital hallway** that widens into **an airport**. You have a flight to
-   catch and cannot find the gate.
-9. **A door with daylight round its edges:** the beach, an amusement park running
-   with nobody at the controls, a hotel with a party on the top floor.
-10. **The trolley.** Everyone on board applauds. It takes you round the building
+   voice through the wall; then the bathroom.
+8. **The bathroom** is a maze of filthy stalls with no end. Most have no doors. A few
+   do, and each door has a mark on it and a sound behind it; the mark you were shown
+   on the way in is the one to look for. Behind the right one is something you can
+   flush, and all of it comes back up: the floor rises, toilets start to grow out of
+   the walls and the ceiling, and the light goes bad. Wrong doors are locked, burst,
+   or have somebody sitting behind them. The third right door opens on a hospital.
+9. **A hospital hallway** that widens into **an airport**. You have a flight to catch
+   and no ticket. A machine prints one with only a mark on it, and one gate has the
+   same mark.
+10. **A door with daylight round its edges:** the beach, an amusement park running
+   with nobody at the controls, a hotel with a party on the top floor. A bell on a
+   post by the rails.
+11. **The trolley** comes when you ring it. Everyone on board applauds. It takes you round the building
     to a door you have not tried.
-11. **Your elementary school.** Your classroom, your desk. The loudspeaker calls
+12. **Your elementary school.** Your classroom, your desk. The loudspeaker calls
     you to the office. Between two banks of lockers there is a door you do not
     remember.
-12. **The office, and the tests.** Here the look changes: the haze, the grain and
+13. **The office, and the tests.** Here the look changes: the haze, the grain and
     the softness of the dream stop at the door. A windowless back office from
     the end of the 1980s: painted block, a wall of walnut-print panelling, loop
     carpet, a drop ceiling with one tube working, a steel desk under a desk
@@ -47,14 +58,24 @@ The game follows the "Mall World" shared dream in the order people tell it:
     height of a third grader: the desk top is at your chest and the adults
     look down at you. You sit down and
     are given a paper cup of something pink that tastes of bubblegum (the same
-    cup is on the family's table in the food court), then three tests:
+    cup is on the family's table in the food court), then four tests:
     **hearing** (headphones: which ear was the tone in? They get quieter, and
     the last two are never played), **cards** (say what is on a card you cannot
-    see; the last one is blank), and **lights** (watch a board of nine lamps
-    and repeat the order). Nobody tells you how you did.
-13. **The proctor.** You are told you can go. The door out opens onto the same
-    office, the cup is full again, and you hear "let's begin again."
-    The end screen is the only place your marks are shown.
+    see; the last one is blank), **photographs** (which of
+    these two did you see first? They are pictures the game took through your own eyes
+    as you walked, and the last pair has this room in it), and **lights** (watch a board of nine lamps and repeat the order).
+    Nobody tells you how you did.
+
+**The dream was the first half of the tests.** Everything they ask was shown to you
+on the way: the seven cards are on tables, doors, coat hooks and signs, in order; the
+tones came from places you were meant to go; the arcade machine that plays by itself
+plays the lights. If you noticed, you can pass.
+
+**It ends four ways.** You pass; you fail; you refuse the drink; or, from the second
+dream on, you find the door with a red lamp over it and see the room from the other
+side of the glass. "Begin again" is not the same dream: the cards and the pattern are
+new, the staff know how you did last time, and a man in a black suit is standing
+somewhere in the crowd.
 
 The people in the mall have no faces. Captions are short and in the game's own words.
 
@@ -86,24 +107,41 @@ Or from a terminal, in this folder:
 | pause | `Esc`, or Start |
 | full screen | `F11` |
 
+**The dream is saved** at the start of every place, with your clues, so *Continue* on
+the title screen takes you back to where you were. *Start this place again* is in the
+pause menu. **Options** (title and pause) has the volume, mouse speed, up-and-down
+inverted, width of view, and *Write sounds down*, which puts the tones that point the
+way on the screen as words with a direction, for playing without sound.
+
 **Picture quality** is a row of links on the title screen: Ultra, High, Medium,
 Low. The choice is remembered. Ultra is full-resolution screen-space
 reflections, the heaviest ambient occlusion and indirect light settings, an
 8192 sun shadow map, fine volumetric fog and a full-size water mirror.
 
-Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school|office>`
+Options after `--` on the command line: `--stage=<mall|ride|hall|upper|bath|hosp|beach|school|office|watch>`
 (start somewhere else), `--quality=<ultra|high|medium|low>`, `--scale=0.75`
-(render the 3-D view at a fraction of the window), `--auto` (skip the title).
+(render the 3-D view at a fraction of the window), `--auto` (skip the title),
+`--dream=2` (which dream this is), `--last=pass|fail|refuse` (how the last one ended),
+`--continue` (straight back into the saved dream). A run started with any of the others
+neither reads nor writes the save, unless `--save` is given too.
 
 Skips for development, each with its `--stage`: `--o.escalator=1` (hall: start
-at the escalator), `--o.at=dept|cinema|hall` (upper), `--o.exit=1` (bath: the
-first stall door opens), `--o.at=airport` (hosp), `--o.trolley=1` (beach: the
-trolley comes at once), `--o.test=drink|tones|cards|lights|done|loop` (office:
-start seated at that test).
+at the escalator), `--o.closing=1` (hall: just before the mall closes),
+`--o.at=dept|cinema|hall` (upper), `--o.at=airport` (hosp), `--o.trolley=1` (beach: the
+trolley comes at once), `--o.wake=1` (school: as it is after you refuse),
+`--o.test=drink|tones|cards|photos|lights|done|loop` (office: start seated at that test).
+
+**A player that plays it by itself**, to check that every ending can still be reached
+(no window needed; about eight minutes of play, faster than that to run):
+
+    godot --headless --path . --fixed-fps 60 -- --bot=pass     # or fail, refuse, watch
+
+It prints how long each place took and leaves with an error if the dream did not end
+the way it was asked to. `--until=<stage>` stops it early.
 
 The tests are answered with the mouse on a small form, or from the keyboard:
-E for the drink, A / D or the arrow keys for an ear, 1 to 5 for a card, 1 to 9
-for a lamp. A gamepad uses the shoulder buttons for the ears and the d-pad and
+E for the drink, A / D or the arrow keys for an ear, 1 to 5 for a card, 1 or 2 for a
+photograph, 1 to 9 for a lamp. A gamepad uses the shoulder buttons for the ears and the d-pad and
 A for the rest.
 
 To make a stand-alone program, use Godot's *Project > Export* (it downloads the
@@ -227,7 +265,11 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/main.gd` | the game: player, camera, grade, stages, picture quality |
 | `native/world.gd` | loads `mall.glb`, the lightmaps, lamps and probes; makes the materials |
 | `native/stages.gd` | the dream itself: one stage per place, in order |
-| `native/tests.gd` | the office at the end: the drink, hearing, cards, lights, the proctor |
+| `native/clues.gd` | what is hidden in the dream for the tests to ask about: the seven cards, the light pattern, the tones |
+| `native/bath.gd` | the bathroom: the maze, its doors, and how it gets worse (`native/shaders/grime.gdshader`, `sludge.gdshader`) |
+| `native/tests.gd` | the office at the end: the drink, hearing, cards, photographs, lights, and the endings |
+| `native/watch.gd` | the other side of the glass |
+| `native/bot.gd` | the player that plays by itself |
 | `native/shaders/person_real.gdshader` | the two adults in the office: photographed cloth, skin, hair |
 | `native/people.gd` | the people |
 | `native/ui.gd` | the title screen, menus and captions, in system fonts |
@@ -240,6 +282,7 @@ again around you, and the signs' letters turn into shapes as you look.
 | `tools/get_sfx.py`, `tools/make_sfx.py` | the recorded sounds, `assets/audio/sfx_*.wav`: the first generates the recordings listed in `tools/sfx_src/sounds.json` with Layer (costs credits; they are already in `tools/sfx_src/`), the second trims, loops and levels them. `sfx_X` plays in place of the synthesised `synth_X` |
 | `tools/make_voices.py` | makes the teacher's spoken lines, `assets/audio/voice_*.wav`, from the recordings in `tools/voice_src/` (needs ffmpeg, numpy) |
 | `tools/make_audio.py` | makes the synthesised sounds in `assets/audio/synth_*.wav` (`python3 tools/make_audio.py`, needs numpy) |
+| `blender/relight.py` | bakes the light of a few floors again from the saved `blender/mall.blend`, without the rest |
 | `blender/fixtures.py` | lists every lamp in the build as `assets/lights.json` |
 
 The desktop version has so far only been run with a software renderer, without a

@@ -114,8 +114,8 @@ func _ready() -> void:
 	_prompt.custom_minimum_size = Vector2(0, 0)
 	_prompt.anchor_left = 0.5
 	_prompt.anchor_right = 0.5
-	_prompt.anchor_top = 0.58
-	_prompt.anchor_bottom = 0.58
+	_prompt.anchor_top = 0.74
+	_prompt.anchor_bottom = 0.74
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prompt.visible = false
 	_prompt.focus_mode = Control.FOCUS_NONE
