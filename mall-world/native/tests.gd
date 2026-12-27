@@ -137,6 +137,13 @@ func _build() -> void:
 	card = Node3D.new()
 	kit.add_child(card)
 	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, 0.0007, 0), _mat(Color(0.05, 0.08, 0.3), 0.4))
+	if ResourceLoader.exists("res://assets/art/card_back.jpg"):       # the printed back
+		var back := QuadMesh.new()
+		back.size = Vector2(0.063, 0.088)
+		back.orientation = PlaneMesh.FACE_Y
+		var bm := _mat(Color(0.5, 0.5, 0.56), 0.45)             # under the lamp: white would burn out
+		bm.albedo_texture = load("res://assets/art/card_back.jpg")
+		_part(card, back, Vector3(0, 0.00135, 0), bm)
 	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, -0.0007, 0), _mat(Color(0.95, 0.94, 0.9), 0.6))
 	# the board of lights
 	board = Node3D.new()

@@ -335,6 +335,17 @@ func _build_title() -> void:
 	var p := VBoxContainer.new()
 	p.add_theme_constant_override("separation", 0)
 	page.add_child(p)
+	if ResourceLoader.exists("res://assets/art/title.jpg"):           # a photograph, as a web page of the time would have
+		var ph := PanelContainer.new()
+		ph.add_theme_stylebox_override("panel", _pad(_bevel("sunken"), 2, 2, 2, 2))
+		var tr := TextureRect.new()
+		tr.texture = load("res://assets/art/title.jpg")
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.custom_minimum_size = Vector2(0, 150)
+		ph.add_child(tr)
+		p.add_child(ph)
+		p.add_child(_gap(10))
 	var h1 := _label("The Mall World", 40, NAVY, bold)
 	h1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(h1)

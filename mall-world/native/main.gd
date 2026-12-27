@@ -9,6 +9,7 @@ const Folk := preload("res://native/people.gd")
 const DreamAudio := preload("res://native/audio.gd")
 const Mirror := preload("res://native/mirror.gd")
 const Signs := preload("res://native/signs.gd")
+const Art := preload("res://native/art.gd")
 
 ## How much is asked of the graphics card. This was made for a fast one, so "ultra" is where it starts.
 const QUALITY := {
@@ -151,6 +152,10 @@ func _ready() -> void:
 	await world.load_all(func(f: float) -> void: ui.set_progress(f * 0.9))
 	set_quality(quality)
 	await signs.build()
+	var art := Art.new()
+	art.game = self
+	add_child(art)
+	art.build()
 	folk.load_all()
 	folk.populate()
 	stages = Stages.new(self)

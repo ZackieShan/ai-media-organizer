@@ -1,0 +1,82 @@
+{
+ "title": {
+  "aspect": "LANDSCAPE_16_9_2K",
+  "quality": "HIGH",
+  "prompt": "Scanned 35mm film photograph from 1989, slightly faded Kodak colours, soft flash, fine grain. The interior of a large two-storey American shopping mall just after closing: a long empty concourse of polished cream marble under a white trussed roof with peaked skylights, a round fountain and potted palms in the centre court, shop fronts dark behind glass, an escalator in the distance, nobody there. Eye-level, wide angle, eerie and calm, liminal. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "card_back": {
+  "aspect": "PORTRAIT_2_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "The back of a vintage testing card: a perfectly symmetrical dense geometric lattice pattern in deep navy blue and white with a thin white border, like the back of a 1980s playing card, flat front-on scan filling the whole image edge to edge. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_perfume": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. A single faceted glass perfume bottle with pink liquid standing on a mirror, peach and lilac background. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_sneaker": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. One plain white leather high-top sneaker with no markings floating at an angle, turquoise and yellow background with a few geometric shapes. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_family": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. A family of four in pastel 1980s leisure clothes seen from behind, standing in a row holding shopping bags and looking away at a bright empty white horizon, their faces not visible, sky-blue background. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_wave": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. A holiday advertisement: an empty white-sand beach with one striped deck chair, and on the horizon a single enormous calm wave as tall as a skyscraper, standing perfectly still, warm hazy sunlight. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_drink": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. A plain white paper cup filled to the brim with bright pink bubblegum-coloured soda with a straw, beads of condensation, pink and mint background. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "poster_watch": {
+  "aspect": "PORTRAIT_3_4_2K",
+  "quality": "HIGH",
+  "prompt": "A late-1980s shopping mall advertising poster, printed photograph on a clean pastel airbrushed gradient background, soft studio lighting, slightly sun-faded inks, flat front-on scan of the whole poster edge to edge. A gold wristwatch with a blank white dial that has no hands and no numerals, lying on grey silk, soft grey and gold background. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_wave": {
+  "aspect": "LANDSCAPE_4_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "A child's crayon and felt-tip drawing on a sheet of slightly creased white paper, drawn by an eight-year-old in 1989, flat front-on scan of the whole sheet edge to edge. A gigantic blue wave taller than the buildings beside it, with tiny stick people on a yellow beach looking up at it. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_mall": {
+  "aspect": "LANDSCAPE_4_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "A child's crayon and felt-tip drawing on a sheet of slightly creased white paper, drawn by an eight-year-old in 1989, flat front-on scan of the whole sheet edge to edge. The inside of a big shopping mall with an escalator that goes up and up off the top of the page, and a fountain. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_family": {
+  "aspect": "PORTRAIT_3_4_1K",
+  "quality": "MEDIUM",
+  "prompt": "A child's crayon and felt-tip drawing on a sheet of slightly creased white paper, drawn by an eight-year-old in 1989, flat front-on scan of the whole sheet edge to edge. A family of four sitting at a table, every person drawn with a blank empty circle for a head and no face, a pink cup on the table. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_trolley": {
+  "aspect": "LANDSCAPE_4_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "A child's crayon and felt-tip drawing on a sheet of slightly creased white paper, drawn by an eight-year-old in 1989, flat front-on scan of the whole sheet edge to edge. A red trolley tram on a track going past the sea to a school building. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_door": {
+  "aspect": "PORTRAIT_3_4_1K",
+  "quality": "MEDIUM",
+  "prompt": "A child's crayon and felt-tip drawing on a sheet of slightly creased white paper, drawn by an eight-year-old in 1989, flat front-on scan of the whole sheet edge to edge. A long hallway with many identical doors on both sides and one small figure at the far end. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_stars": {
+  "aspect": "PORTRAIT_3_4_1K",
+  "quality": "MEDIUM",
+  "prompt": "A school reward chart from 1989 on pale yellow card: a hand-ruled pencil grid with rows of foil gold and silver star stickers, some rows full and some empty, flat front-on scan of the whole sheet edge to edge. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_photo": {
+  "aspect": "LANDSCAPE_4_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "Scanned 35mm film photograph from 1989, slightly faded Kodak colours, soft flash, fine grain. A slightly out-of-focus instant photograph with a white border of an elementary school class of children standing in three rows outside a brick school, motion-blurred so that no face can be made out, flat front-on scan. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "pin_plan": {
+  "aspect": "LANDSCAPE_4_3_1K",
+  "quality": "MEDIUM",
+  "prompt": "A photocopied fire-escape floor plan of a school building pinned up since 1989: black line drawing of corridors and rooms on yellowed paper with a few hand-drawn red arrows and one red circle around a room that has no door, flat front-on scan of the whole sheet edge to edge. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ }
+}

@@ -210,6 +210,8 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/audio.gd` | room tone, footsteps, voices |
 | `native/mirror.gd`, `native/view.gd` | the water mirror and the doorway camera |
 | `native/signs.gd` | the signs you cannot read |
+| `tools/get_art.py`, `tools/make_art.py` | the pictures, `assets/art/*.jpg`: the first generates the ones listed in `tools/art_src/art.json` with Layer (costs credits; they are already in `tools/art_src/`), the second sizes them |
+| `native/art.gd` | hangs them: backlit posters between the shop fronts, the papers on the office cork board |
 | `tools/get_sfx.py`, `tools/make_sfx.py` | the recorded sounds, `assets/audio/sfx_*.wav`: the first generates the recordings listed in `tools/sfx_src/sounds.json` with Layer (costs credits; they are already in `tools/sfx_src/`), the second trims, loops and levels them. `sfx_X` plays in place of the synthesised `synth_X` |
 | `tools/make_voices.py` | makes the teacher's spoken lines, `assets/audio/voice_*.wav`, from the recordings in `tools/voice_src/` (needs ffmpeg, numpy) |
 | `tools/make_audio.py` | makes the synthesised sounds in `assets/audio/synth_*.wav` (`python3 tools/make_audio.py`, needs numpy) |
@@ -245,7 +247,10 @@ mixes the sound.
   tool (an ElevenLabs library voice), then trimmed and treated by `tools/make_voices.py`. The
   mall, sea, fairground and party ambiences, the mall's background music, footsteps, the lift,
   chimes, the trolley bell, applause and the sounds of the office (door, chair, cup, headphones,
-  tape recorder, cards, pencil) are generated with its sound-effect and music tools.
+  tape recorder, cards, pencil) are generated with its sound-effect and music tools. The
+  pictures in `assets/art/` (the mall's advertising posters, the children's drawings and papers on
+  the office cork board, the back of the test cards, the photograph on the title page) are
+  generated with its image tool. None of them shows a real product, place or person.
 - **Tripo** (tripo3d.ai): the teacher and the government man in the office were generated
   and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed
