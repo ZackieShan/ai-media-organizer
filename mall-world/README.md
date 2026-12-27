@@ -210,6 +210,7 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/audio.gd` | room tone, footsteps, voices |
 | `native/mirror.gd`, `native/view.gd` | the water mirror and the doorway camera |
 | `native/signs.gd` | the signs you cannot read |
+| `tools/get_sfx.py`, `tools/make_sfx.py` | the recorded sounds, `assets/audio/sfx_*.wav`: the first generates the recordings listed in `tools/sfx_src/sounds.json` with Layer (costs credits; they are already in `tools/sfx_src/`), the second trims, loops and levels them. `sfx_X` plays in place of the synthesised `synth_X` |
 | `tools/make_voices.py` | makes the teacher's spoken lines, `assets/audio/voice_*.wav`, from the recordings in `tools/voice_src/` (needs ffmpeg, numpy) |
 | `tools/make_audio.py` | makes the synthesised sounds in `assets/audio/synth_*.wav` (`python3 tools/make_audio.py`, needs numpy) |
 | `blender/fixtures.py` | lists every lamp in the build as `assets/lights.json` |
@@ -241,7 +242,10 @@ mixes the sound.
   shelves, desk lamp, television, cassette player and the rest) is its 3-D models, used
   as they are; and the two adults' clothes are its cloth scans (`assets/people/fabric/`).
 - **Layer** (layer.ai): the teacher's voice is generated speech, made with its text-to-speech
-  tool (an ElevenLabs library voice), then trimmed and treated by `tools/make_voices.py`.
+  tool (an ElevenLabs library voice), then trimmed and treated by `tools/make_voices.py`. The
+  mall, sea, fairground and party ambiences, the mall's background music, footsteps, the lift,
+  chimes, the trolley bell, applause and the sounds of the office (door, chair, cup, headphones,
+  tape recorder, cards, pencil) are generated with its sound-effect and music tools.
 - **Tripo** (tripo3d.ai): the teacher and the government man in the office were generated
   and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed

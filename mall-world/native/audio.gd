@@ -1,5 +1,7 @@
 extends Node
-## What the dream sounds like. The beds (the PA playing something you almost recognise, the ocean, a tone in each ear,
+## What the dream sounds like. Most of it is recorded sound generated with Layer (assets/audio/sfx_*.wav, made by
+## tools/get_sfx.py and tools/make_sfx.py): where sfx_X exists it is played in place of the synthesised synth_X.
+## The beds (the PA playing something you almost recognise, the ocean, a tone in each ear,
 ## a party a long way up) are rendered by tools/make_audio.py; the room tones (fluorescent hum, air handling, the lift's
 ## motor, an easy-listening radio, a split-flap board, doors) are samples from Fio (MIT, see README).
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if FileAccess.file_exists(DIR + "synth.json"):
 		table = JSON.parse_string(FileAccess.get_file_as_string(DIR + "synth.json"))
+	if FileAccess.file_exists(DIR + "sfx.json"):
+		table.merge(JSON.parse_string(FileAccess.get_file_as_string(DIR + "sfx.json")))
 	# everything goes through one fader; the radio through a small speaker and an echo; single sounds through the room
 	_bus = _add_bus("Dream", "Master")
 	var pa := _add_bus("PA", "Dream")
@@ -84,7 +88,17 @@ func _add_bus(bus_name: String, send: String) -> int:
 	return i
 
 
+## The recording that takes the place of a synthesised sound, if there is one.
+func _real(sname: String) -> String:
+	if sname.begins_with("synth_"):
+		var r := "sfx_" + sname.substr(6)
+		if table.has(r) and ResourceLoader.exists(DIR + r + ".wav"):
+			return r
+	return sname
+
+
 func _stream(sname: String) -> AudioStream:
+	sname = _real(sname)
 	if streams.has(sname):
 		return streams[sname]
 	var s: AudioStream = null
@@ -95,7 +109,7 @@ func _stream(sname: String) -> AudioStream:
 
 
 func _gain(sname: String) -> float:
-	return table.get(sname, {}).get("gain", 1.0)
+	return table.get(_real(sname), {}).get("gain", 1.0)
 
 
 func start() -> void:
@@ -177,6 +191,8 @@ func play(sname: String, vol := 0.5, rate := 1.0, delay := 0.0) -> bool:
 func step(surface: String) -> void:
 	if surface == "sand":
 		play("synth_step_sand_%d" % (randi() % 4), 1.0, randf_range(0.9, 1.1))
+	elif surface == "carpet" and play("sfx_step_carpet_%d" % (randi() % 4), 1.0, randf_range(0.94, 1.06)):
+		pass
 	else:
 		play("synth_step_tile_%d" % (randi() % 5), 1.0, randf_range(0.94, 1.06))
 
@@ -210,12 +226,22 @@ func thud() -> void:
 	play("synth_thud", 1.0)
 
 
+## The chime before an announcement.
 func bell() -> void:
-	play("synth_bell", 1.0)
+	if not play("sfx_pa_chime", 1.0):
+		play("synth_bell", 1.0)
 
 
+## The trolley's bell.
+func tram() -> void:
+	if not play("sfx_tram_bell", 1.0):
+		play("synth_bell", 1.0)
+
+
+## The lift has come.
 func ding() -> void:
-	play("synth_ding", 1.0)
+	if not play("sfx_lift_ding", 1.0):
+		play("synth_ding", 1.0)
 
 
 func knock() -> void:

@@ -346,6 +346,7 @@ func sit() -> void:
 	g.lock_look = true
 	g.set_free_mouse(true)
 	g.clear_messages()
+	g.audio.play("sfx_chair", 1.0)
 	go("sit")
 	look = LOOK_FACE
 
@@ -368,6 +369,8 @@ func picked(i: int) -> void:
 				sub = "drunk"
 				sub_t = 0.0
 				drink.visible = false
+				g.audio.play("sfx_gulp", 1.0)
+				g.audio.play("sfx_cup", 1.0, 1.0, 3.2)
 				g.ui.form_hide()
 				g.say("it tastes like bubblegum.", 4.0)
 				g.say("you have had this before.", 4.5)
@@ -387,6 +390,7 @@ func picked(i: int) -> void:
 				g.ui.form_enable(false)
 				sub = "turn" if step == CARDS - 1 else "take"
 				sub_t = 0.0
+				g.audio.play("sfx_card" if sub == "turn" else "sfx_pencil", 1.0, 1.0, 0.3)
 				if sub == "turn":
 					g.say("they turn the last one over. it is blank.", 5.0)
 		"lights":
@@ -496,6 +500,7 @@ func update(dt: float) -> Dictionary:
 				sub = "ask"
 				look = LOOK_DESK
 				g.voice("\u201cdrink this first.\u201d", 3.0, "voice_drink")
+				g.audio.play("sfx_cup", 1.0, 1.0, 1.7)
 				g.say("a paper cup. whatever is in it is pink.", 5.0)
 				g.ui.form("Step 1 of 4", "Drink it.", [["Drink", null]], 1, true)
 			elif sub == "drunk":
@@ -514,6 +519,8 @@ func update(dt: float) -> Dictionary:
 				g.voice("\u201cput these on. tell me which ear.\u201d", 3.6, "voice_phones")
 			elif sub == "on" and t > 2.2:
 				phones.visible = false
+				g.audio.play("sfx_phones", 1.0)
+				g.audio.play("sfx_tape", 1.0, 1.0, 1.7)
 				look = LOOK_DESK
 				g.say("headphones. the room goes away.", 4.5)
 				g.ui.form("Step 2 of 4 - Hearing", "Which ear did you hear it in?", [["< Left", null], ["Right >", null]], 2, false)
@@ -531,6 +538,7 @@ func update(dt: float) -> Dictionary:
 				quiet = maxf(0.0, 1.0 - sub_t)
 				if sub_t > 0.8 and not phones.visible:
 					phones.visible = true
+					g.audio.play("sfx_phones", 0.8)
 					look = LOOK_FACE
 					g.voice("\u201cgood.\u201d", 2.2, "voice_good")
 				if sub_t > 3.6:
@@ -548,6 +556,7 @@ func update(dt: float) -> Dictionary:
 				g.ui.form_enable(false)
 				sub = "deal"
 				sub_t = 0.0
+				g.audio.play("sfx_card", 1.0, 1.0, 0.25)
 			elif sub == "deal":
 				card.visible = true
 				card.rotation = Vector3.ZERO
@@ -574,6 +583,7 @@ func update(dt: float) -> Dictionary:
 						go("lights")
 					else:
 						sub = "deal"
+						g.audio.play("sfx_card", 1.0, 1.0, 0.25)
 						sub_t = 0.0
 		"lights":
 			if sub == "start":

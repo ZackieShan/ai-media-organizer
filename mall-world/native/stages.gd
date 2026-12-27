@@ -1210,7 +1210,7 @@ func trolley_tick(dt: float, t: float) -> Array:
 				tro.state = "arriving"
 				show("trolley", true)
 				for q in riders: g.folk.play(q, "sit", 0.0)
-				g.audio.bell()
+				g.audio.tram()
 				g.say("a bell. a trolley is coming down the beach.", 5.0)
 		"arriving":
 			if tro_run(dt, 9.0)[0]:
@@ -1259,7 +1259,7 @@ func trolley_tick(dt: float, t: float) -> Array:
 				tro.path = polyline(pts)
 				tro.s = 0.0
 				tro.v = 0.0
-				g.audio.bell()
+				g.audio.tram()
 				for q in riders:
 					q.look = 0
 					g.folk.play(q, "sit", 0.6)
@@ -1405,7 +1405,7 @@ func school_update(dt: float, t: float, _moved: float) -> void:
 	if in_class: g.say_once("sch3", "your classroom. your desk is where you left it.", 5.5)
 	# the loudspeaker, and the door between the lockers that was never there
 	if SC.t > 11.0 and g.say_once("sch_pa", "the loudspeaker in the ceiling clicks on.", 3.5):
-		g.audio.play("synth_ding", 0.3, 0.6)
+		if not g.audio.play("sfx_pa_click", 1.0): g.audio.play("synth_ding", 0.3, 0.6)
 		g.after(1.6, func(): g.voice("\u201c\u2026to the office, please.\u201d", 4.0, "voice_office", 1.0))
 		g.after(5.5, func(): g.say("it said your name first. you did not hear it, but it was yours.", 5.5))
 	var od: Array = s.office_door
@@ -1440,6 +1440,7 @@ func office_enter(o: Dictionary) -> void:
 	p.pitch = -0.03
 	p.vx = 0.0
 	p.vz = 0.0
+	g.audio.play("sfx_door_office", 1.0, 1.0, 0.5)
 	# you are the height you were in third grade (see tests.gd), and you walk like it
 	g.fx.lift = Tests.STAND_LIFT
 	p.speed_k = 0.84
@@ -1501,7 +1502,7 @@ func init() -> void:
 		},
 		# here the dream stops looking like one: no haze, almost no grain, nothing soft. only what the lamps reach.
 		"office": {
-			"zones": ["office"], "haze": 0.0, "floor_y": 0.0,
+			"zones": ["office"], "haze": 0.0, "floor_y": 0.0, "surface": "carpet",
 			"grade": { "exposure": 3.0, "fog": [0.02, 0.02, 0.018], "density": 0.0006, "tint": [1.0, 1.0, 0.98], "bloom": 0.35, "grain": 0.018, "sat": 1.0, "warp": 0.0 },
 			"enter": office_enter, "update": office_update,
 		},
