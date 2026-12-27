@@ -1,0 +1,273 @@
+{
+ "carpet_dept": {
+  "photo": "Flat, perfectly front-on photograph of real commercial carpet from a 1989 American department store, seen from directly above, filling the whole frame edge to edge. Dense cut-pile broadloom in dusty mauve with a woven repeating pattern of small teal and cream diamonds set on a grid of thin darker plum diagonal lines. Individual yarn tufts visible, slightly worn and flattened, a few faint vacuum streaks. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "commercial cut-pile carpet, mauve with small teal and cream diamonds",
+  "use": {
+   "carpet_dept": {
+    "mean": [
+     0.416,
+     0.271,
+     0.329
+    ]
+   }
+  },
+  "rep": 2,
+  "size": 2048,
+  "rough": 0.95
+ },
+ "carpet_airport": {
+  "photo": "Flat, perfectly front-on photograph of real carpet from a 1980s airport departure lounge, seen from directly above, filling the whole frame edge to edge. Hard-wearing loop-pile carpet in deep navy blue with a woven repeating geometric pattern of small offset rectangles and thin broken lines in muted teal, slate grey and a little rust orange. Yarn loops visible, flattened by years of luggage wheels. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "airport loop-pile carpet, navy with small teal, grey and rust rectangles",
+  "use": {
+   "carpet_airport": {
+    "mean": [
+     0.165,
+     0.192,
+     0.275
+    ]
+   }
+  },
+  "rep": 2,
+  "size": 2048,
+  "rough": 0.95
+ },
+ "carpet_arcade": {
+  "photo": "Flat, perfectly front-on photograph of real carpet from an early-1990s video arcade, seen from directly above, filling the whole frame edge to edge. Very dark blue-black cut-pile carpet scattered evenly with small bright confetti shapes: squiggles, triangles, zigzags, dots and little squares in hot pink, cyan, yellow, purple and lime. Yarn tufts visible, a little worn and dusty. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "arcade carpet, black with small neon confetti shapes",
+  "use": {
+   "carpet_arcade": {
+    "mean": [
+     0.085,
+     0.078,
+     0.135
+    ]
+   }
+  },
+  "rep": 2,
+  "size": 2048,
+  "rough": 0.95
+ },
+ "carpet_plain": {
+  "photo": "Flat, perfectly front-on photograph of real plain commercial carpet from a 1980s shopping mall store, seen from directly above, filling the whole frame edge to edge. Short dense cut-pile carpet in a single plain mid-grey colour with no pattern at all. Individual yarn tufts and the direction of the pile visible, faint vacuum streaks, slightly worn and flattened in patches, a few flecks of lint. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "plain grey cut-pile carpet",
+  "use": {
+   "carpet_blue": {
+    "tint": [
+     0.2,
+     0.251,
+     0.329
+    ]
+   },
+   "carpet_mauve": {
+    "tint": [
+     0.396,
+     0.271,
+     0.322
+    ]
+   },
+   "carpet_red": {
+    "tint": [
+     0.259,
+     0.059,
+     0.078
+    ]
+   },
+   "carpet_grey": {
+    "tint": [
+     0.341,
+     0.333,
+     0.31
+    ]
+   },
+   "carpet_up": {
+    "tint": [
+     0.341,
+     0.333,
+     0.31
+    ]
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.95
+ },
+ "shelf_books": {
+  "photo": "Flat, perfectly front-on photograph of a wall of shelving in a 1989 mall bookshop, filling the whole frame edge to edge. Five shelves high, dark stained wooden shelf boards running perfectly horizontal, every shelf packed tight with paperbacks and hardbacks standing spine-out in faded reds, blues, greens, creams and browns, a few leaning. The spines carry only plain colour bands and blank panels, nothing that can be read. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "bookshop shelves packed with books, spines out",
+  "use": {
+   "shelf_books": {
+    "light": 0.36
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.6
+ },
+ "shelf_boxes": {
+  "photo": "Flat, perfectly front-on photograph of a wall of shelving in the stock area of a 1989 shoe shop, filling the whole frame edge to edge. Five shelves high, white painted metal shelf boards running perfectly horizontal, every shelf stacked tight with plain shoe boxes and small cardboard cartons seen end-on, in kraft brown, off-white, pale blue and brick red, with blank end labels. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "shelves stacked with plain shoe boxes and cartons",
+  "use": {
+   "shelf_boxes": {
+    "light": 0.46
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.65
+ },
+ "shelf_candles": {
+  "photo": "Flat, perfectly front-on photograph of a wall of shelving in a 1989 mall candle and gift shop, filling the whole frame edge to edge. Five shelves high, honey-coloured wooden shelf boards running perfectly horizontal, every shelf lined with rows of pillar candles, taper candles in bundles and candles in glass jars, in cinnamon red, cream, mustard, forest green and plum, with small wicker baskets between them. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "gift shop shelves lined with candles",
+  "use": {
+   "shelf_candles": {
+    "light": 0.42
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.5
+ },
+ "shelf_clothes": {
+  "photo": "Flat, perfectly front-on photograph of a wall of shelving in a 1989 mall clothing store, filling the whole frame edge to edge. Five shelves high, dark laminate shelf boards running perfectly horizontal, every shelf holding neat stacks of folded sweaters, sweatshirts and jeans seen edge-on, in teal, mauve, burgundy, mustard, grey marl and stonewashed denim. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "shop shelves with stacks of folded sweaters and jeans",
+  "use": {
+   "shelf_clothes": {
+    "light": 0.38
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.85
+ },
+ "shelf_records": {
+  "photo": "Flat, perfectly front-on photograph of a wall of shelving in a 1989 mall record shop, filling the whole frame edge to edge. Five shelves high, black shelf boards running perfectly horizontal, every shelf packed tight with vinyl LP records standing spine-out, hundreds of thin card spines in faded black, white, red, yellow and blue, some in plastic sleeves that catch the light. The spines are far too thin to carry anything that can be read. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "record shop shelves packed with LP records, spines out",
+  "use": {
+   "shelf_records": {
+    "light": 0.34
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.5
+ },
+ "vct": {
+  "photo": "Flat, perfectly front-on photograph of a real vinyl composition tile floor in a 1980s institution, seen from directly above, filling the whole frame edge to edge. Exactly four by four square 12-inch tiles, off-white with a fine grey and beige speckle running in alternate directions from tile to tile, hairline dark seams between them, waxed to a dull shine, lightly scuffed with a few black heel marks. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "speckled off-white vinyl floor tiles",
+  "use": {
+   "floor_vct": {
+    "tint": [
+     0.62,
+     0.608,
+     0.557
+    ]
+   },
+   "floor_vct_green": {
+    "tint": [
+     0.498,
+     0.58,
+     0.518
+    ]
+   }
+  },
+  "rep": 2,
+  "size": 2048,
+  "rough": 0.3
+ },
+ "floor_school": {
+  "photo": "Flat, perfectly front-on photograph of a real vinyl tile floor in a 1980s American elementary school corridor, seen from directly above, filling the whole frame edge to edge. Exactly eight by eight square 12-inch tiles, tan with a fine darker speckle, with a regular scattering of dark red-brown accent tiles, hairline dark seams, waxed many times over to a yellowed shine, worn dull down the middle. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "tan vinyl school floor tiles with dark red accent tiles",
+  "use": {
+   "floor_school": {
+    "mean": [
+     0.49,
+     0.396,
+     0.314
+    ]
+   }
+  },
+  "rep": 1,
+  "size": 2048,
+  "rough": 0.27
+ },
+ "ceiling": {
+  "photo": "Flat, perfectly front-on photograph of a real suspended acoustic ceiling in a 1980s shopping mall store, seen from directly below, filling the whole frame edge to edge. Exactly two by two square mineral-fibre ceiling tiles, off-white, covered in small pinholes and short random fissures, sitting in a thin white metal T-bar grid, one corner very slightly stained. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "white acoustic ceiling tiles in a T-bar grid",
+  "use": {
+   "ceiling": {
+    "mean": [
+     0.843,
+     0.835,
+     0.792
+    ]
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.9
+ },
+ "bath_wall": {
+  "photo": "Flat, perfectly front-on photograph of a real tiled wall in a 1980s public restroom, filling the whole frame edge to edge. Small square 4-inch glazed ceramic tiles in pale yellow-green, laid in a straight grid with darkened grey grout, glossy, a few tiles crazed or chipped, faint water stains running down. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "pale green glazed ceramic wall tiles with dark grout",
+  "use": {
+   "bath_wall": {
+    "tint": [
+     0.62,
+     0.63,
+     0.52
+    ]
+   }
+  },
+  "rep": 6,
+  "size": 2048,
+  "rough": 0.16
+ },
+ "bath_floor": {
+  "photo": "Flat, perfectly front-on photograph of a real tiled floor in a 1980s public restroom, seen from directly above, filling the whole frame edge to edge. Small square 2-inch unglazed mosaic tiles in mottled grey-brown and beige, laid in a straight grid with dark dirty grout, damp-looking and worn. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "small grey-brown mosaic floor tiles with dark grout",
+  "use": {
+   "bath_floor": {
+    "tint": [
+     0.447,
+     0.427,
+     0.373
+    ]
+   }
+  },
+  "rep": 2,
+  "size": 2048,
+  "rough": 0.45
+ },
+ "sand": {
+  "photo": "Flat, perfectly front-on photograph of real dry beach sand, seen from directly above, filling the whole frame edge to edge. Fine pale golden sand with soft shallow wind ripples running across the frame, a scattering of tiny shell fragments and a few darker damp grains, in bright overcast light. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "fine golden beach sand with soft wind ripples",
+  "use": {
+   "sand": {
+    "tint": [
+     0.8,
+     0.72,
+     0.57
+    ]
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.95
+ },
+ "brick": {
+  "photo": "Flat, perfectly front-on photograph of a real brick wall of a 1980s American school building, filling the whole frame edge to edge. Red-brown bricks in running bond with recessed grey mortar joints, the courses perfectly horizontal, bricks varying a little in colour from orange-red to dark plum, slightly weathered. Even shadowless light, the camera exactly perpendicular to the surface, everything evenly spaced and square to the frame so the picture can repeat like wallpaper. No objects in front, no border, no vignette, no text, no lettering, no logos.",
+  "material": "red-brown brick wall, running bond",
+  "use": {
+   "brick": {
+    "mean": [
+     0.518,
+     0.31,
+     0.251
+    ]
+   }
+  },
+  "rep": 1,
+  "size": 1024,
+  "rough": 0.85
+ }
+}

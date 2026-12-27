@@ -221,6 +221,7 @@ again around you, and the signs' letters turn into shapes as you look.
 | `native/audio.gd` | room tone, footsteps, voices |
 | `native/mirror.gd`, `native/view.gd` | the water mirror and the doorway camera |
 | `native/signs.gd` | the signs you cannot read |
+| `tools/get_tex.py`, `tools/make_tex.py` | the surfaces retextured after the build, `assets/tex/`: the first generates the materials listed in `tools/tex_src/tex.json` with Layer (costs credits; they are already in `tools/tex_src/`), the second sizes and colours them. `native/world.gd` puts them on by material name (`--lite=oldtex` shows the build's own) |
 | `tools/get_art.py`, `tools/make_art.py` | the pictures, `assets/art/*.jpg`: the first generates the ones listed in `tools/art_src/art.json` with Layer (costs credits; they are already in `tools/art_src/`), the second sizes them |
 | `native/art.gd` | hangs them: backlit posters between the shop fronts, the papers on the office cork board |
 | `tools/get_sfx.py`, `tools/make_sfx.py` | the recorded sounds, `assets/audio/sfx_*.wav`: the first generates the recordings listed in `tools/sfx_src/sounds.json` with Layer (costs credits; they are already in `tools/sfx_src/`), the second trims, loops and levels them. `sfx_X` plays in place of the synthesised `synth_X` |
@@ -262,7 +263,10 @@ mixes the sound.
   tape recorder, cards, pencil) are generated with its sound-effect and music tools. The
   pictures in `assets/art/` (the mall's advertising posters, the children's drawings and papers on
   the office cork board, the back of the test cards, the photograph on the title page) are
-  generated with its image tool. None of them shows a real product, place or person.
+  generated with its image tool. None of them shows a real product, place or person. The
+  carpets, the stocked shelving in the shops, the vinyl and ceramic tiles, the ceiling tiles,
+  the beach sand and the school's brick (`assets/tex/`) are generated with its image and
+  material tools: a photograph of each surface, made into a repeating material with relief.
 - **Tripo** (tripo3d.ai): the teacher and the government man in the office, and the department
   store's two employees, were generated and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed

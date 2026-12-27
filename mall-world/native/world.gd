@@ -317,12 +317,36 @@ static func surface_of(mat_name: String) -> Dictionary:
 	return { "detail": Vector4(0.07, 0.10, 0.0005, 5.5) }
 
 
+var _tex_table = null
+
+## Surfaces whose textures were made after the build (assets/tex/, see tools/make_tex.py) get them here, by material
+## name: the same repeat on the surface, a finer picture, with relief and roughness.
+func _retextured(src: BaseMaterial3D) -> BaseMaterial3D:
+	if _tex_table == null:
+		_tex_table = {}
+		if not lite.has("oldtex") and FileAccess.file_exists("res://assets/tex/tex.json"):
+			_tex_table = JSON.parse_string(FileAccess.get_file_as_string("res://assets/tex/tex.json"))
+	var t = _tex_table.get(src.resource_name)
+	if t == null or not ResourceLoader.exists("res://assets/tex/" + t.c):
+		return src
+	var m := src.duplicate() as BaseMaterial3D
+	m.albedo_color = Color.WHITE
+	m.albedo_texture = load("res://assets/tex/" + t.c)
+	m.roughness = 1.0
+	m.roughness_texture = load("res://assets/tex/" + t.orm)
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/tex/" + t.n)
+	m.normal_scale = 1.0
+	return m
+
+
 ## A lit surface: the build's material, with this game's light on it. mode: "lightmap", "vertex", "sun" (vertex + sun), "live".
 func surface_material(src: BaseMaterial3D, mode: String, opts := {}) -> ShaderMaterial:
 	var mname := src.resource_name
 	var key := "%s|%s|%s" % [mode, mname, opts]
 	if _mats.has(key):
 		return _mats[key]
+	src = _retextured(src)
 	var defs := []
 	match mode:
 		"lightmap": defs.append("LIGHTMAPPED")

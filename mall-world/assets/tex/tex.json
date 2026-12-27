@@ -1,0 +1,107 @@
+{
+ "carpet_dept": {
+  "c": "carpet_dept_c.jpg",
+  "n": "carpet_dept_n.jpg",
+  "orm": "carpet_dept_orm.jpg"
+ },
+ "carpet_airport": {
+  "c": "carpet_airport_c.jpg",
+  "n": "carpet_airport_n.jpg",
+  "orm": "carpet_airport_orm.jpg"
+ },
+ "carpet_arcade": {
+  "c": "carpet_arcade_c.jpg",
+  "n": "carpet_arcade_n.jpg",
+  "orm": "carpet_arcade_orm.jpg"
+ },
+ "carpet_blue": {
+  "c": "carpet_blue_c.jpg",
+  "n": "carpet_plain_n.jpg",
+  "orm": "carpet_plain_orm.jpg"
+ },
+ "carpet_mauve": {
+  "c": "carpet_mauve_c.jpg",
+  "n": "carpet_plain_n.jpg",
+  "orm": "carpet_plain_orm.jpg"
+ },
+ "carpet_red": {
+  "c": "carpet_red_c.jpg",
+  "n": "carpet_plain_n.jpg",
+  "orm": "carpet_plain_orm.jpg"
+ },
+ "carpet_grey": {
+  "c": "carpet_grey_c.jpg",
+  "n": "carpet_plain_n.jpg",
+  "orm": "carpet_plain_orm.jpg"
+ },
+ "carpet_up": {
+  "c": "carpet_up_c.jpg",
+  "n": "carpet_plain_n.jpg",
+  "orm": "carpet_plain_orm.jpg"
+ },
+ "shelf_books": {
+  "c": "shelf_books_c.jpg",
+  "n": "shelf_books_n.jpg",
+  "orm": "shelf_books_orm.jpg"
+ },
+ "shelf_boxes": {
+  "c": "shelf_boxes_c.jpg",
+  "n": "shelf_boxes_n.jpg",
+  "orm": "shelf_boxes_orm.jpg"
+ },
+ "shelf_candles": {
+  "c": "shelf_candles_c.jpg",
+  "n": "shelf_candles_n.jpg",
+  "orm": "shelf_candles_orm.jpg"
+ },
+ "shelf_clothes": {
+  "c": "shelf_clothes_c.jpg",
+  "n": "shelf_clothes_n.jpg",
+  "orm": "shelf_clothes_orm.jpg"
+ },
+ "shelf_records": {
+  "c": "shelf_records_c.jpg",
+  "n": "shelf_records_n.jpg",
+  "orm": "shelf_records_orm.jpg"
+ },
+ "floor_vct": {
+  "c": "floor_vct_c.jpg",
+  "n": "vct_n.jpg",
+  "orm": "vct_orm.jpg"
+ },
+ "floor_vct_green": {
+  "c": "floor_vct_green_c.jpg",
+  "n": "vct_n.jpg",
+  "orm": "vct_orm.jpg"
+ },
+ "floor_school": {
+  "c": "floor_school_c.jpg",
+  "n": "floor_school_n.jpg",
+  "orm": "floor_school_orm.jpg"
+ },
+ "ceiling": {
+  "c": "ceiling_c.jpg",
+  "n": "ceiling_n.jpg",
+  "orm": "ceiling_orm.jpg"
+ },
+ "bath_wall": {
+  "c": "bath_wall_c.jpg",
+  "n": "bath_wall_n.jpg",
+  "orm": "bath_wall_orm.jpg"
+ },
+ "bath_floor": {
+  "c": "bath_floor_c.jpg",
+  "n": "bath_floor_n.jpg",
+  "orm": "bath_floor_orm.jpg"
+ },
+ "sand": {
+  "c": "sand_c.jpg",
+  "n": "sand_n.jpg",
+  "orm": "sand_orm.jpg"
+ },
+ "brick": {
+  "c": "brick_c.jpg",
+  "n": "brick_n.jpg",
+  "orm": "brick_orm.jpg"
+ }
+}
