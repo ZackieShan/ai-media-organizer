@@ -9,7 +9,7 @@ extends FloatingBody
 
 enum Kind { TWIG, BALL, CAN, CUP, DUCK, BOTTLE, LEAF, FLIP_FLOP, CARTON, PAPER_BOAT, CRISP_PACKET, FEATHER }
 
-static var _paints: Dictionary[String, StandardMaterial3D] = {}
+static var _paints: Dictionary[String, Material] = {}
 
 const MATERIAL_IDS: Dictionary[Kind, StringName] = {
 	Kind.TWIG: &"twig",
@@ -137,14 +137,15 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	var length: float = random.randf_range(0.18, 0.34)
 	var radius: float = random.randf_range(0.005, 0.008)
 	var color: Color = TWIG_COLORS[variety % TWIG_COLORS.size()]
-	# The same crooked, barked twig the boats are built from, and a sprig off it.
-	var bark: ShaderMaterial = PartLook.look(PartLook.BARK, color)
-	var pith: ShaderMaterial = PartLook.look(PartLook.WOOD, PartLook.PITH)
-	_add_mesh(PartLook.twig_mesh(length, radius, variety, bark, pith), Transform3D.IDENTITY)
-	_add_mesh(
-		PartLook.twig_mesh(length * 0.35, radius * 0.55, variety + 1, bark, pith),
-		Transform3D(Basis(Vector3.UP, 0.7), Vector3(length * 0.1, 0.0, length * 0.12)),
-	)
+	if Props.has_generated(&"part_twig_a"):
+		var stick: StringName = &"part_twig_a" if variety % 2 == 0 else &"part_twig_b"
+		_add_model(stick, Vector3(radius * 3.2, radius * 3.2, length), Transform3D.IDENTITY)
+		_add_model(
+			&"part_twig_b", Vector3(radius * 1.8, radius * 1.8, length * 0.4),
+			Transform3D(Basis(Vector3.UP, 0.7), Vector3(length * 0.11, 0.0, length * 0.12)),
+		)
+	else:
+		_build_plain_twig(length, radius, color)
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(radius * 2.0, radius * 2.0, length)
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -156,9 +157,23 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	])
 
 
+## The crooked, barked twig built in code, and a sprig off it.
+func _build_plain_twig(length: float, radius: float, color: Color) -> void:
+	var bark: ShaderMaterial = PartLook.look(PartLook.BARK, color)
+	var pith: ShaderMaterial = PartLook.look(PartLook.WOOD, PartLook.PITH)
+	_add_mesh(PartLook.twig_mesh(length, radius, variety, bark, pith), Transform3D.IDENTITY)
+	_add_mesh(
+		PartLook.twig_mesh(length * 0.35, radius * 0.55, variety + 1, bark, pith),
+		Transform3D(Basis(Vector3.UP, 0.7), Vector3(length * 0.1, 0.0, length * 0.12)),
+	)
+
+
 func _build_ball(random: RandomNumberGenerator) -> void:
 	var radius: float = random.randf_range(0.045, 0.06)
-	_add_prop(&"rubber_ball", Transform3D(Basis.from_scale(Vector3.ONE * radius), Vector3.ZERO), BALL_COLORS[variety % BALL_COLORS.size()])
+	if Props.has_generated(&"junk_ball"):
+		_add_model(&"junk_ball", Vector3.ONE * radius * 2.0, Transform3D.IDENTITY, BALL_COLORS[variety % BALL_COLORS.size()], Vector2(-0.2, 0.2), Color(0.93, 0.91, 0.85))
+	else:
+		_add_prop(&"rubber_ball", Transform3D(Basis.from_scale(Vector3.ONE * radius), Vector3.ZERO), BALL_COLORS[variety % BALL_COLORS.size()])
 	var shape: SphereShape3D = SphereShape3D.new()
 	shape.radius = radius
 	_add_shape(shape, Transform3D.IDENTITY)
@@ -195,13 +210,41 @@ func _build_bottle(random: RandomNumberGenerator) -> void:
 	var radius: float = random.randf_range(0.028, 0.034)
 	var tall: float = random.randf_range(0.15, 0.19)
 	var color: Color = BOTTLE_COLORS[variety % BOTTLE_COLORS.size()]
+	var laid: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	if Props.has_generated(&"junk_bottle"):
+		var shown: MeshInstance3D = _add_model(&"junk_bottle", Vector3(radius * 2.0, tall + 0.056, radius * 2.0), Transform3D(laid, Vector3(0.0, 0.0, 0.025)))
+		var key: String = "bottle %d" % (variety % 9)
+		if not _paints.has(key):
+			var clear: ShaderMaterial = ShaderMaterial.new()
+			clear.shader = preload("res://boat/bottle.gdshader")
+			clear.set_shader_parameter(&"bumps", (shown.mesh.surface_get_material(0) as StandardMaterial3D).normal_texture)
+			clear.set_shader_parameter(&"plastic", color)
+			clear.set_shader_parameter(&"cap", CARTON_COLORS[variety % CARTON_COLORS.size()])
+			clear.set_shader_parameter(&"label", FLOP_COLORS[(variety / 3) % FLOP_COLORS.size()].lerp(Color.WHITE, 0.35))
+			_paints[key] = clear
+		shown.material_override = _paints[key]
+	else:
+		_build_plain_bottle(radius, tall, color, laid)
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = tall + 0.05
+	_add_shape(shape, Transform3D(laid, Vector3(0.0, 0.0, 0.025)))
+	float_depth = radius * 2.0
+	volume = PI * radius * radius * tall
+	float_points = PackedVector3Array([
+		Vector3(radius * 0.5, 0.0, tall * 0.42), Vector3(-radius * 0.5, 0.0, tall * 0.42),
+		Vector3(radius * 0.5, 0.0, -tall * 0.42), Vector3(-radius * 0.5, 0.0, -tall * 0.42),
+	])
+
+
+## The bottle built in code: a tube, a shoulder, a cap and a label.
+func _build_plain_bottle(radius: float, tall: float, color: Color, laid: Basis) -> void:
 	var plastic: StandardMaterial3D = StandardMaterial3D.new()
 	plastic.albedo_color = Color(color, 0.32)
 	plastic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	plastic.roughness = 0.06
 	plastic.metallic_specular = 0.9
 	plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var laid: Basis = Basis(Vector3.RIGHT, PI * 0.5)
 	var body: CylinderMesh = CylinderMesh.new()
 	body.top_radius = radius
 	body.bottom_radius = radius
@@ -241,16 +284,6 @@ func _build_bottle(random: RandomNumberGenerator) -> void:
 	label_look.roughness = 0.5
 	label.material = label_look
 	_add_mesh(label, Transform3D(laid, Vector3(0.0, 0.0, -tall * 0.05)))
-	var shape: CylinderShape3D = CylinderShape3D.new()
-	shape.radius = radius
-	shape.height = tall + 0.05
-	_add_shape(shape, Transform3D(laid, Vector3(0.0, 0.0, 0.025)))
-	float_depth = radius * 2.0
-	volume = PI * radius * radius * tall
-	float_points = PackedVector3Array([
-		Vector3(radius * 0.5, 0.0, tall * 0.42), Vector3(-radius * 0.5, 0.0, tall * 0.42),
-		Vector3(radius * 0.5, 0.0, -tall * 0.42), Vector3(-radius * 0.5, 0.0, -tall * 0.42),
-	])
 
 
 ## A big fallen leaf, lying flat on the water. It weighs next to nothing,
@@ -288,6 +321,29 @@ func _build_crisp_packet(random: RandomNumberGenerator) -> void:
 	var long: float = random.randf_range(0.13, 0.17)
 	var wide: float = long * 0.68
 	var color: Color = PACKET_COLORS[variety % PACKET_COLORS.size()]
+	var packet: MeshInstance3D = null
+	if Props.has_generated(&"junk_packet"):
+		packet = _add_model(&"junk_packet", Vector3(wide, long * 0.15, long), Transform3D(Basis.IDENTITY, Vector3(0.0, long * 0.03, 0.0)), color)
+	else:
+		packet = _build_plain_packet(random, long, wide, color)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(wide * 0.8, 0.008, long * 0.9)
+	_add_shape(shape, Transform3D.IDENTITY)
+	float_depth = 0.008
+	volume = wide * long * 0.004
+	windage = wide * long * 0.25
+	float_points = PackedVector3Array([
+		Vector3(wide * 0.3, 0.0, long * 0.32), Vector3(-wide * 0.3, 0.0, long * 0.32),
+		Vector3(wide * 0.3, 0.0, -long * 0.32), Vector3(-wide * 0.3, 0.0, -long * 0.32),
+	])
+	flutter = Flutterer.new(long, wide, 0.7)
+	flutter.fill = 0.85
+	flutter.edge = packet
+	flutter.edge_rest = packet.transform
+
+
+## The packet built in code: a creased sheet of foil.
+func _build_plain_packet(random: RandomNumberGenerator, long: float, wide: float, color: Color) -> MeshInstance3D:
 	# A sheet with a few hard creases in it, printed outside and silver inside.
 	var sheet: SurfaceTool = SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -323,20 +379,7 @@ func _build_crisp_packet(random: RandomNumberGenerator) -> void:
 	var packet: MeshInstance3D = MeshInstance3D.new()
 	packet.mesh = sheet.commit()
 	add_child(packet)
-	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = Vector3(wide * 0.8, 0.008, long * 0.9)
-	_add_shape(shape, Transform3D.IDENTITY)
-	float_depth = 0.008
-	volume = wide * long * 0.004
-	windage = wide * long * 0.25
-	float_points = PackedVector3Array([
-		Vector3(wide * 0.3, 0.0, long * 0.32), Vector3(-wide * 0.3, 0.0, long * 0.32),
-		Vector3(wide * 0.3, 0.0, -long * 0.32), Vector3(-wide * 0.3, 0.0, -long * 0.32),
-	])
-	flutter = Flutterer.new(long, wide, 0.7)
-	flutter.fill = 0.85
-	flutter.edge = packet
-	flutter.edge_rest = packet.transform
+	return packet
 
 
 ## A feather a pigeon lost. The lightest thing in the gutter: it lies on
@@ -376,6 +419,24 @@ func _build_flip_flop() -> void:
 	var long: float = 0.2
 	var wide: float = 0.08
 	var thick: float = 0.016
+	if Props.has_generated(&"junk_flip_flop"):
+		# The strap is the darker band above the sole.
+		_add_model(&"junk_flip_flop", Vector3(wide, 0.06, long), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.021, 0.0)), color, Vector2(-0.004, 0.05), color.darkened(0.5))
+	else:
+		_build_plain_flip_flop(long, wide, thick, color)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(wide, thick, long)
+	_add_shape(shape, Transform3D.IDENTITY)
+	float_depth = thick
+	volume = wide * thick * long * 0.85
+	float_points = PackedVector3Array([
+		Vector3(wide * 0.35, 0.0, long * 0.38), Vector3(-wide * 0.35, 0.0, long * 0.38),
+		Vector3(wide * 0.35, 0.0, -long * 0.38), Vector3(-wide * 0.35, 0.0, -long * 0.38),
+	])
+
+
+## The flip flop built in code: a squashed capsule and a hoop.
+func _build_plain_flip_flop(long: float, wide: float, thick: float, color: Color) -> void:
 	var sole: CapsuleMesh = CapsuleMesh.new()
 	sole.radius = wide * 0.5
 	sole.height = long
@@ -396,15 +457,6 @@ func _build_flip_flop() -> void:
 	strap.material = rubber
 	# Standing across the toe end, half of it below the sole.
 	_add_mesh(strap, Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.5), Vector3(0.0, thick * 0.3, -long * 0.2)))
-	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = Vector3(wide, thick, long)
-	_add_shape(shape, Transform3D.IDENTITY)
-	float_depth = thick
-	volume = wide * thick * long * 0.85
-	float_points = PackedVector3Array([
-		Vector3(wide * 0.35, 0.0, long * 0.38), Vector3(-wide * 0.35, 0.0, long * 0.38),
-		Vector3(wide * 0.35, 0.0, -long * 0.38), Vector3(-wide * 0.35, 0.0, -long * 0.38),
-	])
 
 
 ## An empty juice carton with its folded top. A box that bobs along and
@@ -413,6 +465,27 @@ func _build_carton() -> void:
 	var color: Color = CARTON_COLORS[variety % CARTON_COLORS.size()]
 	var side: float = 0.055
 	var tall: float = 0.095
+	if Props.has_generated(&"junk_carton"):
+		# With its straw still in it.
+		_add_model(
+			&"junk_carton", Vector3(side, 0.127, side), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.016)),
+			color, Vector2(-0.034, 0.0), Color(0.95, 0.94, 0.9), 0.006,
+		)
+	else:
+		_build_plain_carton(side, tall, color)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(side, side, tall + side * 0.3)
+	_add_shape(shape, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, side * 0.15)))
+	float_depth = side
+	volume = side * side * tall * 0.9
+	float_points = PackedVector3Array([
+		Vector3(side * 0.35, 0.0, tall * 0.4), Vector3(-side * 0.35, 0.0, tall * 0.4),
+		Vector3(side * 0.35, 0.0, -tall * 0.4), Vector3(-side * 0.35, 0.0, -tall * 0.4),
+	])
+
+
+## The carton built in code: a box with a folded top.
+func _build_plain_carton(side: float, tall: float, color: Color) -> void:
 	var card: ShaderMaterial = PartLook.look(PartLook.WAX, color)
 	var laid: Basis = Basis(Vector3.RIGHT, PI * 0.5)
 	var body: BoxMesh = BoxMesh.new()
@@ -427,15 +500,6 @@ func _build_carton() -> void:
 	top.size = Vector3(side, side * 0.45, side)
 	top.material = card
 	_add_mesh(top, Transform3D(laid, Vector3(0.0, 0.0, tall * 0.5 + side * 0.225)))
-	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = Vector3(side, side, tall + side * 0.3)
-	_add_shape(shape, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, side * 0.15)))
-	float_depth = side
-	volume = side * side * tall * 0.9
-	float_points = PackedVector3Array([
-		Vector3(side * 0.35, 0.0, tall * 0.4), Vector3(-side * 0.35, 0.0, tall * 0.4),
-		Vector3(side * 0.35, 0.0, -tall * 0.4), Vector3(-side * 0.35, 0.0, -tall * 0.4),
-	])
 
 
 ## A paper boat somebody further up the street let go of, folded from
@@ -482,7 +546,13 @@ func _build_tube(
 ) -> void:
 	# The model stands upright. Lay it along the body's length, which is Z.
 	var laid: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-	_add_prop(prop, laid, color)
+	if Props.has_generated(&"junk_can"):
+		if prop == &"soda_can":
+			_add_model(&"junk_can", Vector3(0.066, height, 0.066), laid, color, Vector2(-0.016, 0.012), Color(0.93, 0.92, 0.88), 0.013)
+		else:
+			_add_model(&"junk_cup", Vector3(top_radius * 2.05, height, top_radius * 2.05), laid, color, Vector2(-0.012, 0.012), Color(0.94, 0.93, 0.89))
+	else:
+		_add_prop(prop, laid, color)
 	var shape: CylinderShape3D = CylinderShape3D.new()
 	shape.radius = maxf(top_radius, bottom_radius)
 	shape.height = height
@@ -494,6 +564,28 @@ func _build_tube(
 		Vector3(radius * 0.5, 0.0, height * 0.4), Vector3(-radius * 0.5, 0.0, height * 0.4),
 		Vector3(radius * 0.5, 0.0, -height * 0.4), Vector3(-radius * 0.5, 0.0, -height * 0.4),
 	])
+
+
+## Shows a generated model at this size, its plain parts in this colour,
+## with a band of a second colour printed round it between two heights.
+func _add_model(
+	prop: StringName, size: Vector3, placed: Transform3D, color: Color = Color.WHITE,
+	band: Vector2 = Vector2.ZERO, second: Color = Color.WHITE, swoop: float = 0.0,
+) -> MeshInstance3D:
+	var instance: MeshInstance3D = Props.instance(prop)
+	var box: AABB = instance.mesh.get_aabb()
+	var fit: Basis = Basis.from_scale(size / box.size)
+	instance.transform = placed * Transform3D(fit, -(fit * box.get_center()))
+	var key: String = "%s %s %s" % [prop, color.to_html(), second.to_html()]
+	if not _paints.has(key):
+		var paint: ShaderMaterial = PartLook.pictured(prop, color)
+		paint.set_shader_parameter(&"band", band)
+		paint.set_shader_parameter(&"band_color", second)
+		paint.set_shader_parameter(&"swoop", swoop)
+		_paints[key] = paint
+	instance.material_override = _paints[key]
+	add_child(instance)
+	return instance
 
 
 ## Shows one of the Blender models with its "paint" surface in this colour.

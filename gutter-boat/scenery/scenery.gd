@@ -671,7 +671,7 @@ func _build_park() -> void:
 
 
 ## Daisies and tulips along the edge of each lawn, and tufts of longer
-## grass where the mower does not reach, all modelled in Blender.
+## grass where the mower does not reach.
 func _build_flowers() -> void:
 	var petal_colors: Array[Color] = [
 		Color(0.92, 0.9, 0.84), Color(0.9, 0.7, 0.12), Color(0.85, 0.35, 0.5),
@@ -681,11 +681,7 @@ func _build_flowers() -> void:
 	if tuning.flower_count > 0:
 		for kind: StringName in [&"daisy", &"tulip"]:
 			# A copy of the model whose petals take each flower's own colour.
-			var bloom: Mesh = Props.mesh(kind).duplicate() as Mesh
-			var petals: StandardMaterial3D = Props.material(kind, "petal")
-			petals.albedo_color = Color.WHITE
-			petals.vertex_color_use_as_albedo = true
-			bloom.surface_set_material(Props.surface(bloom, "petal"), petals)
+			var bloom: Mesh = Props.crowd(kind, "petal")
 			# Stalk, leaves and petals nod in the wind.
 			Sway.dress(bloom, Sway.Plant.FLOWER)
 			var patch: MultiMesh = MultiMesh.new()

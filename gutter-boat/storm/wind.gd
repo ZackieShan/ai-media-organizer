@@ -276,19 +276,14 @@ func _build_leaves() -> void:
 	_leaf_flight.turbulence_influence_min = 0.05
 	_leaf_flight.turbulence_influence_max = 0.2
 	var shades: Gradient = Gradient.new()
-	shades.set_color(0, Color(0.75, 0.6, 0.4))
-	shades.set_color(1, Color(0.55, 0.7, 0.45))
+	shades.set_color(0, Color(0.3, 0.1, 0.02))
+	shades.set_color(1, Color(0.2, 0.11, 0.03))
 	var ramp: GradientTexture1D = GradientTexture1D.new()
 	ramp.gradient = shades
 	_leaf_flight.color_initial_ramp = ramp
 	_leaves.process_material = _leaf_flight
 	# The same leaf that lies on the road, so one in the air is one of those picked up.
 	var leaf: ArrayMesh = BlownLeaves.leaf_shape(tuning.wind_leaf_size, true)
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = Color(0.62, 0.34, 0.1)
-	look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	look.roughness = 0.9
-	look.vertex_color_use_as_albedo = true
-	leaf.surface_set_material(0, look)
+	leaf.surface_set_material(0, PartLook.leaves_look())
 	_leaves.draw_pass_1 = leaf
 	add_child(_leaves)

@@ -111,6 +111,22 @@ static func painted(prop: StringName, surface_name: String, color: Color) -> Mat
 	return copy
 
 
+## A copy of the mesh of [param prop] for a crowd of them (a MultiMesh) to
+## share, whose surface called [param surface_name], or whose one picture,
+## takes the colour each of the crowd is given.
+static func crowd(prop: StringName, surface_name: String) -> Mesh:
+	var made: Mesh = mesh(prop).duplicate() as Mesh
+	var index: int = 0 if has_generated(prop) else maxi(surface(made, surface_name), 0)
+	var look: StandardMaterial3D = made.surface_get_material(index) as StandardMaterial3D
+	if look != null:
+		look = look.duplicate() as StandardMaterial3D
+		if look.albedo_texture == null:
+			look.albedo_color = Color.WHITE
+		look.vertex_color_use_as_albedo = true
+		made.surface_set_material(index, look)
+	return made
+
+
 ## A copy of a generated model's one material with its picture tinted
 ## [param color]. A generated model has its paint baked into its picture,
 ## so there is no "paint" surface to recolour: white or pale grey paint

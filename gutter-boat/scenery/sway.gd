@@ -11,6 +11,9 @@ enum Plant { TREE, HEDGE, GRASS, FLOWER }
 
 const ONE_SIDED: Shader = preload("res://scenery/foliage.gdshader")
 const TWO_SIDED: Shader = preload("res://scenery/foliage_two_sided.gdshader")
+const PICTURED: Shader = preload("res://scenery/foliage_pictured.gdshader")
+const LEAFY: Shader = preload("res://scenery/foliage_clump.gdshader")
+const SPRIG: Texture2D = preload("res://art/textures/leaf_clump.png")
 const PLANT: StringName = &"sway_plant"
 
 ## Every material that sways, held loosely so that a street that has been
@@ -29,6 +32,20 @@ static func swaying(from: Material, plant: Plant, height: float) -> Material:
 		return from
 	var made: ShaderMaterial = ShaderMaterial.new()
 	made.resource_name = plain.resource_name
+	if plain.resource_name == "sprigs":
+		made.shader = LEAFY
+		made.set_shader_parameter(&"sprig", SPRIG)
+		made.set_shader_parameter(&"tint", plain.albedo_color)
+		join(made, plant, height)
+		return made
+	if plain.albedo_texture != null:
+		made.shader = PICTURED
+		made.set_shader_parameter(&"picture", plain.albedo_texture)
+		made.set_shader_parameter(&"bumps", plain.normal_texture)
+		made.set_shader_parameter(&"tint", plain.albedo_color)
+		made.set_shader_parameter(&"painted", 1.0 if plain.vertex_color_use_as_albedo else 0.0)
+		join(made, plant, height)
+		return made
 	made.shader = TWO_SIDED if plain.cull_mode == BaseMaterial3D.CULL_DISABLED else ONE_SIDED
 	made.set_shader_parameter(&"tint", plain.albedo_color)
 	made.set_shader_parameter(&"roughness", plain.roughness)

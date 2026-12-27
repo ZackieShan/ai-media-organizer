@@ -48,8 +48,12 @@ func _ready() -> void:
 		slab.size = Vector3(random.randf_range(0.1, 0.16), 0.03, random.randf_range(0.09, 0.14))
 		slab.material = road
 		var piece: MeshInstance3D = MeshInstance3D.new()
-		piece.mesh = slab
+		var broken: bool = Props.has_generated(&"road_slab")
+		piece.mesh = Props.mesh(&"road_slab") if broken else slab
 		var tipped: Basis = Basis(Vector3.UP, -angle) * Basis(Vector3.BACK, random.randf_range(0.2, 0.5))
+		if broken:
+			# Each a quarter turn on from the last, so they do not match.
+			tipped = tipped * Basis(Vector3.UP, PI * 0.5 * float(index % 4)) * Basis.from_scale(Vector3.ONE * slab.size.x / 0.14)
 		piece.transform = Transform3D(tipped, out * tuning.main_radius * 0.8 + Vector3.UP * 0.012)
 		add_child(piece)
 	var swell: SphereMesh = SphereMesh.new()

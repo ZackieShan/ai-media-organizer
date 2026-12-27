@@ -275,7 +275,10 @@ func _build() -> void:
 	lid.radial_segments = 40
 	lid.material = studded
 	var lid_at: Vector3 = _at(span * 0.6, 0.52, street.profile_height(-0.52) + 0.002)
-	_add(lid, Transform3D(Basis.IDENTITY, lid_at))
+	if Props.has_generated(&"manhole"):
+		_add(Props.mesh(&"manhole"), Transform3D(Basis.from_scale(Vector3(0.96, 0.5, 0.96)), lid_at))
+	else:
+		_add(lid, Transform3D(Basis.IDENTITY, lid_at))
 	var rim: TorusMesh = TorusMesh.new()
 	rim.outer_radius = 0.225
 	rim.inner_radius = 0.2

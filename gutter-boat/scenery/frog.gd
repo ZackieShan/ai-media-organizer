@@ -20,6 +20,15 @@ const SHIN_LENGTH: float = 0.032
 const DRAW_UP: float = 0.34
 const KICK: float = 0.16
 
+## The same for the generated frog, whose skin is hung on bones (see
+## art/tripo/fit_frog.py): which way the thigh, the shin and the foot of its
+## right leg point, sitting, and stretched out. Out to its side, up, and -Z ahead.
+const SITTING: Array[Vector3] = [Vector3(0.72, -0.1, -0.66), Vector3(-0.1, -0.22, 1.0), Vector3(0.45, -0.02, -0.9)]
+const TRAILING: Array[Vector3] = [Vector3(0.3, 0.0, 1.0), Vector3(0.06, 0.0, 1.0), Vector3(0.16, -0.05, 1.0)]
+const BONES: Array[String] = ["thigh", "shin", "foot", "toe"]
+## How steeply it sits up on its front legs, nose in the air.
+const SITS_UP: float = 0.6
+
 enum State { SITTING, JUMPING_IN, SWIMMING, JUMPING_OUT }
 
 
@@ -40,6 +49,9 @@ var _body: Node3D = null
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _ankles: Array[Node3D] = []
+var _bones: Skeleton3D = null
+## The generated frog, tipped up when it sits, inside the body.
+var _skin: Node3D = null
 ## Speed through the water left over from the last kick.
 var _glide: float = 0.0
 var _kicked: bool = false
@@ -117,7 +129,7 @@ func _swim(delta: float) -> void:
 	global_position = at
 	_face(street.tangent_at(_course.x))
 	# Flat in the water, nose just up.
-	_body.rotation.x = -0.24
+	_body.rotation.x = 0.06 if _bones != null else -0.24
 	if _clock >= tuning.frog_swim_time:
 		_course = Vector2(_course.x + 0.4, -0.07)
 		_start_hop(street.to_world(_course.x, _course.y, tuning.curb_height), State.JUMPING_OUT)
@@ -126,6 +138,9 @@ func _swim(delta: float) -> void:
 ## Sets the back legs somewhere between folded up (1) and stretched out
 ## behind (0). On the ground the shins slope down to feet flat on it.
 func _pose(fold: float, in_air: float) -> void:
+	if _bones != null:
+		_pose_bones(fold, in_air)
+		return
 	var angles: Vector3 = STRETCHED.lerp(FOLDED, fold)
 	var slope: float = -0.26 * fold * (1.0 - in_air)
 	for index: int in 2:
@@ -133,6 +148,34 @@ func _pose(fold: float, in_air: float) -> void:
 		_hips[index].rotation = Vector3(0.0, -side * deg_to_rad(angles.x), 0.0)
 		_knees[index].rotation = Vector3(slope, -side * deg_to_rad(angles.y - angles.x), 0.0)
 		_ankles[index].rotation = Vector3(-slope, -side * deg_to_rad(angles.z - angles.y), 0.0)
+
+
+## Points every bone of the generated frog's back legs, and tips its body:
+## up on its front legs to sit, and flat along the water to swim.
+func _pose_bones(fold: float, in_air: float) -> void:
+	var swimming: bool = _state == State.SWIMMING
+	_skin.rotation.x = 0.0 if swimming else SITS_UP * (1.0 - in_air * 0.8)
+	_skin.position.y = 0.004 if swimming else 0.0
+	# The legs are posed level with the ground, whatever the body does.
+	var level: Basis = _skin.basis.inverse()
+	for side: float in [-1.0, 1.0]:
+		var end: String = "_R" if side > 0.0 else "_L"
+		var above: Basis = _bones.get_bone_global_rest(_bones.find_bone("body")).basis
+		for joint: int in 3:
+			var bone: int = _bones.find_bone(BONES[joint] + end)
+			var rest: Transform3D = _bones.get_bone_global_rest(bone)
+			var along: Vector3 = _bones.get_bone_global_rest(_bones.find_bone(BONES[joint + 1] + end)).origin - rest.origin
+			# Swinging through straight out to the side, not through the body.
+			var out: Vector3 = Vector3(1.0, 0.0, 0.0) * sin(fold * PI) * (0.9 if joint == 0 else 0.35)
+			var way: Vector3 = (TRAILING[joint].normalized().lerp(SITTING[joint].normalized(), fold) + out).normalized()
+			if swimming:
+				way.y = 0.0
+			way.x *= side
+			way = (level * way).normalized()
+			var turn: Basis = Basis(Quaternion(along.normalized(), way))
+			var here: Basis = turn * rest.basis
+			_bones.set_bone_pose_rotation(bone, (above.inverse() * here).get_rotation_quaternion())
+			above = here
 
 
 func _start_hop(to: Vector3, state: State) -> void:
@@ -186,6 +229,13 @@ func _build() -> void:
 	# loose pieces each, lying along -Z from the joint they turn on.
 	_body = Node3D.new()
 	add_child(_body)
+	if Props.has_generated(&"frog"):
+		_skin = (load(Props.GENERATED + "frog.glb") as PackedScene).instantiate() as Node3D
+		_body.add_child(_skin)
+		_bones = _skin.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		# The importer leaves a model without animations held in the pose it came in.
+		_bones.show_rest_only = false
+		return
 	_body.add_child(Props.instance(&"frog"))
 	for side: float in [-1.0, 1.0]:
 		var hip: Node3D = Node3D.new()

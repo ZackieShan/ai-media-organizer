@@ -6,6 +6,9 @@ extends RefCounted
 
 const SURFACE: Shader = preload("res://boat/part_surface.gdshader")
 const PAPER_SURFACE: Shader = preload("res://boat/paper.gdshader")
+const GENERATED_SURFACE: Shader = preload("res://boat/generated_part.gdshader")
+const LEAF_SURFACE: Shader = preload("res://boat/leaf.gdshader")
+const LEAF_SHEET: Texture2D = preload("res://art/textures/leaves.png")
 const ICE_SURFACE: Shader = preload("res://boat/ice.gdshader")
 const MATCH_HEAD: Color = Color(0.55, 0.08, 0.07)
 ## The pale wood at a twig's broken end.
@@ -45,6 +48,10 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 	var root: Node3D = Node3D.new()
 	var looks: Array[ShaderMaterial] = []
 	root.set_meta(&"looks", looks)
+	var generated: StringName = model_of(kind, variety)
+	if Props.has_generated(generated):
+		_build_generated(root, looks, kind, generated, lights)
+		return root
 	match kind.shape:
 		BoatPart.Shape.STICK when kind.look == &"glow":
 			_build_glow_stick(root, kind, lights)
@@ -286,32 +293,12 @@ static func build(kind: BoatPart, variety: int = 0, lights: bool = false) -> Nod
 			_add(root, cork, Basis(Vector3.RIGHT, PI * 0.5))
 		BoatPart.Shape.SAIL:
 			_add(root, _rod(0.0011, kind.height, _stuff(looks, WOOD, Color(0.9, 0.8, 0.58), true)))
-			# A leaf: a pointed oval, cupped a little, standing across the boat.
-			var leaf: SurfaceTool = SurfaceTool.new()
-			leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var feather: bool = kind.look == &"feather"
-			var half_width: float = sqrt(kind.sail_area) * (0.3 if feather else 0.42)
-			var tall: float = kind.height * (0.9 if feather else 0.82)
-			var rim: PackedVector3Array = PackedVector3Array()
-			for step: int in 25:
-				var along: float = float(step) / 24.0
-				var bulge: float = pow(sin(along * PI), 0.8) * (1.0 - 0.45 * along)
-				if feather:
-					# A feather is widest a third of the way up and comes to a soft point.
-					bulge = pow(sin(pow(along, 0.7) * PI), 0.5) * (1.0 - 0.3 * along)
-				rim.append(Vector3(half_width * bulge, (along - 0.5) * tall, 0.005 * sin(along * PI)))
-			for step: int in 24:
-				for side: float in [-1.0, 1.0]:
-					var a: Vector3 = Vector3(0.0, rim[step].y, -0.003)
-					var b: Vector3 = Vector3(0.0, rim[step + 1].y, -0.003)
-					var c: Vector3 = Vector3(side * rim[step].x, rim[step].y, rim[step].z)
-					var d: Vector3 = Vector3(side * rim[step + 1].x, rim[step + 1].y, rim[step + 1].z)
-					for corner: Vector3 in [a, c, d, a, d, b] if side > 0.0 else [a, d, c, a, b, d]:
-						leaf.set_smooth_group(0)
-						leaf.add_vertex(corner)
-			leaf.generate_normals()
-			leaf.set_material(_stuff(looks, LEAF, kind.color))
-			_add(root, leaf.commit(), Basis.IDENTITY, Vector3(0.0, kind.height * 0.08, 0.0))
+			# A leaf, cupped a little, standing across the boat.
+			var leaf: ArrayMesh = leaf_mesh(sqrt(kind.sail_area) * 0.42, kind.height * 0.86, 0.006)
+			var green: ShaderMaterial = leaf_look(kind.color)
+			looks.append(green)
+			leaf.surface_set_material(0, green)
+			_add(root, leaf, Basis.IDENTITY, Vector3(0.0, kind.height * 0.08, -0.002))
 			_call_last(root, PartMotion.CLOTH)
 	return root
 
@@ -563,6 +550,8 @@ static func tatters(part: Node3D, kind: BoatPart) -> Node3D:
 	hung.name = PartMotion.TATTERS
 	var paper: Material = null
 	var cloth: MeshInstance3D = part.get_node_or_null(NodePath(PartMotion.CLOTH)) as MeshInstance3D
+	if kind.look == &"umbrella":
+		paper = paper_look(kind.color)
 	if cloth != null and cloth.mesh != null:
 		paper = cloth.mesh.surface_get_material(0)
 	var strips: SurfaceTool = SurfaceTool.new()
@@ -650,37 +639,148 @@ static func twig_mesh(length: float, radius: float, variety: int, bark: Material
 	return mesh
 
 
-## A leaf lying in the XY plane with its stem at the bottom: a pointed
-## oval, cupped along its midrib. For fallen leaves anywhere in the game.
+## A leaf lying in the XY plane with its stalk at the bottom: a thin sheet,
+## cupped along its midrib and curled at the tip, that a picture of a leaf
+## is printed on. For fallen leaves anywhere in the game.
 static func leaf_mesh(half_width: float, tall: float, cup: float) -> ArrayMesh:
 	var leaf: SurfaceTool = SurfaceTool.new()
 	leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rim: PackedVector3Array = PackedVector3Array()
-	for step: int in 17:
-		var along: float = float(step) / 16.0
-		var bulge: float = pow(sin(along * PI), 0.8) * (1.0 - 0.45 * along)
-		rim.append(Vector3(half_width * bulge, (along - 0.5) * tall, cup * sin(along * PI)))
-	for step: int in 16:
-		for side: float in [-1.0, 1.0]:
-			var a: Vector3 = Vector3(0.0, rim[step].y, 0.0)
-			var b: Vector3 = Vector3(0.0, rim[step + 1].y, 0.0)
-			var c: Vector3 = Vector3(side * rim[step].x, rim[step].y, rim[step].z)
-			var d: Vector3 = Vector3(side * rim[step + 1].x, rim[step + 1].y, rim[step + 1].z)
-			for corner: Vector3 in [a, c, d, a, d, b] if side > 0.0 else [a, d, c, a, b, d]:
-				leaf.set_smooth_group(0)
-				leaf.add_vertex(corner)
+	var across: int = 4
+	var along: int = 6
+	# The pictures fill their squares only at a leaf's widest, so the sheet is a little wider than the leaf.
+	var half: float = half_width * 1.2
+	for row: int in along + 1:
+		for column: int in across + 1:
+			var u: float = float(column) / float(across)
+			var v: float = float(row) / float(along)
+			var out: float = absf(u * 2.0 - 1.0)
+			var rise: float = cup * (sin(v * PI) * 0.4 + out * out * 1.1 * sin(v * PI) + smoothstep(0.6, 1.0, v) * 0.7)
+			leaf.set_uv(Vector2(u, 1.0 - v))
+			leaf.add_vertex(Vector3((u * 2.0 - 1.0) * half, (v - 0.5) * tall, rise))
+	for row: int in along:
+		for column: int in across:
+			var corner: int = row * (across + 1) + column
+			for index: int in [corner, corner + across + 1, corner + 1, corner + 1, corner + across + 1, corner + across + 2]:
+				leaf.add_index(index)
 	leaf.generate_normals()
 	return leaf.commit()
 
 
-## What a fallen leaf of this colour is made of.
+## What a fallen leaf of this colour is made of. Each colour is a leaf off its own kind of tree.
 static func leaf_look(color: Color, soak: float = 0.0) -> ShaderMaterial:
 	var look: ShaderMaterial = ShaderMaterial.new()
-	look.shader = SURFACE
-	look.set_shader_parameter(&"stuff", LEAF)
+	look.shader = LEAF_SURFACE
+	look.set_shader_parameter(&"sheet", LEAF_SHEET)
 	look.set_shader_parameter(&"color", color)
+	look.set_shader_parameter(&"sort", (color.r8 + color.g8 * 3 + color.b8) % 3)
 	look.set_shader_parameter(&"soak", soak)
 	return look
+
+
+## What a crowd of leaves is made of: each its own colour, and one of three kinds of tree.
+static func leaves_look() -> ShaderMaterial:
+	var look: ShaderMaterial = leaf_look(Color.WHITE)
+	look.set_shader_parameter(&"sort", -1)
+	look.set_shader_parameter(&"own_color", 1.0)
+	return look
+
+
+## Which generated model shows a part of this kind, or nothing if it is
+## built here in code: paper, ice, glass and what glows.
+static func model_of(kind: BoatPart, variety: int) -> StringName:
+	var named: StringName = StringName("part_" + String(kind.look))
+	match kind.shape:
+		BoatPart.Shape.STICK when kind.look == &"":
+			if kind.width < 0.004:
+				return &"part_match"
+			return &"part_twig_a" if variety % 2 == 0 else &"part_twig_b"
+		BoatPart.Shape.PLANK when kind.look == &"":
+			return &"part_lolly" if kind.width < 0.02 else &"part_balsa"
+		BoatPart.Shape.CAP when kind.look == &"":
+			return &"part_cap"
+		BoatPart.Shape.CORK when kind.look == &"":
+			return &"part_cork"
+		BoatPart.Shape.SAIL when kind.look == &"umbrella":
+			return &"part_umbrella_top"
+	return named
+
+
+## A generated model stretched to [param size] about the middle of its box,
+## in its own pictures. Where they are plain and pale they take
+## [param paint]. The material can be soaked and tinted like the rest.
+static func model(prop: StringName, size: Vector3, looks: Array[ShaderMaterial], paint: Color = Color.WHITE, drinks: bool = true) -> MeshInstance3D:
+	var piece: MeshInstance3D = Props.instance(prop)
+	var box: AABB = piece.mesh.get_aabb()
+	var fit: Basis = Basis.from_scale(size / box.size)
+	piece.transform = Transform3D(fit, -(fit * box.get_center()))
+	var look: ShaderMaterial = pictured(prop, paint)
+	look.set_shader_parameter(&"takes_water", 1.0 if drinks else 0.0)
+	looks.append(look)
+	piece.material_override = look
+	return piece
+
+
+## The pictures a generated model came with, as something that can be painted, soaked and tinted.
+static func pictured(prop: StringName, paint: Color = Color.WHITE) -> ShaderMaterial:
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = GENERATED_SURFACE
+	var from: StandardMaterial3D = Props.mesh(prop).surface_get_material(0) as StandardMaterial3D
+	if from != null:
+		look.set_shader_parameter(&"picture", from.albedo_texture)
+		look.set_shader_parameter(&"bumps", from.normal_texture)
+		look.set_shader_parameter(&"rough_metal", from.roughness_texture)
+	look.set_shader_parameter(&"paint", paint)
+	return look
+
+
+## Builds a part out of its generated model.
+static func _build_generated(root: Node3D, looks: Array[ShaderMaterial], kind: BoatPart, prop: StringName, lights: bool) -> void:
+	var size: Vector3 = Vector3(kind.width, kind.height, kind.length)
+	var floor: float = -kind.height * 0.5
+	match prop:
+		&"part_twig_a", &"part_twig_b":
+			# The box is round the knots and the stub, and the stick itself is as thick as it says.
+			root.add_child(model(prop, size * Vector3(1.6, 1.6, 1.0), looks))
+		&"part_match":
+			root.add_child(model(prop, size * Vector3(1.6, 1.6, 1.04), looks))
+		&"part_cap", &"part_balloon":
+			root.add_child(model(prop, size, looks, kind.color, false))
+		&"part_straw", &"part_crayon", &"part_pencil", &"part_foil", &"part_lid", &"part_soap":
+			root.add_child(model(prop, size, looks, Color.WHITE, false))
+		&"part_tealight":
+			# A third as high again with its wick, which stands above the cup.
+			var cup: MeshInstance3D = model(prop, size * Vector3(1.0, 1.33, 1.0), looks, Color.WHITE, false)
+			cup.position.y += kind.height * 0.165
+			root.add_child(cup)
+			var flame: Flame = Flame.new(0.012, lights)
+			flame.position = Vector3(0.0, kind.height * 0.5 + 0.0035, 0.0)
+			root.add_child(flame)
+		&"part_candle":
+			var stick: MeshInstance3D = model(prop, size * Vector3(1.0, 0.88, 1.0), looks, Color.WHITE, false)
+			stick.position.y -= kind.height * 0.06
+			root.add_child(stick)
+			var flame: Flame = Flame.new(0.011, lights)
+			flame.position = Vector3(0.0, floor + kind.height * 0.87, 0.0)
+			root.add_child(flame)
+		&"part_feather":
+			# Its own quill is its mast. A sliver of it stays when the wind has stripped the rest.
+			_add(root, _rod(0.0005, kind.height, _stuff(looks, WOOD, Color(0.93, 0.91, 0.84), true)))
+			var box: Vector3 = Props.mesh(prop).get_aabb().size
+			root.add_child(model(prop, box * (kind.height / box.y), looks, kind.color))
+			_call_last(root, PartMotion.CLOTH)
+		&"part_umbrella_top":
+			var stick_box: Vector3 = Props.mesh(&"part_umbrella_stick").get_aabb().size
+			root.add_child(model(&"part_umbrella_stick", stick_box * (kind.height / stick_box.y), looks))
+			var wide: float = sqrt(kind.sail_area / PI) * 2.3
+			var top: MeshInstance3D = model(prop, Vector3(wide, kind.height * 0.24, wide), looks)
+			# The wind turns and flips the top about its own middle, so that is where its node is.
+			var turns: Node3D = Node3D.new()
+			turns.position = Vector3(0.0, kind.height * 0.36, 0.0)
+			turns.add_child(top)
+			root.add_child(turns)
+			_call_last(root, PartMotion.CLOTH)
+		_:
+			root.add_child(model(prop, size, looks))
 
 
 ## One of the things parts are made of (BARK, WOOD and so on) in a colour,

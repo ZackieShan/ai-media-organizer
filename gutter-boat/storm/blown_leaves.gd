@@ -477,11 +477,7 @@ func _limp(index: int) -> float:
 ## One leaf lying flat, stalk to the back, cupped side up.
 func _leaf_mesh() -> ArrayMesh:
 	var made: ArrayMesh = leaf_shape(tuning.wind_leaf_size)
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.vertex_color_use_as_albedo = true
-	look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	look.roughness = 0.85
-	made.surface_set_material(0, look)
+	made.surface_set_material(0, PartLook.leaves_look())
 	return made
 
 

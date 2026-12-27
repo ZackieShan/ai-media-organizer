@@ -50,7 +50,7 @@ func _scatter_stones() -> void:
 	var stones: MultiMesh = MultiMesh.new()
 	stones.transform_format = MultiMesh.TRANSFORM_3D
 	stones.use_colors = true
-	stones.mesh = Props.mesh(&"pebble")
+	stones.mesh = Props.crowd(&"pebble", "stone")
 	stones.instance_count = count
 	var half_long: float = tuning.pothole_length * 0.5
 	var half_wide: float = tuning.pothole_width * 0.5

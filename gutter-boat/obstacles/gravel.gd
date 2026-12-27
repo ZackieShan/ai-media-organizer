@@ -48,8 +48,8 @@ func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 func _scatter_stones() -> void:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 31
-	# Each stone is the pebble modelled in Blender, tinted and turned.
-	var stone: Mesh = Props.mesh(&"pebble")
+	# Each stone is the same pebble, tinted and turned.
+	var stone: Mesh = Props.crowd(&"pebble", "stone")
 	var stones: MultiMesh = MultiMesh.new()
 	stones.transform_format = MultiMesh.TRANSFORM_3D
 	stones.use_colors = true

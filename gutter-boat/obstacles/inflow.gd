@@ -239,6 +239,13 @@ func _build_pipe() -> void:
 	var rim: StandardMaterial3D = StandardMaterial3D.new()
 	rim.albedo_color = Color(0.3, 0.3, 0.34)
 	rim.roughness = 0.5
+	if Props.has_generated(&"pipe_end"):
+		# An old clay pipe, let into the curb with its lip standing out.
+		var pipe: MeshInstance3D = Props.instance(&"pipe_end")
+		pipe.position = Vector3(-0.024, height, 0.0)
+		add_child(pipe)
+		_mouth = Vector3(0.018, height, 0.0)
+		return
 	_add_tube(Vector3(-0.07, height, 0.0), Vector3(0.012, height, 0.0), 0.052, rim)
 	_add_tube(Vector3(-0.06, height, 0.0), Vector3(0.016, height, 0.0), 0.04, dark)
 	_mouth = Vector3(0.016, height, 0.0)
