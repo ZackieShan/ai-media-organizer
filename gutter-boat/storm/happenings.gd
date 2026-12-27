@@ -15,6 +15,9 @@ extends Node
 ## Something has started. [param words] is a short line to tell the kid.
 signal happened(words: String)
 
+## Strikes nearer than this are worth counting the seconds for, in kilometers.
+const COUNT_WITHIN: float = 3.5
+
 @export var tuning: Tuning
 @export var street: Street
 @export var flow: FlowField
@@ -38,9 +41,11 @@ var _wave_at: Vector2 = Vector2.ZERO
 var _hail_left: float = 0.0
 var _hail_owed: float = 0.0
 var _hailstones: GPUParticles3D = null
-## Lightning, and the gust on its way behind the thunder.
-var _lightning: DirectionalLight3D = null
-var _gust_in: float = 0.0
+## The storm's lightning.
+var _lightning: Lightning = null
+## How far off the strike being counted is, and how long since the last count.
+var _counting: float = -1.0
+var _since_count: float = 100.0
 
 
 func _ready() -> void:
@@ -48,6 +53,15 @@ func _ready() -> void:
 	_wait = tuning.happening_first_wait
 	if car != null:
 		car.coming.connect(func() -> void: happened.emit("A car is coming."))
+	_lightning = storm.get_node_or_null(^"Lightning") as Lightning
+	if _lightning != null:
+		_lightning.struck.connect(_on_struck)
+		_lightning.thundered.connect(_on_thundered)
+	if wind != null:
+		wind.squall_front.connect(func() -> void:
+			if target != null:
+				happened.emit("The wind is up. The rain is right behind it.")
+		)
 	if hydrant != null:
 		hydrant.burst.connect(func() -> void: happened.emit("The hydrant has burst."))
 
@@ -57,9 +71,12 @@ func restart() -> void:
 	_wait = tuning.happening_first_wait
 	_wave_left = 0.0
 	_hail_left = 0.0
-	_gust_in = 0.0
 	if _hailstones != null:
 		_hailstones.emitting = false
+	# Say what sort of day it is once for each storm.
+	var forecast: String = storm.forecast()
+	if storm.elapsed < 5.0 and forecast != "":
+		happened.emit(forecast)
 
 
 func _physics_process(delta: float) -> void:
@@ -69,10 +86,7 @@ func _physics_process(delta: float) -> void:
 		var patch: Vector2 = Vector2(tuning.wave_reach, tuning.wave_reach * 0.6)
 		var rate: float = tuning.wave_water * 0.001 / tuning.wave_time / (patch.x * patch.y * 4.0)
 		flow.disturb(_wave_at, patch, rate, Vector2(tuning.wave_speed, 0.0), tuning.wave_shove)
-	if _gust_in > 0.0:
-		_gust_in -= delta
-		if _gust_in <= 0.0 and wind != null:
-			wind.gust(_random.randf() * TAU, tuning.thunder_gust)
+	_since_count += delta
 	_hail(delta)
 	if target == null or not is_instance_valid(target) or target.finished or tuning.happening_gap_max <= 0.0:
 		return
@@ -141,10 +155,10 @@ func start(what: StringName) -> bool:
 					leaf.reset_physics_interpolation()
 			happened.emit("Leaves are coming down.")
 		&"thunder":
-			_flash()
-			_gust_in = tuning.thunder_delay
+			if not _lightning.strike(_random.randf_range(0.25, 0.5)):
+				return false
 			storm.surge(tuning.thunder_gain, tuning.thunder_time)
-			happened.emit("Thunder. Here comes the wind.")
+			happened.emit("That was close. Here comes the wind.")
 		&"bottle":
 			var behind: float = maxf(along - tuning.bottle_behind, 0.5)
 			debris.drop(
@@ -202,21 +216,34 @@ func _hail(delta: float) -> void:
 			target.apply_impulse(Vector3.DOWN * tuning.hail_knock, away * 0.3)
 
 
-## Lightning: the whole street goes white for a blink, twice.
-func _flash() -> void:
-	if _lightning == null:
-		_lightning = DirectionalLight3D.new()
-		_lightning.light_color = Color(0.85, 0.9, 1.0)
-		_lightning.shadow_enabled = false
-		_lightning.light_energy = 0.0
-		_lightning.rotation = Vector3(-1.0, 0.6, 0.0)
-		add_child(_lightning)
-	var blink: Tween = create_tween()
-	blink.tween_property(_lightning, ^"light_energy", tuning.lightning_energy, 0.04)
-	blink.tween_property(_lightning, ^"light_energy", 0.0, 0.1)
-	blink.tween_interval(0.09)
-	blink.tween_property(_lightning, ^"light_energy", tuning.lightning_energy * 0.6, 0.03)
-	blink.tween_property(_lightning, ^"light_energy", 0.0, 0.3)
+## Lightning somewhere. One that is not too far off is worth counting for.
+func _on_struck(kilometers: float) -> void:
+	if target == null or kilometers > COUNT_WITHIN or kilometers < 0.7 or _since_count < 25.0:
+		return
+	_since_count = 0.0
+	_counting = kilometers
+	happened.emit("Lightning. Count until the thunder.")
+
+
+## Thunder. The nearer the strike, the harder it shakes the water and the
+## boat, and the more wind it brings with it.
+func _on_thundered(kilometers: float) -> void:
+	if is_equal_approx(kilometers, _counting):
+		_counting = -1.0
+		happened.emit("Thunder. %d seconds, so it was %.1f km away." % [roundi(Lightning.delay(kilometers)), kilometers])
+	var loud: float = Lightning.loudness(kilometers)
+	if loud <= 0.0:
+		return
+	if wind != null and kilometers < 1.0:
+		wind.gust(_random.randf() * TAU, lerpf(1.0, tuning.thunder_gust, loud))
+	if target == null or not is_instance_valid(target) or target.finished:
+		return
+	# The water jumps: as much is taken from one spot as is put on the next.
+	for drop: int in roundi(tuning.thunder_ripples * loud):
+		var away: Vector3 = Vector3(_random.randf_range(-1.0, 1.0), 0.0, _random.randf_range(-1.0, 1.0)) * 0.8
+		var depth: float = tuning.thunder_ripple * loud * (1.0 if drop % 2 == 0 else -1.0)
+		flow.splash(target.global_position + away, 0.03, depth)
+	target.apply_central_impulse(Vector3.UP * target.mass * tuning.thunder_knock * loud)
 
 
 ## Picks what happens next by its chances, among what can happen here and
@@ -249,7 +276,7 @@ func _can(what: StringName) -> bool:
 		&"leaves":
 			return debris != null and debris.count() < tuning.debris_limit + 4
 		&"thunder":
-			return storm.intensity > 0.45 and _gust_in <= 0.0
+			return _lightning != null and storm.intensity > 0.45
 		&"hail":
 			return storm.intensity > 0.4 and _hail_left <= 0.0
 		&"sun":

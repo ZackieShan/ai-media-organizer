@@ -682,7 +682,7 @@ thing, and when, is down to chance, so no two runs are the same:
 | The hydrant | Lets go early, for half its usual time |
 | Somebody's paper boat | Let go just behind yours, folded from coloured paper. It rides the same water, soaks like yours and goes under in the end. Race it |
 | Leaves | Seven big leaves come down on the water ahead. Enough of them make a dam |
-| Thunder | The street goes white twice, the wind arrives a second later at nearly twice what the storm could manage, and it rains a quarter harder for seven seconds. Only in heavy rain |
+| Thunder | A very near strike. The thunder is there within two seconds and shakes the water and the boat, the wind arrives with it at nearly twice what the storm could manage, and it rains a quarter harder for seven seconds. Only in heavy rain |
 | A bottle | A plastic bottle drops in behind the boat, going faster than the water |
 | Hail | Five seconds of hailstones round the boat. Each one throws up a ring, and the ones that land on the boat knock it. Only in heavy rain |
 | A flip flop | Slides in off the road ahead: a slab of foam wide enough to block half the gutter |
@@ -834,7 +834,19 @@ stability, soak rate), so a new hull material is a new entry there.
 The kinds of boat part are in the same file under Ship building (size,
 weight, how much water each pushes aside, strength, how many are in the
 pocket), with the numbers for lashings, knocks and wrenching beside them.
-Lightning is two soft flashes; set its brightness to 0 to turn it off.
+Set `lightning_brightness` to 0 to turn lightning off. A flash is at most
+three strokes, never closer together than 0.36 s, which keeps it under the
+three a second advised for people sensitive to flashing light.
+
+No two storms are the same. Each one is drawn as steady rain, squalls or a
+thunderstorm (`storm_kinds` are the chances, and some streets have their
+own), a little heavier or lighter than usual (`storm_luck`), with squalls
+and lulls crossing over the storm curve (`storm_squalls`,
+`storm_squall_gap`). The wind runs `wind_lead` seconds ahead of the rain,
+so a gust is the warning that a squall is coming. Every lightning strike
+is a number of kilometers away: that sets how bright it is, whether the
+bolt fills the sky, how long the thunder takes (three seconds a kilometer)
+and how hard it shakes the gutter.
 
 ## Water and scale
 

@@ -22,7 +22,7 @@ WHO IS PLAYING
 THE FRONT PAGE
   Sail            put the boat on your bench in the water
   Build           go to the build bench
-  Gutters         pick a street you have opened (there are ten)
+  Gutters         pick a street you have opened (there are seventeen)
   Hall of fame    the puddle where the boats you kept are floating
   Make a gutter   design your own. Opens when you have cleared the first ten
   Players         add a player, or switch
@@ -159,6 +159,15 @@ WATCH THE LEAVES
   on the road start to run, a gust is coming. Blow on a leaf or a
   crisp packet and it flips or flies off. A soaked leaf stays put.
   Sometimes a leaf lands on your deck and rides along.
+
+THE STORM
+  No two storms are the same. Some days it rains steadily, some days it
+  comes in squalls with lulls between, and some days there is thunder.
+  The game says which when you set off.
+  The wind comes first and the hard rain a few seconds behind it. A lull
+  is a good time to launch.
+  When you see lightning, count. Three seconds is one kilometer. If the
+  thunder comes at once, hold on: the water jumps and the wind follows.
 
 WHAT THE STORM LEFT
   A branch off a tree, a lump of fallen bricks, a garbage can on its

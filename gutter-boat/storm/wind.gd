@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## A light wind blows all the time. It starts out down the street and slowly
 ## swings round. Gusts come over
-## it from any quarter. A gust is a front that crosses the street at its own
+## it from any quarter, and a strong one runs ahead of every squall. A gust is a front that crosses the street at its own
 ## speed, so it reaches one end of the block before the other, builds, and
 ## passes. The harder it storms the stronger and more often they come. On
 ## top of both the air is unsteady: flurries a couple of metres across are
@@ -23,8 +23,13 @@ extends Node3D
 ## on the water (Flutterer) and sends the dead leaves on the road
 ## skittering along the ground (BlownLeaves), so you can see it coming.
 
+## The wind ahead of a squall has got here. The rain is right behind it.
+signal squall_front
+
 ## The wind joins this group, so that anything in the street can ask it what the air is doing.
 const GROUP: StringName = &"wind"
+## At least this long between one squall front and the next, in seconds.
+const FRONT_REST: float = 14.0
 const LEAVES: int = 110
 ## Height the wind speeds in the tuning resource are given at.
 const HEAD_HEIGHT: float = 2.0
@@ -47,6 +52,8 @@ var velocity: Vector3 = Vector3.ZERO
 var prevailing: Vector3 = Vector3.ZERO
 
 var _wait: float = 0.0
+## How long since the last squall blew in.
+var _since_front: float = 0.0
 var _clock: float = 0.0
 ## The gust passing now: its wind at the peak, where its middle is, how
 ## long it is from front to back (one spread), and how long it has left.
@@ -95,6 +102,7 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	_since_front += delta
 	# The steady wind sets out blowing down the street, as wind between
 	# two rows of houses mostly does, then swings slowly round the compass
 	# and swells and slackens.
@@ -112,7 +120,12 @@ func _physics_process(delta: float) -> void:
 			_wait = gap * _random.randf_range(0.6, 1.4)
 	else:
 		_wait -= delta
-		if _wait <= 0.0:
+		if _since_front > FRONT_REST and storm.coming(tuning.wind_lead) - storm.intensity > tuning.wind_front_rise:
+			# A squall is nearly here. Its front blows the way the weather is going.
+			_since_front = 0.0
+			gust(atan2(_steady.z, _steady.x) + _random.randf_range(-0.4, 0.4), 1.25)
+			squall_front.emit()
+		elif _wait <= 0.0:
 			gust(_random.randf() * TAU, _random.randf_range(0.7, 1.15))
 	velocity = overhead(_focus())
 	_carried += velocity * delta
@@ -187,7 +200,10 @@ func low_down(height: float) -> float:
 
 
 func _storm_speed() -> float:
-	return lerpf(tuning.wind_speed_drizzle, tuning.wind_speed_downpour, storm.intensity)
+	# The cold air that falls out of a squall runs ahead of its rain, so the
+	# wind picks up first. That is the warning.
+	var strength: float = maxf(storm.intensity, storm.coming(tuning.wind_lead))
+	return lerpf(tuning.wind_speed_drizzle, tuning.wind_speed_downpour, strength) * storm.wind_share()
 
 
 ## Where the camera is looking, on the ground: the spot [member velocity] is the wind at.

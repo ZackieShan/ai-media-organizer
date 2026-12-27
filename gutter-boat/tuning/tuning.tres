@@ -950,6 +950,8 @@ display_name = "The storm of the year"
 blurb = "Everything at once, at night. Thunder, hail, a tunnel and three waterfalls on the long way down."
 path = SubResource("Curve_big_storm")
 changes = Dictionary[StringName, Variant]({
+&"storm_kinds": PackedFloat32Array(0, 0.5, 3),
+&"lightning_gap": 8.0,
 &"culvert_distance": 30.0,
 &"culvert_length": 7.0,
 &"step_distances": PackedFloat32Array(44.0, 50.0, 56.0),
@@ -1128,6 +1130,7 @@ display_name = "The farm lane"
 blurb = "Long and winding between rail fences. Gravel, a fallen branch, leaves, frogs, and hardly a car all day."
 path = SubResource("Curve_country")
 changes = Dictionary[StringName, Variant]({
+&"storm_kinds": PackedFloat32Array(1, 1, 2),
 &"curb_stone": "granite_tile_04",
 &"lawn_slope_near": 0.03,
 &"lawn_slope_far": 0.02,
@@ -1167,6 +1170,7 @@ display_name = "The mountain road"
 blurb = "Nearly one in ten, and it bends. White water over every crack, a drop, a branch, and runoff pouring off the rock."
 path = SubResource("Curve_mountain")
 changes = Dictionary[StringName, Variant]({
+&"storm_kinds": PackedFloat32Array(0.3, 1, 2),
 &"curb_stone": "granite_tile_04",
 &"lawn_slope_near": 0.48,
 &"lawn_slope_far": -0.16,
@@ -1211,6 +1215,7 @@ display_name = "The big blow"
 blurb = "It is pouring from the first second and it does not let up, and the wind wants your sail. Build low and heavy."
 path = SubResource("Curve_gale")
 changes = Dictionary[StringName, Variant]({
+&"storm_kinds": PackedFloat32Array(0, 3, 1),
 &"water_reach": 2.5,
 &"backdrop_tint": Color(0.62, 0.65, 0.72, 1),
 &"storm_strength": 2.4,

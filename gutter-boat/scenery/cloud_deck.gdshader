@@ -7,6 +7,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_front, shadows_disabled,
 
 #include "cloud_layer.gdshaderinc"
 
+global uniform float lightning;
+
 varying vec3 world_place;
 
 void vertex() {
@@ -14,7 +16,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 cloud = cloud_layer(normalize(world_place - CAMERA_POSITION_WORLD), CAMERA_POSITION_WORLD.xz, 1.0);
-	ALBEDO = cloud.rgb;
-	ALPHA = cloud.a;
+	vec3 way = normalize(world_place - CAMERA_POSITION_WORLD);
+	vec4 cloud = cloud_layer(way, CAMERA_POSITION_WORLD.xz, 1.0);
+	// Lightning lights the thick of the cloud from inside, less toward the horizon.
+	float lit_up = lightning * smoothstep(0.0, 0.35, way.y);
+	ALBEDO = cloud.rgb + vec3(0.2, 0.23, 0.33) * lit_up * (0.3 + 0.7 * cloud.a);
+	ALPHA = max(cloud.a, lit_up * 0.4);
 }

@@ -9,6 +9,8 @@ render_mode unshaded, cull_back, shadows_disabled;
 
 #include "cloud_light.gdshaderinc"
 
+global uniform float lightning;
+
 varying vec3 world_normal;
 varying vec3 daylight;
 
@@ -21,5 +23,5 @@ void fragment() {
 	vec3 colour = cloud_colour(daylight, normalize(world_normal));
 	// Edges are thin, so more light comes through them: the silver lining.
 	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
-	ALBEDO = mix(colour, lit, edge * mix(0.2, 0.5, sunshine));
+	ALBEDO = mix(colour, lit, edge * mix(0.2, 0.5, sunshine)) + vec3(0.2, 0.23, 0.32) * lightning;
 }

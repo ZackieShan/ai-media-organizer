@@ -91,6 +91,11 @@ func _place() -> void:
 		_run_distance, tuning.camera_side_distance, tuning.camera_height
 	)
 	look_at_from_position(eye, _aim, Vector3.UP)
+	# Thunder close by: the ground shivers.
+	var clock: float = float(Time.get_ticks_msec()) * 0.001
+	var shake: float = tuning.thunder_shake * Lightning.rumble
+	h_offset = shake * sin(clock * 61.0)
+	v_offset = shake * sin(clock * 47.0 + 1.0)
 
 
 ## True while the boat being followed is in a tunnel, or about to be.

@@ -50,6 +50,14 @@ extends Resource
 ## a dry day: no rain, no runoff off the road, a clear sky. 1 is the storm
 ## as drawn.
 @export_range(0.0, 2.0, 0.05) var storm_strength: float = 1.0
+## How far the rain swings between squalls and lulls, as a share of the storm. 0 is the plain curve.
+@export_range(0.0, 1.0, 0.05) var storm_squalls: float = 0.75
+## About how long from one squall to the next.
+@export_range(5.0, 120.0, 1.0, "suffix:s") var storm_squall_gap: float = 26.0
+## How much heavier or lighter one day's storm can be than another's.
+@export_range(0.0, 0.5, 0.01) var storm_luck: float = 0.15
+## The chances of each kind of day: steady rain, squalls, a thunderstorm.
+@export var storm_kinds: PackedFloat32Array = PackedFloat32Array([1.0, 1.5, 1.2])
 @export_group("Rain")
 ## Number of rain streaks in the air in a downpour.
 @export_range(100, 20000, 50) var rain_drops: int = 5200
@@ -141,11 +149,16 @@ extends Resource
 @export_range(10.0, 300.0, 1.0, "suffix:m") var rainbow_distance: float = 70.0
 @export_range(10.0, 200.0, 1.0, "suffix:m") var rainbow_radius: float = 55.0
 ## Storm strength above which lightning starts.
-@export_range(0.0, 1.01, 0.01) var lightning_storm: float = 0.75
+@export_range(0.0, 1.01, 0.01) var lightning_storm: float = 0.55
 ## Typical wait between lightning flashes.
-@export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 14.0
+@export_range(2.0, 120.0, 0.5, "suffix:s") var lightning_gap: float = 12.0
+## The nearest and the furthest a strike can be. Thunder takes about three seconds a kilometer to arrive.
+@export_range(0.1, 5.0, 0.05, "suffix:km") var lightning_nearest: float = 0.4
+@export_range(1.0, 20.0, 0.5, "suffix:km") var lightning_farthest: float = 7.0
+## How many strikes show a bolt. The rest light the clouds from inside.
+@export_range(0.0, 1.0, 0.05) var lightning_forks: float = 0.7
 ## How bright a lightning flash is. 0 turns lightning off.
-@export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 1.0
+@export_range(0.0, 10.0, 0.05) var lightning_brightness: float = 2.5
 
 ## Brightness of the whole picture on the Compatibility renderer (phones, old
 ## graphics cards), which lights shiny things brighter than Forward+ does.
@@ -714,12 +727,16 @@ extends Resource
 @export_range(0.5, 10.0, 0.1, "suffix:m") var leaf_fall_reach: float = 3.0
 ## Thunder: how long after the flash the gust arrives, how hard it blows
 ## against what the storm can manage, and how much harder it rains after, for how long.
-@export_range(0.0, 5.0, 0.1, "suffix:s") var thunder_delay: float = 1.1
 @export_range(0.5, 3.0, 0.05) var thunder_gust: float = 1.8
 @export_range(0.0, 1.0, 0.01) var thunder_gain: float = 0.25
 @export_range(1.0, 60.0, 0.5, "suffix:s") var thunder_time: float = 7.0
-## How bright the lightning is.
-@export_range(0.0, 16.0, 0.1) var lightning_energy: float = 5.0
+## What very near thunder does to the gutter: how many rings it shakes up on
+## the water, how high each is, and how fast it knocks the boat upward.
+@export_range(0, 60) var thunder_ripples: int = 24
+@export_range(0.0, 0.02, 0.0005, "suffix:m") var thunder_ripple: float = 0.004
+@export_range(0.0, 1.0, 0.01, "suffix:m/s") var thunder_knock: float = 0.12
+## How far very near thunder shakes the camera.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var thunder_shake: float = 0.008
 ## Hail: how long it lasts, how many stones a second land near the boat,
 ## how far from it at most, how hard one knocks the boat (as newton
 ## seconds) and how much water one throws up.
@@ -1088,6 +1105,9 @@ extends Resource
 ## How unsteady the wind is from moment to moment and place to place, as a
 ## share of its own speed. Near the ground in a street it is about 0.2.
 @export_range(0.0, 0.6, 0.01) var wind_gustiness: float = 0.2
+## How long the wind runs ahead of the rain, and how much harder it has to be about to rain for a squall's front to blow in.
+@export_range(0.0, 20.0, 0.5, "suffix:s") var wind_lead: float = 5.0
+@export_range(0.02, 1.0, 0.01) var wind_front_rise: float = 0.14
 ## Leaves start to blow about once the wind at head height passes this.
 @export_range(0.0, 5.0, 0.05, "suffix:m/s") var wind_leaves_from: float = 0.5
 ## How long a blowing leaf is.
