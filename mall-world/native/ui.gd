@@ -37,6 +37,7 @@ var _here: RichTextLabel
 var _endstat: Label
 var _styles := {}
 var _blink := 0.0
+var _click: Label
 var _quality: HBoxContainer
 var _form: Control
 var _form_box: VBoxContainer
@@ -109,6 +110,8 @@ func _process(dt: float) -> void:
 	_blink += dt
 	if _here != null and _title.visible:
 		var on := fmod(_blink, 1.1) < 0.55
+		if _click != null:
+			_click.modulate.a = 1.0 if fmod(_blink, 0.8) < 0.5 else 0.0
 		_here.text = "[color=#0000ee][u]Clothing[/u][/color] · [color=#0000ee][u]Books[/u][/color] · [color=#0000ee][u]Candles[/u][/color] · [color=#0000ee][u]Fountain[/u][/color] · [color=#0000ee][u]Food Court[/u][/color] [b][color=%s]● YOU ARE HERE[/color][/b]" % ("#c00000" if on else "#c0000000")
 
 
@@ -224,7 +227,20 @@ func _layer(color: Color) -> Control:
 
 
 ## A window: bevelled grey frame, navy title bar with the usual little buttons, then whatever goes inside.
-func _window(parent: Control, title: String, width: float, buttons: Array) -> VBoxContainer:
+## One of the menus' small pictures (assets/art/ui_icon_*.png), drawn with hard pixels.
+func _icon(name: String, px: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/art/ui_icon_%s.png" % name)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if px >= 32 else CanvasItem.TEXTURE_FILTER_LINEAR
+	t.custom_minimum_size = Vector2(px, px)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _window(parent: Control, title: String, width: float, buttons: Array, icon := "bag") -> VBoxContainer:
 	var shadow := PanelContainer.new()
 	var sh := StyleBoxFlat.new()
 	sh.bg_color = Color(0, 0, 0, 0)
@@ -261,7 +277,11 @@ func _window(parent: Control, title: String, width: float, buttons: Array) -> VB
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 2)
 	tb.add_child(h)
+	if icon != "" and ResourceLoader.exists("res://assets/art/ui_icon_%s.png" % icon):
+		h.add_child(_icon(icon, 16))
+		h.add_theme_constant_override("separation", 4)
 	var tl := _label(title, 13, Color.WHITE, bold)
+	tl.name = "title"
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.clip_text = true
 	h.add_child(tl)
@@ -307,7 +327,7 @@ func _gap(h: float) -> Control:
 
 # ------------------------------------------------------------------------------------------ title
 func _build_title() -> void:
-	var v := _window(_title, "The Mall World - Store Directory", 560, ["_", "□", "×"])
+	var v := _window(_title, "The Mall World - Store Directory", 560, ["_", "□", "×"], "bag")
 	var menu := MarginContainer.new()
 	menu.add_theme_constant_override("margin_left", 6)
 	menu.add_theme_constant_override("margin_top", 2)
@@ -330,11 +350,23 @@ func _build_title() -> void:
 	v.add_child(am)
 
 	var page := PanelContainer.new()
-	page.add_theme_stylebox_override("panel", _pad(_bevel("sunken"), 20, 16, 20, 18))
 	v.add_child(page)
 	var p := VBoxContainer.new()
 	p.add_theme_constant_override("separation", 0)
-	page.add_child(p)
+	if ResourceLoader.exists("res://assets/art/ui_tile.png"):
+		# the page has a background picture, repeated, as home pages of the time did
+		page.add_theme_stylebox_override("panel", _pad(_bevel("sunken"), 2, 2, 2, 2))
+		var paper := PanelContainer.new()
+		var tile := StyleBoxTexture.new()
+		tile.texture = load("res://assets/art/ui_tile.png")
+		tile.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		tile.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		paper.add_theme_stylebox_override("panel", _pad(tile, 18, 14, 18, 16))
+		page.add_child(paper)
+		paper.add_child(p)
+	else:
+		page.add_theme_stylebox_override("panel", _pad(_bevel("sunken"), 20, 16, 20, 18))
+		page.add_child(p)
 	if ResourceLoader.exists("res://assets/art/title.jpg"):           # a photograph, as a web page of the time would have
 		var ph := PanelContainer.new()
 		ph.add_theme_stylebox_override("panel", _pad(_bevel("sunken"), 2, 2, 2, 2))
@@ -342,7 +374,7 @@ func _build_title() -> void:
 		tr.texture = load("res://assets/art/title.jpg")
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.custom_minimum_size = Vector2(0, 150)
+		tr.custom_minimum_size = Vector2(0, 124)
 		ph.add_child(tr)
 		p.add_child(ph)
 		p.add_child(_gap(10))
@@ -408,6 +440,9 @@ func _build_title() -> void:
 	_quality.add_theme_constant_override("separation", 8)
 	p.add_child(_quality)
 	p.add_child(_gap(8))
+	if ResourceLoader.exists("res://assets/art/ui_icon_cup.png"):
+		p.add_child(_centered(_banner()))
+		p.add_child(_gap(8))
 	var fine := _label("Best viewed with your eyes closed. Page last updated: never.", 10, Color("777777"))
 	fine.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(fine)
@@ -447,8 +482,8 @@ func _draw_bar() -> void:
 		x += 11.0
 
 
-func _dialog(parent: Control, lines: Array, buttons: Array) -> Array:
-	var v := _window(parent, "Mall World", 340, ["×"])
+func _dialog(parent: Control, lines: Array, buttons: Array, icon := "") -> Array:
+	var v := _window(parent, "Mall World", 360, ["×"])
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 16)
 	m.add_theme_constant_override("margin_right", 16)
@@ -458,11 +493,25 @@ func _dialog(parent: Control, lines: Array, buttons: Array) -> Array:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	m.add_child(box)
+	var text := box
+	var has_icon := icon != "" and ResourceLoader.exists("res://assets/art/ui_icon_%s.png" % icon)
+	if has_icon:
+		# the picture on the left and the words beside it, as these boxes were laid out
+		var row0 := HBoxContainer.new()
+		row0.add_theme_constant_override("separation", 14)
+		box.add_child(row0)
+		row0.add_child(_icon(icon, 48))
+		text = VBoxContainer.new()
+		text.add_theme_constant_override("separation", 6)
+		text.alignment = BoxContainer.ALIGNMENT_CENTER
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row0.add_child(text)
 	var labels := []
 	for l in lines:
 		var lab := _label(l[0], l[1], l[2], bold if l[3] else font)
-		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(lab)
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if has_icon else HORIZONTAL_ALIGNMENT_CENTER
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if has_icon else TextServer.AUTOWRAP_OFF
+		text.add_child(lab)
 		labels.append(lab)
 	box.add_child(_gap(4))
 	var row := HBoxContainer.new()
@@ -474,12 +523,54 @@ func _dialog(parent: Control, lines: Array, buttons: Array) -> Array:
 	return labels
 
 
+## The advertisement at the foot of the page: the shape every one of them was, 468 by 60.
+func _banner() -> Control:
+	var frame := PanelContainer.new()
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color.BLACK
+	fs.set_content_margin_all(1)
+	frame.add_theme_stylebox_override("panel", fs)
+	frame.custom_minimum_size = Vector2(468, 60)
+	var grad := Gradient.new()
+	grad.set_color(0, Color("ff7ac8"))
+	grad.set_color(1, Color("fff3a8"))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 256
+	gt.height = 4
+	var bs := StyleBoxTexture.new()
+	bs.texture = gt
+	bs.content_margin_left = 10
+	bs.content_margin_right = 12
+	var back := PanelContainer.new()
+	back.add_theme_stylebox_override("panel", bs)
+	back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	frame.add_child(back)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	back.add_child(h)
+	h.add_child(_icon("cup", 48))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -2)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(words)
+	var big := _label("Thirsty? Have the pink one.", 19, Color("7a0050"), bold)
+	words.add_child(big)
+	words.add_child(_label("Cold. Sweet. You have had it before.", 11, Color("40002a")))
+	_click = _label("CLICK HERE", 12, LINK, bold)
+	_click.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_click.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_click)
+	return frame
+
+
 func _build_pause() -> void:
 	var ok := _button("OK")
 	ok.pressed.connect(func() -> void: resume_pressed.emit())
 	var quit := _button("Wake up")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	_dialog(_pause, [["You have stopped walking.", 13, Color.BLACK, false], ["Click OK to keep dreaming.", 11, Color("444444"), false]], [ok, quit])
+	_dialog(_pause, [["You have stopped walking.", 13, Color.BLACK, false], ["Click OK to keep dreaming.", 11, Color("444444"), false]], [ok, quit], "moon")
 
 
 func _build_end() -> void:
@@ -487,7 +578,7 @@ func _build_end() -> void:
 	again.pressed.connect(func() -> void: again_pressed.emit())
 	var quit := _button("Wake up")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	var labels := _dialog(_end, [["\u201cLet\u2019s begin again.\u201d", 13, Color.BLACK, true], ["It was never a dream. It is something you remember.", 12, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit])
+	var labels := _dialog(_end, [["\u201cLet\u2019s begin again.\u201d", 13, Color.BLACK, true], ["It was never a dream. It is something you remember.", 12, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit], "cup")
 	_endstat = labels[2]
 
 
@@ -506,8 +597,8 @@ func _build_form() -> void:
 	centre.anchor_bottom = 0.9
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_form.add_child(centre)
-	var v := _window(_form, "Step", 300, ["×"])
-	_form_title = v.get_child(0).get_child(0).get_child(0)
+	var v := _window(_form, "Step", 300, ["×"], "pencil")
+	_form_title = v.get_child(0).get_child(0).get_node("title")
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 14)
 	m.add_theme_constant_override("margin_right", 14)

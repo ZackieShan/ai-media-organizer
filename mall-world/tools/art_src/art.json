@@ -78,5 +78,30 @@
   "aspect": "LANDSCAPE_4_3_1K",
   "quality": "MEDIUM",
   "prompt": "A photocopied fire-escape floor plan of a school building pinned up since 1989: black line drawing of corridors and rooms on yellowed paper with a few hand-drawn red arrows and one red circle around a room that has no door, flat front-on scan of the whole sheet edge to edge. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "ui_tile": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "The repeating background wallpaper of a personal home page from 1997, flat front-on, filling the whole image edge to edge: very pale cream paper scattered evenly with small faint pastel confetti shapes, tiny triangles, squiggles, dots and zigzags in mint, pink, lilac and pale yellow, very low contrast, evenly lit, no vignette. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "ui_icon_bag": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "One single desktop icon in the pixel-art style of a mid-1990s computer operating system: chunky pixels, a limited 16-colour palette, a hard one-pixel black outline, simple flat shading, drawn large and centred on a perfectly flat solid magenta background with nothing else in the picture, no shadow on the ground. The icon shows a white paper shopping bag with string handles and a plain teal stripe. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "ui_icon_moon": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "One single desktop icon in the pixel-art style of a mid-1990s computer operating system: chunky pixels, a limited 16-colour palette, a hard one-pixel black outline, simple flat shading, drawn large and centred on a perfectly flat solid magenta background with nothing else in the picture, no shadow on the ground. The icon shows a pale yellow crescent moon with a small white pillow tucked under it. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "ui_icon_cup": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "One single desktop icon in the pixel-art style of a mid-1990s computer operating system: chunky pixels, a limited 16-colour palette, a hard one-pixel black outline, simple flat shading, drawn large and centred on a perfectly flat solid magenta background with nothing else in the picture, no shadow on the ground. The icon shows a white paper cup full of bright pink soda with a striped drinking straw. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "ui_icon_pencil": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "One single desktop icon in the pixel-art style of a mid-1990s computer operating system: chunky pixels, a limited 16-colour palette, a hard one-pixel black outline, simple flat shading, drawn large and centred on a perfectly flat solid magenta background with nothing else in the picture, no shadow on the ground. The icon shows a yellow pencil lying across a sheet of paper that has rows of small empty answer circles. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
  }
 }

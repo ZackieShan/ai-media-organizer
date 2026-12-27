@@ -275,7 +275,8 @@ mixes the sound.
   chimes, the trolley bell, applause and the sounds of the office (door, chair, cup, headphones,
   tape recorder, cards, pencil) are generated with its sound-effect and music tools. The
   pictures in `assets/art/` (the mall's advertising posters, the children's drawings and papers on
-  the office cork board, the back of the test cards, the photograph on the title page) are
+  the office cork board, the back of the test cards, the photograph on the title page, and the menus' pictures: the
+  small icons on the windows and boxes, the title page's background and the cup in its advertisement) are
   generated with its image tool. None of them shows a real product, place or person. The
   carpets, the stocked shelving in the shops, the vinyl and ceramic tiles, the ceiling tiles,
   the beach sand and the school's brick (`assets/tex/`) are generated with its image and
