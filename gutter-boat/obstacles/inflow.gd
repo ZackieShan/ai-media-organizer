@@ -162,7 +162,7 @@ func _landing_reach() -> Vector2:
 
 
 func _strength() -> float:
-	if kind == Kind.HOSE or storm == null:
+	if kind == Kind.HOSE or storm == null or tuning.pipe_steady:
 		return 1.0
 	return storm.intensity
 

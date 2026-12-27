@@ -936,8 +936,9 @@ func _reward_voyage() -> PackedStringArray:
 			told.append("%d more street cred makes you %s %s." % [to_go, Pocket.a(next), _lower_first(next)])
 	if first_time and built != null:
 		player.cleared[gutter_index] = true
-		if player.cleared_count(tuning.gutters.size()) >= tuning.gutters.size():
-			told.append("That is every gutter. You can make your own now.")
+		var needed: int = mini(tuning.gutters_for_maker, tuning.gutters.size())
+		if gutter_index < needed and player.cleared_count(needed) >= needed:
+			told.append("That is the first %d gutters. You can make your own now." % needed)
 	if is_club_gutter and gutter_index + 1 == gutters_open and gutters_open < tuning.gutters.size():
 		gutters_open += 1
 		told.append("You know the way to %s now." % _lower_first(tuning.gutters[gutter_index + 1].display_name))

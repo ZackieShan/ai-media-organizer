@@ -36,6 +36,10 @@ extends Resource
 ## How much one press of the debug storm keys changes the storm.
 @export_range(0.01, 0.5, 0.01) var storm_key_step: float = 0.05
 
+## How strong this street's weather is against the storm's own curve. 0 is
+## a dry day: no rain, no runoff off the road, a clear sky. 1 is the storm
+## as drawn.
+@export_range(0.0, 2.0, 0.05) var storm_strength: float = 1.0
 @export_group("Rain")
 ## Number of rain streaks in the air in a downpour.
 @export_range(100, 20000, 50) var rain_drops: int = 5200
@@ -137,7 +141,27 @@ extends Resource
 ## graphics cards), which lights shiny things brighter than Forward+ does.
 @export_range(0.2, 1.5, 0.01) var compatibility_exposure: float = 0.62
 
+@export_group("Club")
+## How many of the club's gutters, counted from the first, have to be
+## sailed to the drain before you can make your own. The ones after these
+## are extra.
+@export_range(1, 40, 1) var gutters_for_maker: int = 10
 @export_group("Street scenery")
+## The picture of far-off trees and roofs that stands round the street, a
+## file in art/backdrops without its ending. Empty for none.
+@export var backdrop: String = "suburb_rain"
+## How far away it stands, and how tall it is.
+@export_range(30.0, 400.0, 5.0, "suffix:m") var backdrop_distance: float = 95.0
+@export_range(5.0, 120.0, 1.0, "suffix:m") var backdrop_height: float = 32.0
+## Its colour is multiplied by this: dark blue after dark.
+@export var backdrop_tint: Color = Color(1.0, 1.0, 1.0)
+## How far up the picture, from 0 at its foot to 1 at its top, it starts to fade into the sky, and where it is gone.
+@export_range(0.0, 1.0, 0.01) var backdrop_fade_from: float = 0.42
+@export_range(0.0, 1.0, 0.01) var backdrop_fade_to: float = 0.6
+## Somebody is washing a car on a driveway where the hose is.
+@export var car_wash: bool = false
+## Somebody is draining a pool on the lawn where the curb pipe is.
+@export var pool: bool = false
 ## What stands along this street. "houses" is a row of painted houses
 ## behind lawns. "alley" is brick walls and board fences hard up against
 ## narrow sidewalks, with bins put out and the backs of houses over the
@@ -472,6 +496,9 @@ extends Resource
 @export_range(0.0, 10.0, 0.05, "suffix:L/s") var pipe_flow: float = 2.0
 ## How fast it shoots out of the pipe, with the fall from the roof behind it.
 @export_range(0.1, 6.0, 0.05, "suffix:m/s") var pipe_speed: float = 2.2
+## The curb pipe runs at its full flow whatever the weather: a pool being
+## drained, not roof water.
+@export var pipe_steady: bool = false
 ## Water that falls into the gutter spreads outward from where it lands at
 ## this share of the speed it hit at. The rest is lost in the splash.
 @export_range(0.0, 1.0, 0.01) var fall_spread: float = 0.5

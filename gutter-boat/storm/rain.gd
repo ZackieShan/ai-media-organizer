@@ -76,4 +76,6 @@ func lean(wind: Vector3) -> void:
 
 
 func _follow_storm() -> void:
-	amount_ratio = lerpf(tuning.rain_drizzle_share, 1.0, storm.intensity)
+	# A dry day has no rain at all, not even the storm's own drizzle.
+	amount_ratio = lerpf(tuning.rain_drizzle_share * minf(tuning.storm_strength, 1.0), 1.0, storm.intensity)
+	visible = amount_ratio > 0.001

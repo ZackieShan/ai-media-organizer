@@ -90,6 +90,9 @@ static func paving(tuning: Tuning, length: float, side: float) -> Array[Vector2]
 	var strips: Array[Vector2] = []
 	if not has_walks(tuning):
 		return strips
+	if tuning.car_wash and side < 0.0:
+		# The driveway the car is being washed on, just below the hose.
+		strips.append(Vector2(car_wash_distance(tuning), 3.2))
 	for house: House in plan(tuning, length):
 		if house.side != side:
 			continue
@@ -101,3 +104,17 @@ static func paving(tuning: Tuning, length: float, side: float) -> Array[Vector2]
 			if middle > 2.5 and middle < length - 2.5:
 				strips.append(Vector2(middle, garage.y * house.size))
 	return strips
+
+
+## Where along the street the car being washed stands.
+static func car_wash_distance(tuning: Tuning) -> float:
+	return tuning.hose_distance + 2.6
+
+
+## Everywhere the lawn on one side has to lie smooth: under its paving, and
+## under the pool. For each, the distance along the street (x) and the width (y).
+static func level_spots(tuning: Tuning, length: float, side: float) -> Array[Vector2]:
+	var spots: Array[Vector2] = paving(tuning, length, side)
+	if tuning.pool and side < 0.0 and has_walks(tuning):
+		spots.append(Vector2(tuning.pipe_distance, 4.2))
+	return spots

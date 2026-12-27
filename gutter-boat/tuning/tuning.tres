@@ -991,6 +991,7 @@ changes = Dictionary[StringName, Variant]({
 &"hail": 2.5,
 &"flip_flop": 1.0
 }),
+&"backdrop_tint": Color(0.17, 0.2, 0.31, 1),
 &"lamps_lit": true,
 &"lamp_spacing": 9.0,
 &"window_lit_share": 0.85,
@@ -1045,6 +1046,69 @@ _data = {
 "tilts": PackedFloat32Array(0, 0, 0, 0, 0)
 }
 point_count = 5
+
+[sub_resource type="Resource" id="Gutter_sunny"]
+script = ExtResource("4_gutter")
+prize = &"sponge"
+display_name = "Car wash Saturday"
+blurb = "The sun is out. Somebody is washing a car and somebody is draining a pool, and it all goes down the gutter."
+changes = Dictionary[StringName, Variant]({
+&"storm_strength": 0.0,
+&"cloud_count": 5,
+&"cloud_cover_sun": 0.12,
+&"rainbow_strength": 0.0,
+&"backdrop": "suburb_sun",
+&"car_wash": true,
+&"pool": true,
+&"hose_distance": 2.0,
+&"hose_flow": 1.6,
+&"pipe_distance": 13.0,
+&"pipe_flow": 3.2,
+&"pipe_steady": true,
+&"branch_distance": 26.0,
+&"wind_speed_drizzle": 0.6,
+&"wind_gap_drizzle": 45.0,
+&"window_lit_share": 0.0,
+&"happening_chances": Dictionary[StringName, float]({
+&"car": 2.0,
+&"wave": 4.0,
+&"ball": 2.0,
+&"duck": 1.5,
+&"rival": 2.0,
+&"bottle": 1.0,
+&"flip_flop": 1.5
+})
+})
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Hydrant", &"Pothole", &"LeafDam"])
+
+[sub_resource type="Resource" id="Gutter_quiet"]
+script = ExtResource("4_gutter")
+prize = &"marble"
+display_name = "The quiet close"
+blurb = "New kerbs, clipped lawns, not a crack in it. A light rain, no wind at all, and nothing in your way but leaves."
+changes = Dictionary[StringName, Variant]({
+&"storm_strength": 0.35,
+&"wind_speed_drizzle": 0.0,
+&"wind_speed_downpour": 0.0,
+&"wind_steady": 0.0,
+&"rainbow_strength": 0.0,
+&"crack_distances": PackedFloat32Array(),
+&"leaf_dam_distance": 24.0,
+&"leaf_dam_height": 0.06,
+&"hose_distance": 3.0,
+&"hose_flow": 1.3,
+&"pipe_distance": 14.0,
+&"pipe_flow": 3.2,
+&"debris_limit": 3,
+&"happening_chances": Dictionary[StringName, float]({
+&"car": 1.0,
+&"leaves": 2.0,
+&"duck": 1.0,
+&"rival": 2.0,
+&"sun": 1.0
+})
+})
+without = Array[StringName]([&"BurstMain", &"Bricks", &"Can", &"Branch", &"Hydrant", &"Pothole", &"Gravel", &"CrackUpper", &"CrackLower", &"CrackThird", &"Grate"])
 
 [sub_resource type="Resource" id="Gutter_home"]
 script = ExtResource("4_gutter")
@@ -1177,6 +1241,7 @@ changes = Dictionary[StringName, Variant]({
 &"hydrant_distance": 31.5,
 &"main_distance": 37.0,
 &"main_flow": 8.0,
+&"backdrop_tint": Color(0.17, 0.2, 0.31, 1),
 &"lamps_lit": true,
 &"lamp_spacing": 9.0,
 &"window_lit_share": 0.85,
@@ -1361,7 +1426,7 @@ folds = Dictionary[StringName, ExtResource("6_fold")]({
 &"box": SubResource("Fold_box"),
 &"sampan": SubResource("Fold_sampan")
 })
-gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm")])
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),

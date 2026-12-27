@@ -86,4 +86,4 @@ func toggle_auto() -> void:
 
 
 func _strength_at(seconds: float) -> float:
-	return tuning.storm_curve.sample_baked(clampf(seconds / tuning.storm_length, 0.0, 1.0))
+	return tuning.storm_strength * tuning.storm_curve.sample_baked(clampf(seconds / tuning.storm_length, 0.0, 1.0))

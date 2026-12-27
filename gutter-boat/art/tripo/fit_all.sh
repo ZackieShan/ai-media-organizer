@@ -23,3 +23,5 @@ fit wheelie_bin fit=z:1.07 low=0 tex=1024
 fit fallen_branch yaw=90 fit=xy:1.2 low=0 tex=1024
 fit brick_heap fit=xy:0.42 low=0 tex=512
 fit garbage_can fit=xy:0.78 low=0 tex=1024
+fit pool fit=xy:3.4 low=0 tex=1024
+fit wash_bucket fit=z:0.36 low=0 tex=512

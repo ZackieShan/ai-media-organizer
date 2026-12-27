@@ -1,6 +1,6 @@
 # Rainy Day Regatta Club
 
-A kid sails homemade boats down a rain gutter. Ten streets and a storm
+A kid sails homemade boats down a rain gutter. Twelve streets, most of them in a storm
 over each, a pocketful of twigs, matchsticks and bottle caps to build a
 boat from, a lungful of air and a pocket of rocks, on water that is really
 simulated. You build a boat, sail it, see what the gutter did to it, mend it
@@ -147,7 +147,9 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are ten gutters to work through. Getting a boat to the storm drain
+There are twelve gutters to work through: the ten the club started with,
+and two more after them with weather of their own (a dry sunny day, and a
+light rain with no wind). Getting a boat to the storm drain
 at the bottom of one opens the next, and you carry the boat on your bench
 from one to the other. What is open is written in your player's book.
 
@@ -163,6 +165,23 @@ from one to the other. What is open is written in your player's book.
 | 8 | Stair street | 41 m | 8% | Houses on the steepest street in town | The street goes down in steps. Five 8 cm waterfalls six metres apart, each with a pool above it and white water at its foot, on a slope steeper than the hill |
 | 9 | The flood | 44 m | 1.9% | The main road, under water | Half as deep again as anywhere else in a downpour, with more running in off the road. A hydrant, a burst main, a hose and a big pipe add to it, the leaves dam it right across, and a car comes by every six to twelve seconds |
 | 10 | The storm of the year | 73 m | 4.8% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
+| 11 | Car wash Saturday | 40 m | 2.1% | Houses, in the sun | No rain at all. A garden hose at the top where somebody is washing a car on a driveway, and a curb pipe a third of the way down where somebody is draining a pool. Shallow and slow, so a heavy boat grounds. Buckets of water come often. Prize: sponge |
+| 12 | The quiet close | 40 m | 2.1% | Houses, new and neat | A light rain and no wind at all. No cracks, no pothole, no gravel, no grate: only a low heap of leaves near the bottom. Prize: marble |
+
+### Weather is a number
+
+`storm_strength` (under Storm) multiplies the storm's own curve for one
+gutter. 0 is a dry day: no rain falls, nothing runs off the road, the
+clouds thin out, and the only water is what the hose and the curb pipe
+put in. `pipe_steady` makes the curb pipe run at its full flow whatever
+the weather, for a pool being drained. Wind is its own set of numbers, so
+a gutter can have rain and no wind (The quiet close) or sun and a breeze.
+`car_wash` and `pool` stand a car and a bucket on a driveway by the hose,
+and a pool on the lawn by the pipe. They are scenery: the hose and the
+pipe are the water.
+
+Making your own gutter opens after the first ten (`gutters_for_maker`),
+so adding gutters does not push that further away.
 
 A gutter is data: an entry under Gutters in the tuning resource, with a
 name, a path for the curb to follow, the tuning numbers that are different
@@ -660,7 +679,7 @@ its own. Things come thicker the harder it rains.
 
 ## Make a gutter
 
-A tile on the front page, shut until you have cleared all ten of the
+A tile on the front page, shut until you have cleared the first ten of the
 club's gutters. Pick how long the gutter is (20, 36 or
 56 m), how steep, whether it is straight, has one bend or wiggles, which
 of the club's streets it looks like, and how hard it rains. The gutter is
@@ -952,7 +971,8 @@ is shooting, and white water where it is breaking.
 
 The fire hydrant, the four rocks the kid sets down, the park bench, the
 rubber duck, four passengers (army man, dinosaur, snail, ladybird), the
-three houses, the car, the lamp post, the wheelie bin, and the fallen
+three houses, the car, the lamp post, the wheelie bin, the pool and the
+car-wash bucket of the sunny day, and the fallen
 branch, the lump of brickwork and the garbage can that lie in the gutter
 are models made from a written description by Tripo's generator and
 fitted in Blender to the size, pivot and facing of the ones they stand
@@ -972,6 +992,15 @@ bungalow's lit windows are a glow map made when it was fitted, from the
 warm bright parts of its picture, and the picture keeps dark glass
 there, so the scenery can turn its lamps on and off. The lamp post has
 no lens, so a bulb is hung under its lantern.
+
+### The far horizon
+
+Past the last lawn there used to be nothing but haze. Now a picture of
+far-off trees, roofs and poles stands in a ring round the whole street
+and fades into the sky above it. See `art/backdrops/README.md` for where
+the pictures came from and how to add one. The numbers are under Street
+scenery: `backdrop`, `backdrop_distance`, `backdrop_height`,
+`backdrop_tint`, `backdrop_fade_from` and `backdrop_fade_to`.
 
 ### The houses on their lawns
 

@@ -24,7 +24,7 @@ THE FRONT PAGE
   Build           go to the build bench
   Gutters         pick a street you have opened (there are ten)
   Hall of fame    the puddle where the boats you kept are floating
-  Make a gutter   design your own. Opens when you have cleared all ten
+  Make a gutter   design your own. Opens when you have cleared the first ten
   Players         add a player, or switch
   Dark            switch the pages to the dark theme
 
@@ -178,13 +178,17 @@ THINGS HAPPEN
   hail, a bottle, a lost flip flop, the sun coming out.
   Which and when is chance. A line on the screen says what has started.
 
-THE TEN GUTTERS
+THE GUTTERS
   Reach the storm drain at the bottom to open the next one.
    1 Our street             6 The school road
    2 The back alley         7 Under the side street (a tunnel)
    3 The park road          8 Stair street (five waterfalls)
    4 The hill               9 The flood
    5 The bottom road       10 The storm of the year
+  11 Car wash Saturday     12 The quiet close
+  Eleven has no rain at all. The water is from a hose where somebody is
+  washing a car, and from a pool being drained. It is shallow, so build
+  light. Twelve has a light rain and no wind.
   [ and ]                  jump to any of them straight away
 
 MAKE A GUTTER

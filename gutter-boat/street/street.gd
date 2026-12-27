@@ -589,7 +589,7 @@ func _add_lawn(
 	# Behind houses the ground carries on level, under them and between them.
 	var has_yard: bool = tuning.setting == "houses" and tuning.yard_depth > 0.0
 	var columns: int = lumpy + (1 if has_yard else 0)
-	var paving: Array[Vector2] = HouseRow.paving(tuning, length, side)
+	var paving: Array[Vector2] = HouseRow.level_spots(tuning, length, side)
 	var grid: Array[PackedVector3Array] = []
 	for row: int in rows + 1:
 		var line: PackedVector3Array = PackedVector3Array()

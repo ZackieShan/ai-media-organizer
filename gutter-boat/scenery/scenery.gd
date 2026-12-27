@@ -14,6 +14,12 @@ const LANTERN: Vector2 = Vector2(0.97, 0.953)
 const HOUSE_WASH: float = 0.5
 ## How much brighter a bin's colour is laid over the generated bin than it would be painted.
 const BIN_TINT: float = 1.4
+## How many times the far-off picture goes round the street, how many flat pieces each is bent into,
+## and how far below the street's lowest point its foot is.
+const BACKDROP_PICTURES: int = 6
+const BACKDROP_PIECES: int = 8
+const BACKDROP_SUNK: float = 3.0
+const WASHED_CAR_COLOR: Color = Color(0.25, 0.6, 0.85)
 ## How far a front walk stands above the lawn, and how far its sides go down into it.
 const PAVING_PROUD: float = 0.035
 const PAVING_SKIRT: float = 0.3
@@ -46,6 +52,8 @@ func _ready() -> void:
 		_:
 			_build_houses()
 	_build_flowers()
+	_build_backdrop()
+	_build_dry_day()
 
 
 func _process(delta: float) -> void:
@@ -163,6 +171,86 @@ func _build_houses() -> void:
 		add_child(house)
 		house.global_transform = Transform3D(Basis(along, Vector3.UP, front).orthonormalized().scaled_local(Vector3.ONE * planned.size), ground)
 	_build_paving()
+
+
+## The far-off trees and roofs: a picture on a wall standing in a ring round
+## the whole street, fading out upward into the sky. The picture is laid
+## forward and then backward in turn, so it meets itself without a seam.
+func _build_backdrop() -> void:
+	var file: String = "res://art/backdrops/%s.jpg" % tuning.backdrop
+	if tuning.backdrop.is_empty() or not ResourceLoader.exists(file):
+		return
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = preload("res://scenery/backdrop.gdshader")
+	look.set_shader_parameter("picture", load(file))
+	look.set_shader_parameter("tint", tuning.backdrop_tint)
+	look.set_shader_parameter("fade_from", tuning.backdrop_fade_from)
+	look.set_shader_parameter("fade_to", tuning.backdrop_fade_to)
+	var top: Vector3 = street.to_world(0.0, tuning.road_width * 0.5, 0.0)
+	var bottom: Vector3 = street.to_world(street.length, tuning.road_width * 0.5, 0.0)
+	var middle: Vector3 = (top + bottom) * 0.5
+	# Its foot is below the lowest ground there is, so that it never shows.
+	var foot: float = minf(top.y, bottom.y) - BACKDROP_SUNK
+	var radius: float = tuning.backdrop_distance + street.length * 0.5
+	var surface: SurfaceTool = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pieces: int = BACKDROP_PICTURES * BACKDROP_PIECES
+	for piece: int in pieces:
+		var corners: Array[Vector3] = []
+		var across: Array[float] = []
+		for edge: int in [piece, piece + 1]:
+			var angle: float = TAU * float(edge) / float(pieces)
+			corners.append(Vector3(middle.x + cos(angle) * radius, foot, middle.z + sin(angle) * radius))
+			# Forward through one picture, backward through the next.
+			var along: float = fposmod(float(edge) / float(BACKDROP_PIECES), 2.0)
+			across.append(along if along <= 1.0 else 2.0 - along)
+		var up: Vector3 = Vector3.UP * tuning.backdrop_height
+		var points: Array[Vector3] = [corners[0], corners[1], corners[1] + up, corners[0], corners[1] + up, corners[0] + up]
+		var maps: Array[Vector2] = [Vector2(across[0], 1.0), Vector2(across[1], 1.0), Vector2(across[1], 0.0), Vector2(across[0], 1.0), Vector2(across[1], 0.0), Vector2(across[0], 0.0)]
+		for corner: int in points.size():
+			surface.set_uv(maps[corner])
+			surface.add_vertex(to_local(points[corner]))
+	var wall: MeshInstance3D = MeshInstance3D.new()
+	wall.mesh = surface.commit()
+	wall.material_override = look
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wall.extra_cull_margin = radius
+	add_child(wall)
+
+
+## What a dry day's water comes from: a car being washed on a driveway
+## where the hose is, and a pool being drained on the lawn where the curb
+## pipe is. Scenery only. The hose and the pipe are the water.
+func _build_dry_day() -> void:
+	if not HouseRow.has_walks(tuning):
+		return
+	var back: float = -tuning.sidewalk_width
+	if tuning.car_wash and Props.has_generated(&"car_body"):
+		var at: float = clampf(HouseRow.car_wash_distance(tuning), 0.0, street.length)
+		# Nose in toward the house, lying on the driveway's own slope. A car's front is its -Z.
+		var out: float = 3.4
+		var nose: Vector3 = street.to_world(at, back - out - 1.0, tuning.curb_height + street.lawn_rise(out + 1.0) + PAVING_PROUD)
+		var tail: Vector3 = street.to_world(at, back - out + 1.0, tuning.curb_height + street.lawn_rise(out - 1.0) + PAVING_PROUD)
+		var backward: Vector3 = (tail - nose).normalized()
+		var right: Vector3 = Vector3.UP.cross(backward).normalized()
+		var car: MeshInstance3D = Props.instance(&"car_body")
+		car.set_surface_override_material(0, Props.tinted(&"car_body", WASHED_CAR_COLOR))
+		add_child(car)
+		car.global_transform = Transform3D(Basis(right, backward.cross(right), backward), (nose + tail) * 0.5)
+		if Props.has_generated(&"wash_bucket"):
+			var bucket: MeshInstance3D = Props.instance(&"wash_bucket")
+			add_child(bucket)
+			bucket.global_transform = Transform3D(
+				Basis.IDENTITY, street.to_world(at - 1.25, back - 1.5, tuning.curb_height + street.lawn_rise(1.5) + PAVING_PROUD)
+			)
+	if tuning.pool and Props.has_generated(&"pool"):
+		var at: float = clampf(tuning.pipe_distance, 0.0, street.length)
+		var out: float = 3.3
+		var pool: MeshInstance3D = Props.instance(&"pool")
+		add_child(pool)
+		pool.global_transform = Transform3D(
+			Basis(Vector3.UP, 0.7), street.to_world(at, back - out, tuning.curb_height + street.lawn_rise(out) - 0.06)
+		)
 
 
 ## A concrete walk from the sidewalk to each front door, and a driveway up

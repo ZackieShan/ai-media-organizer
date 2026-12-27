@@ -155,11 +155,12 @@ func show_page(page: Page) -> void:
 	_tiles[3].line = "No boats kept yet. Keep one from the bench." if kept == 0 else (
 		"%d of your boats float here. Sail one again or scrap it." % kept if kept > 1 else "One boat floats here. Sail it again or scrap it."
 	)
-	var to_go: int = tuning.gutters.size() - player.cleared_count(tuning.gutters.size())
+	var needed: int = mini(tuning.gutters_for_maker, tuning.gutters.size())
+	var to_go: int = needed - player.cleared_count(needed)
 	_tiles[4].disabled = to_go > 0
 	_tiles[4].action = "Make" if to_go == 0 else "Shut"
 	_tiles[4].line = "Bend it, tip it and fill it with trouble." if to_go == 0 else (
-		"Reach every storm drain to open this. %d to go." % to_go
+		"Reach the first %d storm drains to open this. %d to go." % [needed, to_go]
 	)
 	_tiles[5].line = "%s is playing. Each player has their own book." % ("Nobody" if player.name.is_empty() else player.name)
 	_who.text = "%s: %d cred" % [player.name, player.cred]
