@@ -12,6 +12,7 @@ credit required. They are credited here anyway.
 | `red_brick_03` | Red Brick 03 | The catch basin under the storm drain |
 | `rust_coarse_01` | Rust Coarse 01 | The drain's iron hood, plate, lid and rungs |
 | `leafy_grass` | Leafy Grass | The lawns |
+| `granite_tile_04` | Granite Tile 04 | Cut stone curbs, gutter pan and walk on Main Street, the farm lane and the mountain road (`curb_stone`) |
 | `bark_brown_02` | Bark Brown 02 | Tree trunks and boughs |
 | `grey_roof_01` | Grey Roof 01 | House roofs |
 | `brown_planks_05` | Brown Planks 05 | The houses' painted boards and the alley's board fences |

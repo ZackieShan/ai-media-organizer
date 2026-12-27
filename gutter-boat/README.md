@@ -1026,6 +1026,19 @@ paint map, `car_body_paint.png`, made by `art/tripo/paint_mask.py` from
 the model (where the wheels and bumpers are) and its picture (what is
 pale there).
 
+Cars also come up the far lane (`far_traffic`, `scenery/far_traffic.gd`).
+They are only to look at and touch no water.
+
+### Curbs and banks
+
+`curb_stone` names the photograph set the curb, gutter pan and walk are
+made of: poured concrete everywhere by default, cut granite on Main
+Street, the farm lane and the mountain road. `lawn_slope_near` and
+`lawn_slope_far` say how steeply the ground climbs behind each curb. The
+mountain road climbs at about one in two behind the curb the water runs
+along and falls away past the guard rail. On a dry day (`storm_strength`
+0) the road is dry: no dark wet film and no puddles.
+
 ### The far horizon
 
 Past the last lawn there used to be nothing but haze. Now a picture of

@@ -1086,6 +1086,7 @@ display_name = "Main Street"
 blurb = "Downtown. Brick fronts, parked cars, a car every few seconds, bricks, a can, a hydrant and a burst main."
 path = SubResource("Curve_city")
 changes = Dictionary[StringName, Variant]({
+&"curb_stone": "granite_tile_04",
 &"setting": "city",
 &"backdrop": "city_rain",
 &"rainbow_strength": 0.0,
@@ -1127,13 +1128,16 @@ display_name = "The farm lane"
 blurb = "Long and winding between rail fences. Gravel, a fallen branch, leaves, frogs, and hardly a car all day."
 path = SubResource("Curve_country")
 changes = Dictionary[StringName, Variant]({
+&"curb_stone": "granite_tile_04",
+&"lawn_slope_near": 0.03,
+&"lawn_slope_far": 0.02,
 &"setting": "country",
 &"backdrop": "country_rain",
 &"backdrop_fade_from": 0.48,
 &"backdrop_fade_to": 0.66,
 &"road_width": 5.2,
 &"road_line": false,
-&"sidewalk_width": 0.7,
+&"sidewalk_width": 0.35,
 &"lawn_width": 20.0,
 &"lamp_spacing": 0.0,
 &"tree_spacing": 8.0,
@@ -1163,13 +1167,16 @@ display_name = "The mountain road"
 blurb = "Nearly one in ten, and it bends. White water over every crack, a drop, a branch, and runoff pouring off the rock."
 path = SubResource("Curve_mountain")
 changes = Dictionary[StringName, Variant]({
+&"curb_stone": "granite_tile_04",
+&"lawn_slope_near": 0.48,
+&"lawn_slope_far": -0.16,
 &"setting": "mountain",
 &"backdrop": "mountain_rain",
 &"backdrop_height": 48.0,
 &"backdrop_fade_from": 0.74,
 &"backdrop_fade_to": 0.92,
 &"road_width": 5.6,
-&"sidewalk_width": 0.7,
+&"sidewalk_width": 0.35,
 &"lawn_width": 16.0,
 &"lamp_spacing": 0.0,
 &"tree_spacing": 5.0,
@@ -1204,6 +1211,7 @@ display_name = "The big blow"
 blurb = "It is pouring from the first second and it does not let up, and the wind wants your sail. Build low and heavy."
 path = SubResource("Curve_gale")
 changes = Dictionary[StringName, Variant]({
+&"water_reach": 2.5,
 &"backdrop_tint": Color(0.62, 0.65, 0.72, 1),
 &"storm_strength": 2.4,
 &"storm_length": 190.0,

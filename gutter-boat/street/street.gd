@@ -29,7 +29,6 @@ const PIT_MAP: Vector2i = Vector2i(320, 136)
 const PIT_MAP_REACH: float = 1.9
 
 ## The lawns climb gently away from the street: this much for each metre back.
-const LAWN_SLOPE: float = 0.06
 
 @export var tuning: Tuning
 @export var sidewalk_color: Color = Color(0.8, 0.78, 0.73)
@@ -422,7 +421,7 @@ func _build_mesh() -> void:
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = preload("res://street/street_surface.gdshader")
 	for map: String in ["tar_map", "tar_normal", "tar_arm", "stone_map", "stone_normal", "stone_arm", "lawn_map"]:
-		material.set_shader_parameter(map, Textures.map(STREET_PHOTOGRAPHS[map]))
+		material.set_shader_parameter(map, Textures.map((STREET_PHOTOGRAPHS[map] as String).replace("granular_concrete", tuning.curb_stone)))
 	if pothole:
 		material.set_shader_parameter(&"pit_map", _pit_picture())
 		material.set_shader_parameter(&"pit_size", Vector2(tuning.pothole_length, tuning.pothole_width) * PIT_MAP_REACH)
@@ -569,8 +568,8 @@ func _pit_lean(distance: float, offset: float, along: Vector3, across: Vector3) 
 ## A lumpy lawn running along the back of a sidewalk. Scenery only.
 ## How much higher the lawn is, give or take its bumps, this far back from
 ## the sidewalk.
-func lawn_rise(out: float) -> float:
-	return minf(out, _lawn_level_from()) * LAWN_SLOPE
+func lawn_rise(out: float, side: float = -1.0) -> float:
+	return minf(out, _lawn_level_from()) * (tuning.lawn_slope_near if side < 0.0 else tuning.lawn_slope_far)
 
 
 ## How far back from the sidewalk the lawn stops climbing and lies level
@@ -602,7 +601,7 @@ func _add_lawn(
 			var height: float = edge_height
 			if column > lumpy:
 				out = tuning.lawn_width + tuning.yard_depth
-				height += lawn_rise(out)
+				height += lawn_rise(out, side)
 			elif column > 0:
 				along += random.randf_range(-0.6, 0.6)
 				out += random.randf_range(-0.2, 0.2) * tuning.lawn_width / float(lumpy)
@@ -612,7 +611,7 @@ func _add_lawn(
 					bump *= smoothstep(1.4, 3.2, absf(along - strip.x) - strip.y * 0.5)
 				if has_yard:
 					bump *= 1.0 - smoothstep(_lawn_level_from() - 2.5, _lawn_level_from() - 0.5, out)
-				height += lawn_rise(out) + bump
+				height += lawn_rise(out, side) + bump
 			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
 		grid.append(line)
 	# Each grid point faces the way its neighbours say the ground slopes.

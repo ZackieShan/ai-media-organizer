@@ -30,7 +30,10 @@ extends Resource
 ## How steeply the sidewalk tips toward the street.
 @export_range(0.0, 0.1, 0.005) var sidewalk_slope: float = 0.02
 ## Width of sidewalk built behind the curb.
-@export_range(0.5, 4.0, 0.1, "suffix:m") var sidewalk_width: float = 1.6
+@export_range(0.2, 4.0, 0.05, "suffix:m") var sidewalk_width: float = 1.6
+## What the curb, the gutter pan and the sidewalk are made of: a folder of photographs in art/textures.
+## "granular_concrete" is poured concrete. "granite_tile_04" is cut stone.
+@export var curb_stone: String = "granular_concrete"
 ## Length of each flat-shaded slab of street along the gutter.
 @export_range(0.2, 2.0, 0.05, "suffix:m") var street_segment_length: float = 0.5
 
@@ -182,6 +185,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var parked_share: float = 0.6
 ## Country and mountain: how many hay bales or boulders lie about for every ten metres of street.
 @export_range(0.0, 10.0, 0.1) var strewn_per_ten: float = 1.6
+## How steeply the ground climbs away from the street behind the near sidewalk (the curb the water
+## runs along) and behind the far one. A minus number falls away. A mountainside is 0.3 or so.
+@export_range(-0.6, 0.8, 0.01) var lawn_slope_near: float = 0.06
+@export_range(-0.6, 0.8, 0.01) var lawn_slope_far: float = 0.06
+## Cars come up the far lane too, if the road is wide enough for two. They are only to look at.
+@export var far_traffic: bool = true
 ## How wide the lawn behind each sidewalk is.
 @export_range(0.0, 30.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## In a park, about how far apart the trees stand, and the benches.

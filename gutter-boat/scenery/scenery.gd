@@ -64,6 +64,11 @@ func _ready() -> void:
 	_build_backdrop()
 	_build_road_line()
 	_build_dry_day()
+	if tuning.far_traffic and tuning.car_gap_max > 0.0 and tuning.road_width >= ROAD_LINE_FROM and Props.has_generated(&"car_body"):
+		var traffic: FarTraffic = FarTraffic.new()
+		traffic.street = street
+		traffic.tuning = tuning
+		add_child(traffic)
 
 
 func _process(delta: float) -> void:
@@ -435,7 +440,7 @@ func _stand(prop: StringName, distance: float, side: float, back: float, size: f
 	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
 	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
 	var at: float = clampf(distance, 0.0, street.length)
-	var rise: float = street.lawn_rise(maxf(back, 0.0)) if back > 0.0 else 0.0
+	var rise: float = street.lawn_rise(maxf(back, 0.0), side) if back > 0.0 else 0.0
 	var ground: Vector3 = _beside(distance, edge + side * back, lawn + rise - sink)
 	var turned: Basis
 	if is_nan(turn):
@@ -470,7 +475,7 @@ func _strewn(distance: float, side: float, back: float, size: float, sink: float
 	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
 	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
 	var turned: Basis = Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
-	return Transform3D(turned, _beside(distance, edge + side * back, lawn + street.lawn_rise(back) - sink))
+	return Transform3D(turned, _beside(distance, edge + side * back, lawn + street.lawn_rise(back, side) - sink))
 
 
 ## A length of fence or rail after length, all the way down one side.
@@ -480,8 +485,8 @@ func _run_along(prop: StringName, side: float, back: float, sink: float = 0.0) -
 	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
 	var along: float = -6.0
 	while along < street.length + 6.0:
-		var from: Vector3 = _beside(along, edge, lawn + street.lawn_rise(back) - sink)
-		var to: Vector3 = _beside(along + piece, edge, lawn + street.lawn_rise(back) - sink)
+		var from: Vector3 = _beside(along, edge, lawn + street.lawn_rise(back, side) - sink)
+		var to: Vector3 = _beside(along + piece, edge, lawn + street.lawn_rise(back, side) - sink)
 		var run: Vector3 = (to - from).normalized()
 		var made: MeshInstance3D = Props.instance(prop)
 		add_child(made)
@@ -578,7 +583,9 @@ func _build_mountain() -> void:
 			boulders.append(_strewn(_random.randf_range(0.0, street.length), side, _random.randf_range(0.9, 7.0), _random.randf_range(0.5, 1.6), 0.18))
 	_stand_many(&"pine_tree", pines)
 	_stand_many(&"boulder", boulders)
-	_stand(&"log_cabin", cabin_at, -1.0, 8.5, 1.0, NAN, 0.15)
+	# Dug into the slope, so that its porch is at the ground and its back wall is in the hill.
+	var depth: float = Props.mesh(&"log_cabin").get_aabb().size.z
+	_stand(&"log_cabin", cabin_at, -1.0, 7.5, 1.0, NAN, 0.15 + maxf(tuning.lawn_slope_near, 0.0) * depth * 0.5)
 
 
 ## A park: trees on wide lawns, some of them leaning out over the gutter,

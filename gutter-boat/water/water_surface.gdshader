@@ -61,9 +61,13 @@ float blotch(vec2 at) {
 			mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), inside.x), inside.y);
 }
 
+varying float outer;
+
 void vertex() {
 	ivec2 cell = ivec2(UV);
 	ivec2 last = textureSize(water_map, 0) - 1;
+	// The last few rows out in the road thin away to nothing, so that deep water never shows where the grid stops.
+	outer = 1.0 - smoothstep(float(last.y) - 12.0, float(last.y) - 1.0, UV.y);
 	vec4 here = texelFetch(water_map, cell, 0);
 	float bed = texelFetch(bed_map, cell, 0).r;
 	const ivec2 SIDES[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
@@ -178,7 +182,7 @@ void fragment() {
 	ALBEDO = mix(deep_color * (1.0 - clear), foam_color, foam);
 	EMISSION = seen * (1.0 - foam) + foam_color * foam * 0.12;
 	// Past the shore there is no water at all: only the street shows.
-	ALPHA = wet;
+	ALPHA = wet * outer;
 	ROUGHNESS = mix(roughness, 0.85, foam);
 	SPECULAR = 0.5;
 	METALLIC = 0.0;
