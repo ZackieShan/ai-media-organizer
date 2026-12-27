@@ -25,3 +25,17 @@ fit brick_heap fit=xy:0.42 low=0 tex=512
 fit garbage_can fit=xy:0.78 low=0 tex=1024
 fit pool fit=xy:3.4 low=0 tex=1024
 fit wash_bucket fit=z:0.36 low=0 tex=512
+fit city_a yaw=-90 fit=z:11.5 low=-0.1 tex=2048 glow=1
+fit city_b yaw=-90 fit=z:14.5 low=-0.1 tex=2048 glow=1
+fit city_c yaw=180 fit=z:8.0 low=-0.1 tex=2048 glow=1
+fit parking_meter fit=z:1.35 low=0 tex=512
+fit barn yaw=-90 fit=z:9.5 low=-0.1 tex=2048
+fit farm_fence yaw=90 fit=xy:3.0 low=0 tex=1024
+fit hay_bale fit=z:1.5 low=0 tex=512
+fit mailbox yaw=90 fit=z:1.1 low=0 tex=512
+fit pine_tree fit=z:9.0 low=0 tex=1024
+fit log_cabin yaw=90 fit=z:5.2 low=-0.1 tex=2048 glow=1
+fit guard_rail yaw=90 fit=xy:3.8 low=0 tex=512
+fit boulder fit=xy:2.2 low=0 tex=1024
+# The car's paint map (paintwork, bright metal, rubber) is made from the fitted model:
+# blender -b --python paint_mask.py -- ../models/tripo/car_body.glb ../models/tripo/car_body_color.jpg ../models/tripo/car_body_paint.png

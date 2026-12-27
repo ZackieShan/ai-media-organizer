@@ -1,6 +1,6 @@
 # Rainy Day Regatta Club
 
-A kid sails homemade boats down a rain gutter. Twelve streets, most of them in a storm
+A kid sails homemade boats down a rain gutter. Sixteen streets, most of them in a storm
 over each, a pocketful of twigs, matchsticks and bottle caps to build a
 boat from, a lungful of air and a pocket of rocks, on water that is really
 simulated. You build a boat, sail it, see what the gutter did to it, mend it
@@ -147,9 +147,10 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are twelve gutters to work through: the ten the club started with,
-and two more after them with weather of their own (a dry sunny day, and a
-light rain with no wind). Getting a boat to the storm drain
+There are sixteen gutters to work through: the ten the club started
+with, and six more after them with weather and places of their own (a dry
+sunny day, a light rain with no wind, downtown, a farm lane, a mountain
+road, and a gale). Getting a boat to the storm drain
 at the bottom of one opens the next, and you carry the boat on your bench
 from one to the other. What is open is written in your player's book.
 
@@ -167,6 +168,10 @@ from one to the other. What is open is written in your player's book.
 | 10 | The storm of the year | 73 m | 4.8% | Houses, at night, lamps lit | Everything at once on the longest street: a leaf dam, a seven metre culvert, three waterfalls, the hydrant, a burst main, the hardest wind there is, and thunder and hail far more often than anywhere else |
 | 11 | Car wash Saturday | 40 m | 2.1% | Houses, in the sun | No rain at all. A garden hose at the top where somebody is washing a car on a driveway, and a curb pipe a third of the way down where somebody is draining a pool. Shallow and slow, so a heavy boat grounds. Buckets of water come often. Prize: sponge |
 | 12 | The quiet close | 40 m | 2.1% | Houses, new and neat | A light rain and no wind at all. No cracks, no pothole, no gravel, no grate: only a low heap of leaves near the bottom. Prize: marble |
+| 13 | Main Street | 52 m | 2% | Downtown: brick fronts, parked cars, meters | A car every few seconds. A garbage can, a grate, bricks, a pothole, a hydrant and a burst main. The road is four lanes wide. Prize: foil dish |
+| 14 | The farm lane | 61 m | 2.7% | A lane between rail fences, fields, a barn | The longest bends. A heap of leaves, gravel, a fallen branch, five frogs, and a car about once a run. Rain a little lighter. Prize: bark |
+| 15 | The mountain road | 49 m | 9.6% | Pines, boulders, a guard rail, a log cabin | The steepest gutter there is, and it bends. Three cracks, gravel, a branch, a pothole, a 10 cm drop, and runoff from a pipe. Prize: tea light |
+| 16 | The big blow | 57 m | 3.5% | Houses, in a gale | Full downpour from the first second to nearly the last, rain driven sideways, gusts every few seconds at twice the usual speed. Leaves, a branch, a garbage can. Prize: balloon |
 
 ### Weather is a number
 
@@ -182,6 +187,17 @@ pipe are the water.
 
 Making your own gutter opens after the first ten (`gutters_for_maker`),
 so adding gutters does not push that further away.
+
+### Places
+
+`setting` says what stands along a street: "houses", "alley", "park",
+and now "city" (buildings shoulder to shoulder at the back of the
+sidewalk, cars parked along the far curb, parking meters), "country"
+(rail fences, trees, hay bales, a mailbox, a barn) and "mountain" (pines,
+boulders, a guard rail, a log cabin). `parked_share` and `strewn_per_ten`
+say how many cars are parked and how many bales or boulders lie about.
+`scenery/scenery.gd` builds each one (`_build_city`, `_build_country`,
+`_build_mountain`).
 
 A gutter is data: an entry under Gutters in the tuning resource, with a
 name, a path for the curb to follow, the tuning numbers that are different
@@ -972,7 +988,9 @@ is shooting, and white water where it is breaking.
 The fire hydrant, the four rocks the kid sets down, the park bench, the
 rubber duck, four passengers (army man, dinosaur, snail, ladybird), the
 three houses, the car, the lamp post, the wheelie bin, the pool and the
-car-wash bucket of the sunny day, and the fallen
+car-wash bucket of the sunny day, the three city buildings and the
+parking meter, the barn, rail fence, hay bale and mailbox, the pine,
+boulder, guard rail and log cabin, and the fallen
 branch, the lump of brickwork and the garbage can that lie in the gutter
 are models made from a written description by Tripo's generator and
 fitted in Blender to the size, pivot and facing of the ones they stand
@@ -992,6 +1010,21 @@ bungalow's lit windows are a glow map made when it was fitted, from the
 warm bright parts of its picture, and the picture keeps dark glass
 there, so the scenery can turn its lamps on and off. The lamp post has
 no lens, so a bulb is hung under its lantern.
+
+### The road and the cars
+
+The road is two lanes wide now (`road_width`, 6.6 m), climbs to a crown
+down its middle and has a dashed line painted along it (`road_line` and
+the numbers after it). The water still keeps to the near gutter: how far
+out it can reach is `water_reach`, not the road's width.
+
+A generated car is one model with one picture in which the body is
+white. `scenery/car_paint.gdshader` paints the bodywork alone in the
+car's colour, makes the hubcaps and bumpers bright metal, and leaves the
+glass, tyres, trim and lamps as they are. It knows which is which from a
+paint map, `car_body_paint.png`, made by `art/tripo/paint_mask.py` from
+the model (where the wheels and bumpers are) and its picture (what is
+pale there).
 
 ### The far horizon
 

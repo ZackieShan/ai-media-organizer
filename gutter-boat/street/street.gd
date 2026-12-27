@@ -121,9 +121,11 @@ func profile_height(offset: float) -> float:
 		return tuning.curb_fillet_height * (1.0 - offset / tuning.channel_offset)
 	if offset < tuning.pan_width:
 		return (offset - tuning.channel_offset) * tuning.pan_slope
+	# The road climbs to a crown down its middle and falls away to the far curb.
+	var from_edge: float = minf(offset, tuning.road_width - offset + tuning.pan_width)
 	return (
 		(tuning.pan_width - tuning.channel_offset) * tuning.pan_slope
-		+ (offset - tuning.pan_width) * tuning.road_slope
+		+ maxf(from_edge - tuning.pan_width, 0.0) * tuning.road_slope
 	)
 
 
@@ -443,7 +445,7 @@ func _section(fine: bool) -> Array[Vector2]:
 		Vector2(0.0, maxf(tuning.drain_height, tuning.curb_fillet_height)),
 		Vector2(0.0, tuning.curb_fillet_height),
 	]
-	var inner: Array[float] = [tuning.channel_offset, tuning.pan_width]
+	var inner: Array[float] = [tuning.channel_offset, tuning.pan_width, (tuning.road_width + tuning.pan_width) * 0.5]
 	if fine:
 		var from: float = maxf(tuning.pothole_offset - tuning.pothole_width * 0.5 * PIT_REACH, 0.02)
 		var to: float = tuning.pothole_offset + tuning.pothole_width * 0.5 * PIT_REACH
@@ -451,6 +453,7 @@ func _section(fine: bool) -> Array[Vector2]:
 		for step: int in steps + 1:
 			inner.append(lerpf(from, to, float(step) / float(steps)))
 		inner.sort()
+	inner.sort()
 	var last: float = 0.0
 	for offset: float in inner:
 		if offset - last > 0.012 and offset < tuning.road_width:

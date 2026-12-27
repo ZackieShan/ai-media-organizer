@@ -19,6 +19,9 @@ const BIN_TINT: float = 1.4
 const BACKDROP_PICTURES: int = 6
 const BACKDROP_PIECES: int = 8
 const BACKDROP_SUNK: float = 3.0
+## The narrowest road that gets a line down its middle, and how far the paint stands above the tar.
+const ROAD_LINE_FROM: float = 5.0
+const ROAD_LINE_PROUD: float = 0.004
 const WASHED_CAR_COLOR: Color = Color(0.25, 0.6, 0.85)
 ## How far a front walk stands above the lawn, and how far its sides go down into it.
 const PAVING_PROUD: float = 0.035
@@ -49,10 +52,17 @@ func _ready() -> void:
 			_build_houses()
 		"park":
 			_build_park()
+		"city":
+			_build_city()
+		"country":
+			_build_country()
+		"mountain":
+			_build_mountain()
 		_:
 			_build_houses()
 	_build_flowers()
 	_build_backdrop()
+	_build_road_line()
 	_build_dry_day()
 
 
@@ -218,6 +228,45 @@ func _build_backdrop() -> void:
 	add_child(wall)
 
 
+## The dashed line down the middle of a road wide enough for two cars:
+## strips of worn paint lying a hair above the tar.
+func _build_road_line() -> void:
+	if not tuning.road_line or tuning.road_width < ROAD_LINE_FROM:
+		return
+	var middle: float = (tuning.road_width + tuning.pan_width) * 0.5
+	var height: float = street.profile_height(middle) + ROAD_LINE_PROUD
+	var half: float = tuning.road_line_width * 0.5
+	var surface: SurfaceTool = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at: float = tuning.road_line_gap * 0.5
+	while at + tuning.road_line_dash < street.length:
+		# In short pieces, so that a dash bends with the road.
+		var pieces: int = maxi(int(ceilf(tuning.road_line_dash / 0.5)), 1)
+		for piece: int in pieces:
+			var from: float = at + tuning.road_line_dash * float(piece) / float(pieces)
+			var to: float = at + tuning.road_line_dash * float(piece + 1) / float(pieces)
+			var corners: Array[Vector3] = [
+				street.to_world(from, middle - half, height), street.to_world(to, middle - half, height),
+				street.to_world(to, middle + half, height), street.to_world(from, middle + half, height),
+			]
+			for corner: int in [0, 2, 1, 0, 3, 2]:
+				surface.set_normal(Vector3.UP)
+				surface.add_vertex(to_local(corners[corner]))
+		at += tuning.road_line_dash + tuning.road_line_gap
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_color = tuning.road_line_color
+	paint.albedo_texture = Textures.map("granular_concrete/diff")
+	paint.uv1_triplanar = true
+	paint.uv1_world_triplanar = true
+	paint.roughness = 0.8
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var line: MeshInstance3D = MeshInstance3D.new()
+	line.mesh = surface.commit()
+	line.material_override = paint
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(line)
+
+
 ## What a dry day's water comes from: a car being washed on a driveway
 ## where the hose is, and a pool being drained on the lawn where the curb
 ## pipe is. Scenery only. The hose and the pipe are the water.
@@ -234,7 +283,8 @@ func _build_dry_day() -> void:
 		var backward: Vector3 = (tail - nose).normalized()
 		var right: Vector3 = Vector3.UP.cross(backward).normalized()
 		var car: MeshInstance3D = Props.instance(&"car_body")
-		car.set_surface_override_material(0, Props.tinted(&"car_body", WASHED_CAR_COLOR))
+		var paint: Material = Props.car_paint(&"car_body", WASHED_CAR_COLOR)
+		car.set_surface_override_material(0, paint if paint != null else Props.tinted(&"car_body", WASHED_CAR_COLOR))
 		add_child(car)
 		car.global_transform = Transform3D(Basis(right, backward.cross(right), backward), (nose + tail) * 0.5)
 		if Props.has_generated(&"wash_bucket"):
@@ -375,6 +425,160 @@ func _stand_along(prop: StringName, distance: float, piece: float, edge: float, 
 func _beside(distance: float, offset: float, height: float) -> Vector3:
 	var at: float = clampf(distance, 0.0, street.length)
 	return street.to_world(at, offset, height) + street.tangent_at(at) * (distance - at)
+
+
+## Stands one thing beside the street and gives it back. `back` is how far
+## behind the sidewalk its middle is, on the near side (-1) or the far side
+## (1). Facing the road when `turn` is NAN (a model's front is its +Z),
+## otherwise turned that far round, in radians.
+func _stand(prop: StringName, distance: float, side: float, back: float, size: float = 1.0, turn: float = NAN, sink: float = 0.0) -> MeshInstance3D:
+	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
+	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var at: float = clampf(distance, 0.0, street.length)
+	var rise: float = street.lawn_rise(maxf(back, 0.0)) if back > 0.0 else 0.0
+	var ground: Vector3 = _beside(distance, edge + side * back, lawn + rise - sink)
+	var turned: Basis
+	if is_nan(turn):
+		var along: Vector3 = street.tangent_at(at) * -side
+		turned = Basis(along, Vector3.UP, street.road_dir_at(at) * -side).orthonormalized()
+	else:
+		turned = Basis(Vector3.UP, turn)
+	var made: MeshInstance3D = Props.instance(prop)
+	add_child(made)
+	made.global_transform = Transform3D(turned.scaled_local(Vector3.ONE * size), ground)
+	return made
+
+
+## Many of one model, drawn together.
+func _stand_many(prop: StringName, places: Array[Transform3D]) -> void:
+	if places.is_empty():
+		return
+	var many: MultiMesh = MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = Props.mesh(prop)
+	many.instance_count = places.size()
+	for index: int in places.size():
+		many.set_instance_transform(index, places[index])
+	var shown: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	shown.multimesh = many
+	add_child(shown)
+	shown.global_transform = Transform3D.IDENTITY
+
+
+## Where a thing scattered on the lawn stands: turned any way round, and sunk a little.
+func _strewn(distance: float, side: float, back: float, size: float, sink: float) -> Transform3D:
+	var edge: float = -tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width
+	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var turned: Basis = Basis(Vector3.UP, _random.randf() * TAU).scaled(Vector3.ONE * size)
+	return Transform3D(turned, _beside(distance, edge + side * back, lawn + street.lawn_rise(back) - sink))
+
+
+## A length of fence or rail after length, all the way down one side.
+func _run_along(prop: StringName, side: float, back: float, sink: float = 0.0) -> void:
+	var piece: float = maxf(Props.mesh(prop).get_aabb().size.x, 0.5)
+	var edge: float = (-tuning.sidewalk_width if side < 0.0 else tuning.road_width + tuning.sidewalk_width) + side * back
+	var lawn: float = tuning.curb_height if side < 0.0 else street.profile_height(tuning.road_width) + tuning.curb_height
+	var along: float = -6.0
+	while along < street.length + 6.0:
+		var from: Vector3 = _beside(along, edge, lawn + street.lawn_rise(back) - sink)
+		var to: Vector3 = _beside(along + piece, edge, lawn + street.lawn_rise(back) - sink)
+		var run: Vector3 = (to - from).normalized()
+		var made: MeshInstance3D = Props.instance(prop)
+		add_child(made)
+		# The model lies along its X with its middle at its pivot.
+		made.global_transform = Transform3D(Basis(run, Vector3.UP, run.cross(Vector3.UP).normalized()), (from + to) * 0.5)
+		along += piece
+
+
+## A city street: brick buildings shoulder to shoulder at the back of the
+## sidewalk, cars parked along the far curb, and parking meters.
+func _build_city() -> void:
+	var kinds: Array[StringName] = [&"city_a", &"city_b", &"city_c"]
+	for side: float in [-1.0, 1.0]:
+		var last: StringName = &""
+		var along: float = -10.0
+		while along < street.length + 10.0:
+			var kind: StringName = kinds[_random.randi() % kinds.size()]
+			if kind == last:
+				kind = kinds[(kinds.find(kind) + 1) % kinds.size()]
+			last = kind
+			var box: Vector3 = Props.mesh(kind).get_aabb().size
+			_stand(kind, along + box.x * 0.5, side, box.z * 0.5 - 0.7, 1.0, NAN, 0.1)
+			# Now and then a gap between two buildings.
+			along += box.x + (1.4 if _random.randf() < 0.2 else 0.02)
+	# Parked cars, nose uphill, the way the far lane goes.
+	var paints: Dictionary[Color, Material] = {}
+	var slot: float = 3.0
+	var parked_at: float = tuning.road_width - Car.WIDTH * 0.5 - 0.25
+	while slot < street.length - 3.0:
+		if _random.randf() < tuning.parked_share and Props.has_generated(&"car_body"):
+			var color: Color = Car.COLORS[_random.randi() % Car.COLORS.size()]
+			if not paints.has(color):
+				var paint: Material = Props.car_paint(&"car_body", color)
+				paints[color] = paint if paint != null else Props.tinted(&"car_body", color)
+			var car: MeshInstance3D = Props.instance(&"car_body")
+			car.set_surface_override_material(0, paints[color])
+			add_child(car)
+			var forward: Vector3 = -street.tangent_at(slot)
+			var right: Vector3 = forward.cross(Vector3.UP).normalized()
+			car.global_transform = Transform3D(
+				Basis(right, right.cross(forward), -forward), street.to_world(slot, parked_at, street.profile_height(parked_at))
+			)
+			if Props.has_generated(&"parking_meter"):
+				_stand(&"parking_meter", slot - 1.6, 1.0, -tuning.sidewalk_width + 0.45)
+		slot += Car.LENGTH + _random.randf_range(1.2, 2.4)
+	# Meters along the near curb too, though nobody parks in the water.
+	var meter: float = 5.0
+	while meter < street.length and Props.has_generated(&"parking_meter"):
+		_stand(&"parking_meter", meter, -1.0, -tuning.sidewalk_width + 0.45)
+		meter += 7.5
+
+
+## A country lane: a rail fence down each side, trees, hay bales in the
+## field, a mailbox or two, and a barn.
+func _build_country() -> void:
+	for side: float in [-1.0, 1.0]:
+		_run_along(&"farm_fence", side, 1.4, 0.05)
+		var trees: Dictionary[StringName, Array] = {&"tree_a": [], &"tree_b": [], &"tree_c": []}
+		var along: float = _random.randf_range(-4.0, 6.0)
+		while along < street.length + 6.0:
+			var kind: StringName = [&"tree_a", &"tree_b", &"tree_c"][_random.randi() % 3]
+			trees[kind].append(_strewn(along, side, _random.randf_range(3.5, tuning.lawn_width - 2.0), _random.randf_range(0.9, 1.4), 0.2))
+			along += tuning.tree_spacing * _random.randf_range(1.2, 2.6)
+		for kind: StringName in trees:
+			var places: Array[Transform3D] = []
+			places.assign(trees[kind])
+			_stand_many(kind, places)
+	var bales: Array[Transform3D] = []
+	for bale: int in int(street.length * 0.1 * tuning.strewn_per_ten):
+		bales.append(_strewn(_random.randf_range(0.0, street.length), 1.0, _random.randf_range(4.0, tuning.lawn_width - 1.0), _random.randf_range(0.9, 1.1), 0.05))
+	_stand_many(&"hay_bale", bales)
+	_stand(&"barn", street.length * 0.42, -1.0, 13.0, 1.0, NAN, 0.15)
+	for share: float in [0.2, 0.7]:
+		_stand(&"mailbox", street.length * share, -1.0, 0.6, 0.62)
+
+
+## A mountain road: pines close on both sides, boulders, a guard rail on
+## the far side where the ground falls away, and one log cabin.
+func _build_mountain() -> void:
+	_run_along(&"guard_rail", 1.0, 0.35)
+	var pines: Array[Transform3D] = []
+	var boulders: Array[Transform3D] = []
+	var cabin_at: float = street.length * 0.55
+	for side: float in [-1.0, 1.0]:
+		for row: Vector2 in [Vector2(2.2, 5.0), Vector2(6.0, 10.0), Vector2(10.0, tuning.lawn_width)]:
+			var along: float = _random.randf_range(-6.0, 0.0)
+			while along < street.length + 6.0:
+				var back: float = _random.randf_range(row.x, maxf(row.y, row.x + 0.5))
+				# A clearing for the cabin.
+				if not (side < 0.0 and absf(along - cabin_at) < 6.5 and back < 14.0):
+					pines.append(_strewn(along, side, back, _random.randf_range(0.75, 1.35), 0.25))
+				along += tuning.tree_spacing * _random.randf_range(0.45, 1.0)
+		for rock: int in int(street.length * 0.1 * tuning.strewn_per_ten):
+			boulders.append(_strewn(_random.randf_range(0.0, street.length), side, _random.randf_range(0.9, 7.0), _random.randf_range(0.5, 1.6), 0.18))
+	_stand_many(&"pine_tree", pines)
+	_stand_many(&"boulder", boulders)
+	_stand(&"log_cabin", cabin_at, -1.0, 8.5, 1.0, NAN, 0.15)
 
 
 ## A park: trees on wide lawns, some of them leaning out over the gutter,

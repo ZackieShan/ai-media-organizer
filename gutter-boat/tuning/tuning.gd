@@ -19,7 +19,14 @@ extends Resource
 ## Rise per metre across the road.
 @export_range(0.0, 0.2, 0.005) var road_slope: float = 0.04
 ## Width of road built beside the gutter.
-@export_range(1.0, 8.0, 0.1, "suffix:m") var road_width: float = 3.5
+@export_range(1.0, 16.0, 0.1, "suffix:m") var road_width: float = 6.6
+## A dashed line is painted down the middle of the road, if the road is wide enough for two cars.
+@export var road_line: bool = true
+@export var road_line_color: Color = Color(0.86, 0.72, 0.2)
+## How long each dash is, the gap between dashes, and how wide the paint is.
+@export_range(0.5, 10.0, 0.1, "suffix:m") var road_line_dash: float = 3.0
+@export_range(0.5, 20.0, 0.1, "suffix:m") var road_line_gap: float = 6.0
+@export_range(0.03, 0.4, 0.01, "suffix:m") var road_line_width: float = 0.11
 ## How steeply the sidewalk tips toward the street.
 @export_range(0.0, 0.1, 0.005) var sidewalk_slope: float = 0.02
 ## Width of sidewalk built behind the curb.
@@ -166,7 +173,15 @@ extends Resource
 ## behind lawns. "alley" is brick walls and board fences hard up against
 ## narrow sidewalks, with bins put out and the backs of houses over the
 ## top. "park" is trees, hedges and benches on wide lawns, and no houses.
-@export_enum("houses", "alley", "park") var setting: String = "houses"
+## "city" is brick buildings shoulder to shoulder at the back of the
+## sidewalk, parked cars and parking meters. "country" is a lane between
+## rail fences, with fields, hay bales and a barn. "mountain" is pines,
+## boulders, a guard rail and a log cabin.
+@export_enum("houses", "alley", "park", "city", "country", "mountain") var setting: String = "houses"
+## City: how much of the far curb has a car parked at it.
+@export_range(0.0, 1.0, 0.05) var parked_share: float = 0.6
+## Country and mountain: how many hay bales or boulders lie about for every ten metres of street.
+@export_range(0.0, 10.0, 0.1) var strewn_per_ten: float = 1.6
 ## How wide the lawn behind each sidewalk is.
 @export_range(0.0, 30.0, 0.5, "suffix:m") var lawn_width: float = 7.0
 ## In a park, about how far apart the trees stand, and the benches.

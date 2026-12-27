@@ -121,6 +121,25 @@ static func tinted(prop: StringName, color: Color) -> StandardMaterial3D:
 	return copy
 
 
+## The paint of a one-piece generated car: its own picture with the
+## bodywork in a colour of your choosing (the shader parameter "paint"),
+## hubcaps and bumpers in bright metal, and the rest left alone. Null when
+## the car has no paint map.
+static func car_paint(prop: StringName, color: Color) -> ShaderMaterial:
+	var map: String = "%s/%s_paint.png" % [GENERATED, prop]
+	var from: StandardMaterial3D = mesh(prop).surface_get_material(0) as StandardMaterial3D
+	if from == null or not ResourceLoader.exists(map):
+		return null
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = preload("res://scenery/car_paint.gdshader")
+	look.set_shader_parameter(&"picture", from.albedo_texture)
+	look.set_shader_parameter(&"bumps", from.normal_texture)
+	look.set_shader_parameter(&"rough_metal", from.roughness_texture)
+	look.set_shader_parameter(&"parts", load(map))
+	look.set_shader_parameter(&"paint", color)
+	return look
+
+
 static func _first_mesh(node: Node) -> MeshInstance3D:
 	var here: MeshInstance3D = node as MeshInstance3D
 	if here != null:

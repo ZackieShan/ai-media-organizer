@@ -38,6 +38,8 @@ var _driving: bool = false
 var _wait: float = 0.0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _paint: StandardMaterial3D = null
+## The paint of a one-piece generated car, which is a shader of its own.
+var _whole_paint: ShaderMaterial = null
 ## Thrown sideways by the near front wheel, thrown up behind both near
 ## wheels, and the mist behind all four.
 var _sheet: GPUParticles3D = null
@@ -82,7 +84,11 @@ func drive_by(wheel_offset: float, from_distance: float = -15.0) -> void:
 	_wheel_offset = wheel_offset
 	_distance = from_distance
 	_driving = true
-	_paint.albedo_color = COLORS[_random.randi() % COLORS.size()]
+	var color: Color = COLORS[_random.randi() % COLORS.size()]
+	if _whole_paint != null:
+		_whole_paint.set_shader_parameter(&"paint", color)
+	else:
+		_paint.albedo_color = color
 	_place()
 	reset_physics_interpolation()
 	visible = true
@@ -169,9 +175,13 @@ func _build() -> void:
 	var body: MeshInstance3D = Props.instance(&"car_body")
 	var whole: bool = Props.has_generated(&"car_body")
 	if whole:
-		# A generated car is one piece, wheels and all, and white: its colour is a tint over its picture.
-		_paint = Props.tinted(&"car_body", Color.WHITE)
-		body.set_surface_override_material(0, _paint)
+		# A generated car is one piece, wheels and all, and white: a shader paints its bodywork only.
+		_whole_paint = Props.car_paint(&"car_body", Color.WHITE)
+		if _whole_paint != null:
+			body.set_surface_override_material(0, _whole_paint)
+		else:
+			_paint = Props.tinted(&"car_body", Color.WHITE)
+			body.set_surface_override_material(0, _paint)
 	else:
 		_paint = Props.material(&"car_body", "paint")
 		Props.paint(body, "paint", _paint)

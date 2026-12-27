@@ -1047,6 +1047,205 @@ _data = {
 }
 point_count = 5
 
+[sub_resource type="Curve3D" id="Curve_city"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.1667, 0.0833, 4.3333, 0.1667, -0.0833, -4.3333, 0, 1.05, 0, 0.0667, 0.0867, 4.3333, -0.0667, -0.0867, -4.3333, 0.5, 0.8, -13, 0.0333, 0.09, 4.3333, -0.0333, -0.09, -4.3333, -0.4, 0.53, -26, -0.0667, 0.0883, 4.3333, 0.0667, -0.0883, -4.3333, 0.3, 0.26, -39, 0.1, 0.0867, 4.3333, -0.1, -0.0867, -4.3333, 0, 0, -52),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve_country"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.8, 0.1, 4, -0.8, -0.1, -4, 0, 1.6, 0, -0.2667, 0.1033, 4, 0.2667, -0.1033, -4, -2.4, 1.3, -12, -0.1333, 0.1067, 4, 0.1333, -0.1067, -4, 1.6, 0.98, -24, -0.0333, 0.1083, 4, 0.0333, -0.1083, -4, -1.6, 0.66, -36, -0.2667, 0.11, 4, 0.2667, -0.11, -4, 1.8, 0.33, -48, 0.6, 0.11, 4, -0.6, -0.11, -4, 0, 0, -60),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Curve3D" id="Curve_mountain"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.8667, 0.4, 4, 0.8667, -0.4, -4, 0, 4.6, 0, 0.2667, 0.3833, 4, -0.2667, -0.3833, -4, 2.6, 3.4, -12, 0.0333, 0.3833, 4, -0.0333, -0.3833, -4, -1.6, 2.3, -24, -0.2667, 0.3833, 4, 0.2667, -0.3833, -4, 2.4, 1.1, -36, 0.8, 0.3667, 4, -0.8, -0.3667, -4, 0, 0, -48),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve_gale"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(0.6667, 0.1667, 4.6667, -0.6667, -0.1667, -4.6667, 0, 1.95, 0, -0.3333, 0.1633, 4.6667, 0.3333, -0.1633, -4.6667, -2, 1.45, -14, -0.0333, 0.1617, 4.6667, 0.0333, -0.1617, -4.6667, 2, 0.97, -28, 0.3333, 0.1617, 4.6667, -0.3333, -0.1617, -4.6667, -1.8, 0.48, -42, -0.6, 0.16, 4.6667, 0.6, -0.16, -4.6667, 0, 0, -56),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_city"]
+script = ExtResource("4_gutter")
+prize = &"foil_dish"
+display_name = "Main Street"
+blurb = "Downtown. Brick fronts, parked cars, a car every few seconds, bricks, a can, a hydrant and a burst main."
+path = SubResource("Curve_city")
+changes = Dictionary[StringName, Variant]({
+&"setting": "city",
+&"backdrop": "city_rain",
+&"rainbow_strength": 0.0,
+&"backdrop_height": 40.0,
+&"backdrop_fade_from": 0.56,
+&"backdrop_fade_to": 0.74,
+&"road_width": 8.4,
+&"sidewalk_width": 2.8,
+&"lawn_width": 1.0,
+&"grass_tufts": 0,
+&"flower_count": 0,
+&"lamp_spacing": 9.0,
+&"can_distance": 7.0,
+&"bricks_distance": 19.0,
+&"gravel_distance": 13.0,
+&"pothole_distance": 25.0,
+&"dip_distance": 31.0,
+&"dip_drop": 0.05,
+&"crack_distances": PackedFloat32Array(10.0, 22.0, 36.0),
+&"grate_distance": 16.0,
+&"pipe_distance": 28.0,
+&"pipe_flow": 3.0,
+&"hydrant_distance": 34.0,
+&"main_distance": 41.0,
+&"frog_distances": PackedFloat32Array(),
+&"car_first_wait": 5.0,
+&"car_gap_min": 5.0,
+&"car_gap_max": 11.0,
+&"debris_limit": 14,
+&"storm_length": 170.0,
+&"wind_speed_downpour": 5.5
+})
+without = Array[StringName]([&"LeafDam", &"Hose", &"Branch"])
+
+[sub_resource type="Resource" id="Gutter_country"]
+script = ExtResource("4_gutter")
+prize = &"bark"
+display_name = "The farm lane"
+blurb = "Long and winding between rail fences. Gravel, a fallen branch, leaves, frogs, and hardly a car all day."
+path = SubResource("Curve_country")
+changes = Dictionary[StringName, Variant]({
+&"setting": "country",
+&"backdrop": "country_rain",
+&"backdrop_fade_from": 0.48,
+&"backdrop_fade_to": 0.66,
+&"road_width": 5.2,
+&"road_line": false,
+&"sidewalk_width": 0.7,
+&"lawn_width": 20.0,
+&"lamp_spacing": 0.0,
+&"tree_spacing": 8.0,
+&"leaf_dam_distance": 14.0,
+&"gravel_distance": 22.0,
+&"gravel_length": 3.2,
+&"branch_distance": 31.0,
+&"pothole_distance": 39.0,
+&"dip_distance": 45.0,
+&"crack_distances": PackedFloat32Array(27.0),
+&"pipe_distance": 18.0,
+&"pipe_flow": 2.6,
+&"frog_distances": PackedFloat32Array(6.0, 16.0, 29.0, 43.0, 52.0),
+&"car_first_wait": 60.0,
+&"car_gap_min": 70.0,
+&"car_gap_max": 120.0,
+&"storm_strength": 0.8,
+&"storm_length": 200.0,
+&"wind_speed_downpour": 8.0
+})
+without = Array[StringName]([&"BurstMain", &"Hydrant", &"Bricks", &"Can", &"Hose", &"Grate", &"CrackLower", &"CrackThird"])
+
+[sub_resource type="Resource" id="Gutter_mountain"]
+script = ExtResource("4_gutter")
+prize = &"tea_light"
+display_name = "The mountain road"
+blurb = "Nearly one in ten, and it bends. White water over every crack, a drop, a branch, and runoff pouring off the rock."
+path = SubResource("Curve_mountain")
+changes = Dictionary[StringName, Variant]({
+&"setting": "mountain",
+&"backdrop": "mountain_rain",
+&"backdrop_height": 48.0,
+&"backdrop_fade_from": 0.74,
+&"backdrop_fade_to": 0.92,
+&"road_width": 5.6,
+&"sidewalk_width": 0.7,
+&"lawn_width": 16.0,
+&"lamp_spacing": 0.0,
+&"tree_spacing": 5.0,
+&"strewn_per_ten": 2.6,
+&"grass_tufts": 0,
+&"flower_count": 0,
+&"crack_distances": PackedFloat32Array(7.0, 17.0, 30.0),
+&"gravel_distance": 11.0,
+&"gravel_length": 2.4,
+&"gravel_height": 0.016,
+&"branch_distance": 22.0,
+&"pothole_distance": 27.0,
+&"dip_distance": 34.0,
+&"dip_drop": 0.1,
+&"pipe_distance": 14.0,
+&"pipe_flow": 4.0,
+&"grate_distance": 41.0,
+&"frog_distances": PackedFloat32Array(20.0),
+&"car_first_wait": 30.0,
+&"car_gap_min": 30.0,
+&"car_gap_max": 60.0,
+&"storm_length": 150.0,
+&"wind_speed_downpour": 10.0,
+&"wind_gap_downpour": 7.0
+})
+without = Array[StringName]([&"LeafDam", &"Hose", &"Hydrant", &"BurstMain", &"Bricks", &"Can"])
+
+[sub_resource type="Resource" id="Gutter_gale"]
+script = ExtResource("4_gutter")
+prize = &"balloon"
+display_name = "The big blow"
+blurb = "It is pouring from the first second and it does not let up, and the wind wants your sail. Build low and heavy."
+path = SubResource("Curve_gale")
+changes = Dictionary[StringName, Variant]({
+&"backdrop_tint": Color(0.62, 0.65, 0.72, 1),
+&"storm_strength": 2.4,
+&"storm_length": 190.0,
+&"rain_drops": 8000,
+&"rain_slant": 0.34,
+&"road_runoff": 0.000192,
+&"wind_first_wait": 4.0,
+&"wind_gap_drizzle": 8.0,
+&"wind_gap_downpour": 4.0,
+&"wind_gust_min": 3.5,
+&"wind_gust_max": 7.0,
+&"wind_speed_drizzle": 7.0,
+&"wind_speed_downpour": 15.0,
+&"wind_steady": 0.5,
+&"leaf_dam_distance": 12.0,
+&"leaf_dam_height": 0.06,
+&"branch_distance": 26.0,
+&"can_distance": 37.0,
+&"pothole_distance": 20.0,
+&"dip_distance": 44.0,
+&"grate_distance": 48.0,
+&"crack_distances": PackedFloat32Array(9.0, 31.0),
+&"pipe_distance": 17.0,
+&"pipe_flow": 4.0,
+&"window_lit_share": 0.7,
+&"rainbow_strength": 0.0,
+&"debris_limit": 16,
+&"happening_chances": Dictionary[StringName, float]({
+&"flurry": 4.0,
+&"leaves": 3.0,
+&"cloudburst": 2.0,
+&"thunder": 2.5,
+&"hail": 1.5,
+&"car": 1.5,
+&"wave": 1.0,
+&"bottle": 1.5,
+&"flip_flop": 1.5,
+&"ball": 1.0
+})
+})
+without = Array[StringName]([&"Hose", &"Hydrant", &"BurstMain", &"Bricks"])
+
 [sub_resource type="Resource" id="Gutter_sunny"]
 script = ExtResource("4_gutter")
 prize = &"sponge"
@@ -1125,7 +1324,8 @@ blurb = "Short and quick, between walls that keep the wind out. Bins, a downpipe
 path = SubResource("Curve_alley")
 changes = Dictionary[StringName, Variant]({
 &"setting": "alley",
-&"road_width": 2.6,
+&"road_width": 3.4,
+&"road_line": false,
 &"sidewalk_width": 1.0,
 &"house_setback": 2.5,
 &"lawn_width": 2.0,
@@ -1426,7 +1626,7 @@ folds = Dictionary[StringName, ExtResource("6_fold")]({
 &"box": SubResource("Fold_box"),
 &"sampan": SubResource("Fold_sampan")
 })
-gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet")])
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet"), SubResource("Gutter_city"), SubResource("Gutter_country"), SubResource("Gutter_mountain"), SubResource("Gutter_gale")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),
