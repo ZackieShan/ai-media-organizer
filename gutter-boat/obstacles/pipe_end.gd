@@ -42,9 +42,9 @@ static func build(drain: StormDrain, street: Street, tuning: Tuning) -> Camera3D
 			return spot.call(distance, middle + way.x * size, up + way.y * size)
 		var stations: PackedFloat32Array = PackedFloat32Array([from - STICKS_OUT, from + 0.6, from + 1.4, to])
 		for part: int in stations.size() - 1:
-			_quad(pipe, ring.call(a, radius, stations[part]), ring.call(b, radius, stations[part]), ring.call(b, radius, stations[part + 1]), ring.call(a, radius, stations[part + 1]))
-		_quad(pipe, ring.call(b, radius + THICK, from - STICKS_OUT), ring.call(a, radius + THICK, from - STICKS_OUT), ring.call(a, radius + THICK, from + 0.1), ring.call(b, radius + THICK, from + 0.1))
-		_quad(pipe, ring.call(b, radius, from - STICKS_OUT), ring.call(a, radius, from - STICKS_OUT), ring.call(a, radius + THICK, from - STICKS_OUT), ring.call(b, radius + THICK, from - STICKS_OUT))
+			_quad(pipe, ring.call(a, radius, stations[part]), ring.call(a, radius, stations[part + 1]), ring.call(b, radius, stations[part + 1]), ring.call(b, radius, stations[part]))
+		_quad(pipe, ring.call(b, radius + THICK, from - STICKS_OUT), ring.call(b, radius + THICK, from + 0.1), ring.call(a, radius + THICK, from + 0.1), ring.call(a, radius + THICK, from - STICKS_OUT))
+		_quad(pipe, ring.call(b, radius, from - STICKS_OUT), ring.call(b, radius + THICK, from - STICKS_OUT), ring.call(a, radius + THICK, from - STICKS_OUT), ring.call(a, radius, from - STICKS_OUT))
 	pipe.generate_normals()
 	pipe.set_material(concrete)
 	_show(drain, pipe.commit())
@@ -91,9 +91,20 @@ static func build(drain: StormDrain, street: Street, tuning: Tuning) -> Camera3D
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var plug: SurfaceTool = SurfaceTool.new()
 	plug.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_quad(plug, spot.call(to - 0.02, middle - radius, up - radius), spot.call(to - 0.02, middle + radius, up - radius), spot.call(to - 0.02, middle + radius, up + radius), spot.call(to - 0.02, middle - radius, up + radius))
+	_quad(plug, spot.call(street.drain_end() + 0.17, middle - radius, up - radius), spot.call(street.drain_end() + 0.17, middle + radius, up - radius), spot.call(street.drain_end() + 0.17, middle + radius, up + radius), spot.call(street.drain_end() + 0.17, middle - radius, up + radius))
 	plug.set_material(dark)
 	_show(drain, plug.commit())
+
+	# What daylight gets in.
+	var day: OmniLight3D = OmniLight3D.new()
+	day.light_color = Color(0.78, 0.86, 0.95)
+	day.light_energy = 0.75
+	day.light_specular = 0.3
+	day.omni_range = 3.2
+	day.omni_attenuation = 1.2
+	day.shadow_enabled = false
+	day.position = spot.call(from + 0.35, middle, up + radius * 0.35)
+	drain.add_child(day)
 
 	# From inside, looking back at the daylight the boat comes in out of.
 	var inside: Camera3D = Camera3D.new()
@@ -115,10 +126,12 @@ static func _build_bank(drain: StormDrain, street: Street, tuning: Tuning, from:
 		return
 	var alongs: PackedFloat32Array = PackedFloat32Array()
 	for step: int in 34:
-		alongs.append(-1.0 + 0.2 * float(step))
+		alongs.append(-0.95 + 0.2 * float(step))
 	var offsets: PackedFloat32Array = PackedFloat32Array()
-	for step: int in 81:
-		offsets.append(middle + (float(step) - 40.0) * 0.3)
+	for step: int in 121:
+		# Closer together near the wall.
+		var out_to: float = (float(step) - 60.0) / 60.0
+		offsets.append(middle + 12.0 * signf(out_to) * pow(absf(out_to), 1.7))
 	var flat: Vector3 = street.tangent_at(from)
 	flat = Vector3(flat.x, 0.0, flat.z).normalized()
 	var out: Vector3 = street.road_dir_at(from)
@@ -139,10 +152,10 @@ static func _build_bank(drain: StormDrain, street: Street, tuning: Tuning, from:
 	for row: int in alongs.size() - 1:
 		for column: int in wide - 1:
 			# Nothing across the mouth of the pipe.
-			var at_mouth: bool = absf(offsets[column] + 0.15 - middle) < radius + WALL * 0.6 and alongs[row] < 0.0
+			var at_mouth: bool = absf((offsets[column] + offsets[column + 1]) * 0.5 - middle) < radius + WALL * 0.6 and alongs[row] < 0.15
 			if at_mouth:
 				continue
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var along: float = alongs[row + corner.x]
 				# Gravel where the wheels go, grass either side.
 				var lane: float = smoothstep(1.1, 1.4, along) * (1.0 - smoothstep(3.8, 4.1, along))

@@ -134,6 +134,9 @@ func _row(kind: StringName, apart: float, back: Vector2, size: Vector2, sink: fl
 func _is_in_the_way(along: float, side: float, out: float, size: float) -> bool:
 	if along > _length - 3.4 and out < 5.5:
 		return true
+	# Nor on the building mat, or leaning over it.
+	if _bed.from_mat(along, -out if side < 0.0 else _tuning.pan_width + out) < 0.06 + size * 0.5:
+		return true
 	# The camera runs along just out from the water.
 	return side > 0.0 and out < 0.55 and size > 0.62
 

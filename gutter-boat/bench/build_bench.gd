@@ -148,7 +148,14 @@ func _ready() -> void:
 	along = Vector3(along.x, 0.0, along.z).normalized()
 	var right: Vector3 = along.cross(Vector3.UP)
 	# A cutting mat, thick enough to lie level on the tilted sidewalk.
-	var at: Vector3 = street.to_world(tuning.launch_distance, -0.5, street.profile_height(-0.5) + 0.014)
+	var at: Vector3 = street.to_world(
+		tuning.launch_distance, StreamBed.MAT_OFFSET, street.profile_height(StreamBed.MAT_OFFSET) + 0.014)
+	# Clear of the highest ground anywhere under it: a stream's bank is not flat.
+	for ahead: int in range(-3, 4):
+		for aside: int in range(-3, 4):
+			at.y = maxf(at.y, 0.014 + street.ground_height(
+				tuning.launch_distance + tuning.bench_length * float(ahead) / 6.0,
+				StreamBed.MAT_OFFSET + tuning.bench_width * float(aside) / 6.0))
 	# The bench's own -Z is the bow, the same as a boat's.
 	global_transform = Transform3D(Basis(right, Vector3.UP, -along), at)
 

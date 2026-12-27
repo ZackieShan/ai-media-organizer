@@ -12,6 +12,7 @@ enum Plant { TREE, HEDGE, GRASS, FLOWER }
 const ONE_SIDED: Shader = preload("res://scenery/foliage.gdshader")
 const TWO_SIDED: Shader = preload("res://scenery/foliage_two_sided.gdshader")
 const PICTURED: Shader = preload("res://scenery/foliage_pictured.gdshader")
+const CUT: Shader = preload("res://scenery/foliage_cut.gdshader")
 const LEAFY: Shader = preload("res://scenery/foliage_clump.gdshader")
 const SPRIG: Texture2D = preload("res://art/textures/leaf_clump.png")
 const PLANT: StringName = &"sway_plant"
@@ -39,7 +40,7 @@ static func swaying(from: Material, plant: Plant, height: float) -> Material:
 		join(made, plant, height)
 		return made
 	if plain.albedo_texture != null:
-		made.shader = PICTURED
+		made.shader = PICTURED if plain.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else CUT
 		made.set_shader_parameter(&"picture", plain.albedo_texture)
 		made.set_shader_parameter(&"bumps", plain.normal_texture)
 		made.set_shader_parameter(&"tint", plain.albedo_color)

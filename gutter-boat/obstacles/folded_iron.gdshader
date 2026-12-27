@@ -23,7 +23,7 @@ void fragment() {
 	vec3 rust = texture(grain_map, at / 0.5).rgb;
 	float bright = dot(rust, vec3(0.2126, 0.7152, 0.0722));
 	float top = smoothstep(0.6, 0.95, abs(facing.y));
-	vec3 color = iron_color * mix(vec3(1.0), rust / max(bright, 0.02), mix(0.85, 0.16, top)) * clamp(bright / 0.12, 0.6, 1.4);
+	vec3 color = iron_color * mix(vec3(1.0), rust / max(bright, 0.02), mix(0.5, 0.12, top)) * clamp(bright / 0.12, 0.6, 1.4);
 	// Feet and tyres have rubbed the high places.
 	float rubbed = top * smoothstep(0.35, 0.8, texture(grain_map, at / 1.7).g * 3.0);
 	color = mix(color, vec3(0.3, 0.27, 0.25), rubbed * 0.35);

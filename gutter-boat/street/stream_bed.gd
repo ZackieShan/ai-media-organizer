@@ -13,6 +13,8 @@ const FACET: Vector2 = Vector2(0.06, 0.045)
 const CLEAR_ENDS: float = 1.3
 ## Water can go round the outside of the last rock in midstream before the next one is allowed.
 const MIDSTREAM_GAP: float = 0.9
+## Where the middle of the building mat lies, out from the edge of the water.
+const MAT_OFFSET: float = -0.5
 
 
 ## One rock: where it is, which model, and how it lies.
@@ -101,7 +103,26 @@ func ground(distance: float, offset: float) -> float:
 			rise -= _tuning.pool_depth * scoop * (1.0 - smoothstep(0.12, channel + 0.05, off))
 	# Smooth at the very top and at the end, where other things are built onto it.
 	var calm: float = smoothstep(0.0, 0.6, distance) * (1.0 - smoothstep(_street.drain_start() - 0.7, _street.drain_start() - 0.1, distance))
-	return rise * lerpf(on_bank * 0.6, 1.0, calm)
+	rise *= lerpf(on_bank * 0.6, 1.0, calm)
+	# A level place trodden into the bank, for the mat the boats are built on.
+	var trodden: float = _trodden(distance, offset)
+	if trodden > 0.0:
+		var level: float = _street.position_at(_tuning.launch_distance).y + profile(_tuning, MAT_OFFSET)
+		rise = lerpf(rise, level - _street.position_at(distance).y - profile(_tuning, offset), trodden)
+	return rise
+
+
+## 1 on the level place the building mat lies on, down to 0 a little way off.
+func _trodden(distance: float, offset: float) -> float:
+	return 1.0 - smoothstep(0.05, 0.28, from_mat(distance, offset))
+
+
+## How far this spot is from the edge of the building mat. Nothing on the mat itself.
+func from_mat(distance: float, offset: float) -> float:
+	var out: Vector2 = Vector2(
+		absf(distance - _tuning.launch_distance) - _tuning.bench_length * 0.5,
+		absf(offset - MAT_OFFSET) - _tuning.bench_width * 0.5)
+	return out.max(Vector2.ZERO).length()
 
 
 ## World position on the ground at any spot, well back from the banks included.
@@ -109,6 +130,7 @@ func spot(distance: float, offset: float) -> Vector3:
 	var at: float = clampf(distance, 0.0, _length)
 	var out: float = maxf(-_tuning.sidewalk_width - offset, offset - _tuning.road_width - _tuning.sidewalk_width)
 	var back: float = _street.lawn_rise(out, -1.0 if offset < 0.0 else 1.0) if out > 0.0 else 0.0
+	back *= 1.0 - _trodden(at, offset)
 	return _street.to_world(at, offset, profile(_tuning, offset) + ground(at, offset) + back) + _street.tangent_at(at) * (distance - at)
 
 
@@ -238,6 +260,8 @@ func _add_rock(random: RandomNumberGenerator, at: Vector2, radius: float) -> voi
 	# Nothing in front of the launch or the way out.
 	var by_water: bool = absf(at.y - _tuning.channel_offset) < 0.55
 	if by_water and (at.x < _tuning.launch_distance + CLEAR_ENDS * 0.6 or at.x > _street.drain_start() - 0.5):
+		return
+	if from_mat(at.x, at.y) < radius + 0.04:
 		return
 	var rock: BedRock = BedRock.new()
 	rock.at = at

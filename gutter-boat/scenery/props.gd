@@ -15,6 +15,7 @@ const FOLDER: String = "res://art/models/props/"
 const GENERATED: String = "res://art/models/tripo/"
 ## Plants, rocks and logs scanned from real ones (see art/models/wild/README.md).
 const SCANNED: String = "res://art/models/wild/"
+const SCANNED_LEAVES: Array[String] = ["fern_a", "fern_b", "weed_a", "weed_b", "nettle", "dandelion", "sprig", "bush_a", "bush_b"]
 
 ## False to show only the models built in Blender (Tuning.generated_models).
 ## Read as each model is first fetched, so set it before anything is drawn.
@@ -44,6 +45,11 @@ static func mesh(prop: StringName) -> Mesh:
 			var dressed: ShaderMaterial = PhotoSurface.dressed(prop, shared.surface_get_material(index))
 			if dressed != null:
 				shared.surface_set_material(index, dressed)
+			# Leaves cut out of a picture have hard edges, which are quicker to draw and sort than soft ones.
+			var plain: StandardMaterial3D = shared.surface_get_material(index) as StandardMaterial3D
+			if plain != null and plain.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and String(prop) in SCANNED_LEAVES:
+				plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				plain.alpha_scissor_threshold = 0.4
 		# Trees, hedges and grass move in the wind: leaves, boughs and all.
 		if SWAYS.has(prop):
 			var plant: Sway.Plant = SWAYS[prop]
