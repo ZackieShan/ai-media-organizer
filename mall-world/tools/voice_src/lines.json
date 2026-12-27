@@ -1,0 +1,139 @@
+{
+ "voices": {
+  "teacher": "8c5349fe-dc00-4b1a-9f76-7747e76c431e",
+  "clerk_f": "c5952163-98cb-4829-a675-71261bceba82",
+  "clerk_m": "f388143e-3799-4e26-98fd-a6810adcd6f7",
+  "announcer": "001ee822-5d35-4de1-a535-03fe06da3d69",
+  "man": "1be1985a-1bfa-45ee-9fd2-99282386d457",
+  "driver": "98937abf-4a23-4878-a6c4-58b48f9b4c7f",
+  "staff": "e5bc1590-09f5-428e-9ac3-62023bc5a596",
+  "stall": "73f2df95-0eec-4667-a770-ee1f2077c2f5"
+ },
+ "lines": {
+  "pa_party": {
+   "voice": "announcer",
+   "text": "Your party is waiting for you, in the food court.",
+   "stability": 0.6
+  },
+  "pa_closed": {
+   "voice": "announcer",
+   "text": "Attention, shoppers. The mall is now closed. Thank you.",
+   "stability": 0.6
+  },
+  "pa_rail": {
+   "voice": "announcer",
+   "text": "Please hold the handrail. Please, do not look down.",
+   "stability": 0.6
+  },
+  "pa_gate": {
+   "voice": "announcer",
+   "text": "Your flight is boarding. The gate has changed.",
+   "stability": 0.6
+  },
+  "pa_last": {
+   "voice": "announcer",
+   "text": "This is the last call for your flight.",
+   "stability": 0.6
+  },
+  "pa_lost": {
+   "voice": "announcer",
+   "text": "Would the parents of a lost child please come to the front desk.",
+   "stability": 0.6
+  },
+  "getout_1": {
+   "voice": "staff",
+   "text": "GET OUT!",
+   "stability": 0.3
+  },
+  "getout_2": {
+   "voice": "staff",
+   "text": "Get out.",
+   "stability": 0.5
+  },
+  "shouldnt": {
+   "voice": "staff",
+   "text": "You shouldn't be here.",
+   "stability": 0.5
+  },
+  "occupied": {
+   "voice": "stall",
+   "text": "Occupied.",
+   "stability": 0.5
+  },
+  "drv_any": {
+   "voice": "driver",
+   "text": "I can take you anywhere you want to go.",
+   "stability": 0.5
+  },
+  "drv_fine": {
+   "voice": "driver",
+   "text": "You're fine.",
+   "stability": 0.5
+  },
+  "drv_fine2": {
+   "voice": "driver",
+   "text": "You're going to be fine.",
+   "stability": 0.5
+  },
+  "drv_stop": {
+   "voice": "driver",
+   "text": "This is your stop.",
+   "stability": 0.5
+  },
+  "only": {
+   "voice": "teacher",
+   "text": "It is only a drink.",
+   "stability": 0.6
+  },
+  "everyone": {
+   "voice": "teacher",
+   "text": "Everyone drinks it.",
+   "stability": 0.6
+  },
+  "shame": {
+   "voice": "teacher",
+   "text": "That's a shame.",
+   "stability": 0.6
+  },
+  "first": {
+   "voice": "teacher",
+   "text": "Look at these two. Which one did you see first?",
+   "stability": 0.6
+  },
+  "this_one": {
+   "voice": "man",
+   "text": "This one.",
+   "stability": 0.6
+  },
+  "cf_pass": {
+   "voice": "clerk_f",
+   "text": "We heard you did so well!",
+   "stability": 0.35
+  },
+  "cf_fail": {
+   "voice": "clerk_f",
+   "text": "You'll do better this time!",
+   "stability": 0.35
+  },
+  "cf_refuse": {
+   "voice": "clerk_f",
+   "text": "You didn't finish your drink!",
+   "stability": 0.35
+  },
+  "cm_pass": {
+   "voice": "clerk_m",
+   "text": "We heard you did so well!",
+   "stability": 0.35
+  },
+  "cm_fail": {
+   "voice": "clerk_m",
+   "text": "You'll do better this time!",
+   "stability": 0.35
+  },
+  "cm_refuse": {
+   "voice": "clerk_m",
+   "text": "You didn't finish your drink!",
+   "stability": 0.35
+  }
+ }
+}

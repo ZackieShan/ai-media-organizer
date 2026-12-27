@@ -2,10 +2,14 @@ extends RefCounted
 ## The tests, at the end of the dream, in the office behind the lockers. Here the dream stops looking like a dream:
 ## a windowless room, late 1980s, photographed furniture, one tube and a desk lamp, two adults. Somebody has been
 ## waiting behind the desk. You sit down; they give you a paper cup of something pink that tastes of bubblegum, then
-## headphones, then cards, then a board of lights. Nobody tells you how you did. When you are told you can go, the
-## door opens onto the same room, and they begin again.
+## headphones, then cards, then photographs, then a board of lights. All of it has been in the dream already: the cards are
+## the symbols you were shown on the way (clues.gd), the photographs are what you looked at, the lights are the machine in
+## the arcade. Nobody tells you how you did. The door you leave by does:
 ##
-##   wait -> sit -> drink -> tones -> cards -> lights -> done -> leave -> loop -> (the end)
+##   wait -> sit -> drink -> tones -> cards -> photos -> lights -> done -> leave
+##   -> fail     the door opens onto the same office, and they begin again (loop)
+##   -> pass     it opens onto the glass elevator, going down (stages.gd, ride)
+##   -> refuse   you would not drink: it opens onto the corridor, and it is morning (stages.gd, school)
 
 # In this room you are in third grade again: your eyes are 1.20 m from the floor standing, and 1.04 m sitting on a
 # chair that is too big for you, at a desk whose top is level with your chest. The adults look down at you.
@@ -15,8 +19,10 @@ const LOOK_DESK := Vector2(-0.17, -0.40)       # (you face -z across the desk)
 const LOOK_FACE := Vector2(0.0, 0.15)
 # the hearing test: [pitch in Hz, loudness]. The last two are not played at all.
 const TONES := [[1000.0, 0.30], [500.0, 0.20], [2000.0, 0.13], [4000.0, 0.08], [1000.0, 0.045], [250.0, 0.035], [3000.0, 0.016], [0.0, 0.0], [0.0, 0.0]]
-const CARDS := 8                               # the eighth is blank
-const ROUNDS := [3, 4, 5, 6]
+const CARDS := 8                               # seven from the deck; the eighth is blank
+const ROUNDS := [3, 4, 5, 6, 7]                # the arcade machine's pattern, a little more of it each time
+const PHOTOS := 5                              # the fifth has no right answer
+const PASS := 0.70                             # of all the marks there are
 const PINK := Color(1.0, 0.42, 0.72)
 
 var g                                          # the game (main.gd)
@@ -50,8 +56,13 @@ var lit := -1
 var lit_t := 0.0
 var look := LOOK_FACE
 var score := {}
+var ending := ""                               # how it is going to end, once they know
+var no := 0                                    # how many times you have said no to the drink
+var pairs: Array = []                          # the photographs: [[picture, picture, which was first], ...]
+var face: MeshInstance3D                       # what is on the card, for when it is turned over
 var auto := false                              # test runs: answers by itself
 var auto_t := 0.0
+var auto_how := ""
 
 
 func _init(game, stages) -> void:
@@ -145,6 +156,12 @@ func _build() -> void:
 		bm.albedo_texture = load("res://assets/art/card_back.jpg")
 		_part(card, back, Vector3(0, 0.00135, 0), bm)
 	_part(card, _box(0.063, 0.0012, 0.088), Vector3(0, -0.0007, 0), _mat(Color(0.95, 0.94, 0.9), 0.6))
+	var fq := QuadMesh.new()                       # the other side: ink, seen when they turn it over
+	fq.size = Vector2(0.046, 0.046)
+	face = _part(card, fq, Vector3(0, -0.00145, 0), null)
+	face.rotation = Vector3(PI / 2.0, 0, 0) + Vector3(0, PI / 2.0, 0)
+	face.layers = World.L_FX
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the board of lights
 	board = Node3D.new()
 	kit.add_child(board)
@@ -241,6 +258,7 @@ func _lay() -> void:
 	card.visible = false
 	card.rotation = Vector3.ZERO
 	board.visible = false
+	if lamp != null: lamp.light_energy = 0.8
 	_light(-1)
 
 
@@ -279,6 +297,8 @@ func reset() -> void:
 	phase = ""
 	sub = ""
 	score = {}
+	ending = ""
+	no = 0
 	auto = false
 	g.ui.form_hide()
 	_lay()
@@ -288,6 +308,17 @@ func reset() -> void:
 func enter(o: Dictionary) -> void:
 	reset()
 	phase = "wait"
+	cast()
+	_stand_proctor()
+	if o.has("test"):
+		g.player.x = seat.x
+		g.player.z = seat.z
+		sit()
+		jump(String(o.test))
+
+
+## The two adults, in their chairs.
+func cast() -> void:
 	var s: Dictionary = st.data.office
 	if proctor == null:
 		# the teacher and the man from the government: the only two people in the dream with faces
@@ -302,12 +333,6 @@ func enter(o: Dictionary) -> void:
 		for q in [proctor, observer]:
 			if q != null:
 				q.bump = false                     # their chairs are in the way already
-	_stand_proctor()
-	if o.has("test"):
-		g.player.x = seat.x
-		g.player.z = seat.z
-		sit()
-		jump(String(o.test))
 
 
 func _stand_proctor() -> void:
@@ -339,13 +364,14 @@ func jump(name: String) -> void:
 	g.clear_messages()
 	g.ui.form_hide()
 	drink.visible = name == "drink"
-	if name == "auto":
+	if name.begins_with("auto"):                   # auto, auto_pass, auto_fail, auto_refuse
 		auto = true
+		auto_how = name.trim_prefix("auto").trim_prefix("_")
 		go("sit")
 	elif name == "loop":
 		loop_now()
 	else:
-		go(name if name in ["drink", "tones", "cards", "lights", "done"] else "drink")
+		go(name if name in ["drink", "tones", "cards", "photos", "lights", "done"] else "drink")
 
 
 func sit() -> void:
@@ -358,11 +384,37 @@ func sit() -> void:
 	look = LOOK_FACE
 
 
+## How you did, as marks out of all the marks there were: a tone heard, a card, a photograph, a light remembered.
+## Hearing one that was not there costs one.
+func marks() -> Array:
+	var got := 0
+	var most := 0
+	if score.has("tones"):
+		got += maxi(0, score.tones - score.ghosts)
+		most += TONES.size() - 2
+	if score.has("cards"):
+		got += score.cards
+		most += CARDS - 1
+	if score.has("photos"):
+		got += score.photos
+		most += score.photos_of
+	if score.has("lights"):
+		got += score.lights
+		most += ROUNDS[-1]
+	return [got, most]
+
+
+func passed() -> bool:
+	var m := marks()
+	return m[1] > 0 and float(m[0]) / m[1] >= PASS
+
+
 func result_line() -> String:
 	var parts: Array = []
 	if score.has("tones"): parts.append("hearing %d of %d" % [score.tones, TONES.size() - 2])
 	if score.has("cards"): parts.append("cards %d of %d" % [score.cards, CARDS - 1])
-	if score.has("lights"): parts.append("lights %d" % score.lights)
+	if score.has("photos"): parts.append("photographs %d of %d" % [score.photos, score.photos_of])
+	if score.has("lights"): parts.append("lights %d of %d" % [score.lights, ROUNDS[-1]])
 	return " · ".join(parts)
 
 
@@ -372,7 +424,13 @@ func picked(i: int) -> void:
 		return
 	match phase:
 		"drink":
-			if sub == "ask":
+			if sub == "ask" and i == 1:
+				no += 1
+				sub = "no"
+				sub_t = 0.0
+				g.ui.form_enable(false)
+				g.audio.play("sfx_pencil", 1.0, 1.0, 0.2)
+			elif sub == "ask":
 				sub = "drunk"
 				sub_t = 0.0
 				drink.visible = false
@@ -392,14 +450,27 @@ func picked(i: int) -> void:
 				score.early += 1
 		"cards":
 			if sub == "pick":
-				if step < CARDS - 1 and i == target:
+				var right: bool = step < CARDS - 1 and i == target
+				if right:
 					score.cards += 1
 				g.ui.form_enable(false)
-				sub = "turn" if step == CARDS - 1 else "take"
+				# they turn it over: it says what it was, and that is all anybody says
+				sub = "turn"
 				sub_t = 0.0
-				g.audio.play("sfx_card" if sub == "turn" else "sfx_pencil", 1.0, 1.0, 0.3)
-				if sub == "turn":
-					g.say("they turn the last one over. it is blank.", 5.0)
+				g.audio.play("sfx_pencil", 1.0)
+				g.audio.play("sfx_card", 1.0, 1.0, 0.3)
+				if step == CARDS - 1:
+					g.say("the last one is blank.", 4.5)
+		"photos":
+			if sub == "pick" and i < 2:
+				if step < pairs.size() - 1 and i == pairs[step][2]:
+					score.photos += 1
+				g.ui.form_enable(false)
+				g.audio.play("sfx_pencil", 1.0)
+				sub = "next"
+				sub_t = 0.0
+				if step == pairs.size() - 1:
+					g.say("one of them is this room. you had not been in this room.", 5.5)
 		"lights":
 			if sub == "repeat" and lit < 0:
 				_light(i)
@@ -408,7 +479,7 @@ func picked(i: int) -> void:
 				if i == seq[pos]:
 					pos += 1
 					if pos == seq.size():
-						score.lights = seq.size()
+						score.lights = maxi(score.lights, seq.size())
 						sub = "between"
 						sub_t = 0.0
 						g.ui.form_enable(false)
@@ -421,7 +492,7 @@ func picked(i: int) -> void:
 
 ## Keys: 1-9 for whatever is on the form, A/D or the arrows for an ear.
 func key(code: int) -> bool:
-	if phase not in ["drink", "tones", "cards", "lights"]:
+	if phase not in ["drink", "tones", "cards", "photos", "lights"]:
 		return false
 	var n := -1
 	if code >= KEY_1 and code <= KEY_9: n = code - KEY_1
@@ -431,7 +502,11 @@ func key(code: int) -> bool:
 		elif code == KEY_D or code == KEY_RIGHT: n = 1
 		elif n > 1: n = -1
 	elif phase == "drink":
-		n = 0 if (code == KEY_E or code == KEY_SPACE or n == 0) else -1
+		n = 0 if (code == KEY_E or code == KEY_SPACE or n == 0) else (1 if n == 1 or code == KEY_N else -1)
+	elif phase == "photos":
+		if code == KEY_A or code == KEY_LEFT: n = 0
+		elif code == KEY_D or code == KEY_RIGHT: n = 1
+		elif n > 1: n = -1
 	elif phase == "cards" and n > 4:
 		n = -1
 	if n < 0:
@@ -441,7 +516,7 @@ func key(code: int) -> bool:
 
 
 func pad(button: int) -> bool:
-	if phase != "tones":
+	if phase != "tones" and phase != "photos":
 		return false
 	if button == JOY_BUTTON_LEFT_SHOULDER or button == JOY_BUTTON_DPAD_LEFT: picked(0)
 	elif button == JOY_BUTTON_RIGHT_SHOULDER or button == JOY_BUTTON_DPAD_RIGHT: picked(1)
@@ -454,7 +529,6 @@ func _next_tone() -> void:
 	sub = "gap"
 	sub_t = 0.0
 	gap = randf_range(1.7, 3.6)
-	if step == 4: g.say_once("tone_q", "they are getting quieter.", 4.0)
 	if step == TONES.size() - 1: g.say_once("tone_g", "you are not sure there was a sound that time.", 5.0)
 	if step >= TONES.size():
 		sub = "end"
@@ -485,7 +559,7 @@ func update(dt: float) -> Dictionary:
 			g.prompt("")
 		return {}
 
-	if phase in ["sit", "drink", "tones", "cards", "lights", "done"]:
+	if phase in ["sit", "drink", "refused", "tones", "cards", "photos", "lights", "done"]:
 		# held in your chair, looking where the test is
 		var k := minf(1.0, dt * 3.0)
 		p.x += (seat.x - p.x) * k
@@ -508,13 +582,39 @@ func update(dt: float) -> Dictionary:
 				look = LOOK_DESK
 				g.voice("\u201cdrink this first.\u201d", 3.0, "voice_drink")
 				g.audio.play("sfx_cup", 1.0, 1.0, 1.7)
-				g.say("a paper cup. whatever is in it is pink.", 5.0)
-				g.ui.form("Step 1 of 4", "Drink it.", [["Drink", null]], 1, true)
+				g.ui.form("Step 1 of 5", "Drink it.", [["Drink", null], ["No, thank you", null]], 2, true)
+			elif sub == "no" and sub_t > 1.0:
+				# they do not make you. they only wait
+				sub = "wait"
+				look = LOOK_FACE
+				if no == 1: g.voice("\u201cit is only a drink.\u201d", 3.0, "voice_only")
+				elif no == 2: g.voice("\u201ceveryone drinks it.\u201d", 3.0, "voice_everyone")
+				else:
+					g.ui.form_hide()
+					go("refused")
+			elif sub == "wait" and sub_t > 4.2:
+				sub = "ask"
+				look = LOOK_DESK
+				g.ui.form_note("They are waiting." if no == 1 else "They will not ask again.")
+				g.ui.form_enable(true)
 			elif sub == "drunk":
 				var f := minf(1.0, sub_t / 5.0)
 				g.set_grade({ "tint": [1.03 + 0.02 * f, 1.0 - 0.03 * f, 0.93 + 0.07 * f], "warp": 0.04 * f, "sat": 1.0 + 0.1 * f, "bloom": 0.35 + 0.15 * f })
 				if sub_t > 7.0:
 					go("tones")
+		"refused":
+			look = LOOK_FACE
+			lamp.light_energy = lerpf(0.8, 0.25, minf(1.0, t / 5.0))
+			if sub == "start" and t > 0.6:
+				sub = "a"
+				g.voice("\u201cthat\u2019s a shame.\u201d", 3.0, "voice_shame")
+			elif sub == "a" and t > 4.4:
+				sub = "b"
+				g.audio.play("sfx_pencil", 1.0)
+				g.say("the man in black closes his folder.", 4.5)
+			elif sub == "b" and t > 8.6:
+				ending = "refuse"
+				_let_go()
 		"tones":
 			quiet = minf(1.0, maxf(0.0, t - 2.0))
 			if sub == "start":
@@ -529,8 +629,7 @@ func update(dt: float) -> Dictionary:
 				g.audio.play("sfx_phones", 1.0)
 				g.audio.play("sfx_tape", 1.0, 1.0, 1.7)
 				look = LOOK_DESK
-				g.say("headphones. the room goes away.", 4.5)
-				g.ui.form("Step 2 of 4 - Hearing", "Which ear did you hear it in?", [["< Left", null], ["Right >", null]], 2, false)
+				g.ui.form("Step 2 of 5 - Hearing", "Which ear did you hear it in?", [["< Left", null], ["Right >", null]], 2, false)
 				step = -1
 				_next_tone()
 			elif sub == "gap" and sub_t > gap:
@@ -559,7 +658,9 @@ func update(dt: float) -> Dictionary:
 				look = LOOK_DESK
 				var b: Array = []
 				for i in 5: b.append(["", icons[i]])
-				g.ui.form("Step 3 of 4 - Cards", "What is on the card?", b, 5, true)
+				g.ui.form("Step 3 of 5 - Cards", "What is on the card?", b, 5, true)
+				if g.stages.clues.found.size() > 1:
+					g.say("you have been shown these. in this order.", 5.0)
 				g.ui.form_enable(false)
 				sub = "deal"
 				sub_t = 0.0
@@ -567,16 +668,18 @@ func update(dt: float) -> Dictionary:
 			elif sub == "deal":
 				card.visible = true
 				card.rotation = Vector3.ZERO
+				face.visible = step < CARDS - 1
+				if face.visible: face.material_override = g.stages.clues.ink(g.stages.clues.deck[step], Color(0.02, 0.02, 0.03))
 				card.position = Vector3(lerpf(-0.25, 0.06, st.smooth(0.0, 0.6, sub_t)), 0.006, 0.0)
 				if sub_t > 0.75:
 					sub = "pick"
-					target = randi() % 5
+					target = g.stages.clues.deck[step] if step < CARDS - 1 else -1
 					g.ui.form_note("Card %d of %d      keys 1 to 5" % [step + 1, CARDS])
 					g.ui.form_enable(true)
 			elif sub == "turn":
 				card.rotation.z = PI * st.smooth(0.3, 1.2, sub_t)
 				card.position.y = 0.006 + 0.04 * sin(PI * st.smooth(0.3, 1.2, sub_t))
-				if sub_t > 4.5:
+				if sub_t > (2.3 if step < CARDS - 1 else 4.5):
 					sub = "take"
 					sub_t = 0.0
 			elif sub == "take":
@@ -587,11 +690,31 @@ func update(dt: float) -> Dictionary:
 					if step == 3: g.say_once("card_w", "they write something down each time. they do not say what.", 5.5)
 					if step >= CARDS:
 						g.ui.form_hide()
-						go("lights")
+						go("photos")
 					else:
 						sub = "deal"
 						g.audio.play("sfx_card", 1.0, 1.0, 0.25)
 						sub_t = 0.0
+		"photos":
+			if sub == "start":
+				pairs = _pairs()
+				if pairs.size() < 3:                   # nothing was kept to show (a picked-up dream, a test run)
+					go("lights")
+				else:
+					sub = "intro"
+					score["photos"] = 0
+					score["photos_of"] = pairs.size() - 1
+					look = LOOK_FACE
+					g.voice("\u201clook at these two. which one did you see first?\u201d", 4.4, "voice_first")
+			elif sub == "intro" and sub_t > 3.6:
+				_photo()
+			elif sub == "next" and sub_t > (1.0 if step < pairs.size() - 1 else 5.0):
+				step += 1
+				if step >= pairs.size():
+					g.ui.form_hide()
+					go("lights")
+				else:
+					_photo()
 		"lights":
 			if sub == "start":
 				sub = "intro"
@@ -605,7 +728,7 @@ func update(dt: float) -> Dictionary:
 					look = LOOK_DESK
 					var b: Array = []
 					for i in 9: b.append([str(i + 1), null])
-					g.ui.form("Step 4 of 4 - Lights", "Watch.", b, 3, true)
+					g.ui.form("Step 5 of 5 - Lights", "Watch.", b, 3, true)
 					_round()
 			elif sub == "show":
 				# one lamp at a time: on for 0.45 s, off for 0.2
@@ -636,18 +759,18 @@ func update(dt: float) -> Dictionary:
 				g.voice("\u201cthat\u2019s all for today.\u201d", 3.0, "voice_all")
 			elif sub == "a" and t > 4.6:
 				sub = "b"
-				g.voice("\u201cyou did very well. you always do.\u201d", 4.0, "voice_well")
+				ending = "pass" if passed() else "fail"
+				if ending == "pass":
+					g.voice("\u201cthis one.\u201d", 3.0, "voice_this_one")
+					g.say("it is the first thing the man in black has said.", 4.5)
+				else:
+					g.voice("\u201cyou did very well. you always do.\u201d", 4.0, "voice_well")
 			elif sub == "b" and t > 9.0:
-				g.say("you can go.", 4.0)
-				g.lock_move = false
-				g.lock_look = false
-				g.set_free_mouse(false)
-				p.z = seat.z + 0.35
-				go("leave")
+				_let_go()
 		"leave":
 			g.fx.lift += (STAND_LIFT - g.fx.lift) * minf(1.0, dt * 2.5)
 			if st.dist(p.x, p.z, door.x, door.z) < 1.1:
-				g.prompt("leave", loop_now)
+				g.prompt("leave", leave_now)
 			else:
 				g.prompt("")
 		"loop":
@@ -662,7 +785,7 @@ func update(dt: float) -> Dictionary:
 			elif sub == "b" and t > 13.0:
 				sub = "out"
 				g.fade(1.0, Color.BLACK, 2600)
-				g.after(2.9, g.end_dream)
+				g.after(2.9, g.end_dream.bind("fail"))
 	if quiet > 0.0:
 		return { "hum": 0.55 - 0.5 * quiet, "clock": 0.85 - 0.75 * quiet, "air": 0.12 * (1.0 - quiet) }
 	if phase == "loop":
@@ -675,23 +798,79 @@ func _auto(dt: float) -> void:
 	auto_t += dt
 	if auto_t < 0.5:
 		return
-	if phase == "drink" and sub == "ask": picked(0)
+	if phase == "drink" and sub == "ask": picked(1 if auto_how == "refuse" else 0)
 	elif phase == "tones" and sub == "listen" and TONES[step][0] > 0.0: picked(ear)
-	elif phase == "cards" and sub == "pick": picked(target if step % 2 == 0 else (target + 1) % 5)
+	elif phase == "cards" and sub == "pick": picked(maxi(target, 0) if auto_how != "fail" else (target + 1) % 5)
 	elif phase == "lights" and sub == "repeat" and lit < 0:
-		picked((seq[pos] + 1) % 9 if step == ROUNDS.size() - 1 and pos == 2 else seq[pos])
-	elif phase == "leave" and t > 1.0: loop_now()
+		picked((seq[pos] + 1) % 9 if auto_how == "fail" and pos == 2 else seq[pos])
+	elif phase == "photos" and sub == "pick": picked(pairs[step][2] if auto_how != "fail" else 1 - pairs[step][2])
+	elif phase == "leave" and t > 1.0: leave_now()
 	else: return
 	auto_t = 0.0
 
 
+## You can stand up now.
+func _let_go() -> void:
+	g.say("you can go.", 3.5)
+	g.lock_move = false
+	g.lock_look = false
+	g.set_free_mouse(false)
+	g.player.z = seat.z + 0.35
+	go("leave")
+
+
+## Through the door, to wherever it goes this time.
+func leave_now() -> void:
+	match ending:
+		"pass", "refuse":
+			g.lock_move = true
+			g.prompt("")
+			g.audio.play("sfx_door_office", 1.0)
+			g.fade(1.0, Color.BLACK, 500)
+			var how := ending
+			g.after(1.1, func() -> void:
+				if g.stage_name == "office":
+					if how == "pass": g.go_stage("ride", { "down": true })
+					else: g.go_stage("school", { "wake": true }))
+		_:
+			ending = "fail"
+			loop_now()
+
+
+## The photographs: pairs of things you looked at in different places, and which of the two came first. The last pair is
+## this room and somewhere at the start: whichever you say, you had not been in this room yet. Had you?
+func _pairs() -> Array:
+	var all: Array = g.stages.pictures()
+	var out := []
+	var tries := 0
+	while all.size() >= 4 and out.size() < PHOTOS - 1 and tries < 60:
+		tries += 1
+		var a: int = randi() % all.size()
+		var b: int = randi() % all.size()
+		if a == b or all[a].stage == all[b].stage or out.any(func(q) -> bool: return q[3] == [mini(a, b), maxi(a, b)]):
+			continue
+		var x: int = mini(a, b)
+		var y: int = maxi(a, b)
+		var flip := randi() % 2 == 0
+		out.append([all[y].tex if flip else all[x].tex, all[x].tex if flip else all[y].tex, 1 if flip else 0, [x, y]])
+	if out.size() >= 2:
+		g.stages.snap_office()
+		out.append([all[0].tex, g.stages.office_view.get_texture(), 1, []])
+	return out
+
+
+func _photo() -> void:
+	look = LOOK_DESK
+	var px := Vector2(214, 124)
+	g.ui.form("Step 4 of 5 - Photographs", "Which one did you see first?", [["", pairs[step][0], px], ["", pairs[step][1], px]], 1, true)
+	g.ui.form_note("Pair %d of %d      keys 1 and 2" % [step + 1, pairs.size()])
+	sub = "pick"
+	sub_t = 0.0
+	g.audio.play("sfx_card", 1.0)
+
+
 func _round() -> void:
-	seq = []
-	for i in ROUNDS[step]:
-		var n := randi() % 9
-		while not seq.is_empty() and n == seq[-1]:
-			n = randi() % 9
-		seq.append(n)
+	seq = g.stages.clues.pattern.slice(0, ROUNDS[step])
 	sub = "show"
 	sub_t = 0.0
 	g.ui.form_text("Watch.")
@@ -722,5 +901,5 @@ func loop_now() -> void:
 	g.prompt("")
 	if observer != null:
 		observer.y = seat.y - 40.0                 # one thing is different every time: his chair is empty
-	g.say("the door opens onto the same office.", 4.5)
+	g.say("the door opens onto the same office. his chair is empty.", 5.0)
 	go("loop")

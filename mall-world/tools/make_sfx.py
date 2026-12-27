@@ -142,4 +142,13 @@ write("applause_few", fade(trim(read("applause_few"), tail=0.3), 0.05, 1.0), lik
 for name, peak in (("lift_ding", 0.14), ("pa_chime", 0.16), ("tram_bell", 0.20), ("pa_click", 0.16), ("door_office", 0.26), ("chair", 0.16),
                    ("cup", 0.10), ("gulp", 0.12), ("phones", 0.12), ("tape", 0.20), ("card", 0.09), ("pencil", 0.07)):
     write(name, trim(read(name), tail=0.25), peak=peak)
+# the toilets, and the rest of what happens on the way
+write("flies", loop(read("flies"), 1.0), rms=0.030, loop_=True)
+write("drips", loop(read("drips")), rms=0.035, loop_=True)
+got = hits(read("steps_wet"), 4, 0.42)
+for i in range(4):
+    write("step_wet_%d" % i, got[i % len(got)], peak=0.16)
+for name, peak in (("flush", 0.42), ("gurgle", 0.24), ("stall_rattle", 0.24), ("stall_burst", 0.32), ("lights_out", 0.42), ("ticket", 0.16),
+                   ("flipboard", 0.16), ("scrape", 0.20)):
+    write(name, trim(read(name), tail=0.3), peak=peak)
 json.dump(table, open(os.path.join(OUT, "sfx.json"), "w"), indent=1)

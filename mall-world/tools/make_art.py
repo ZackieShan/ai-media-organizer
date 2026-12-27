@@ -11,7 +11,26 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "art_src")
 OUT = os.path.join(HERE, "..", "assets", "art")
 os.makedirs(OUT, exist_ok=True)
+# the bathroom's filth: eight stains on one sheet, dark on white, to be multiplied onto whatever they lie on (native/bath.gd)
+GRIME = ["drips", "mould", "splat", "ring", "hands", "scratch", "hair", "smear"]
+if all(os.path.exists(os.path.join(SRC, "grime_%s.png" % g)) for g in GRIME):
+    sheet = Image.new("RGB", (2048, 1024), (255, 255, 255))
+    for i, g in enumerate(GRIME):
+        im = Image.open(os.path.join(SRC, "grime_%s.png" % g)).convert("RGB").resize((500, 500), Image.LANCZOS)
+        im = im.point(lambda v: min(255, int(v * 255 / 246)))          # the paper is white; the stain's edge fades into it
+        if g != "drips":                                               # nothing touches the edge of its square
+            ed = Image.new("L", im.size, 0)
+            ep = ed.load()
+            for y in range(500):
+                for x in range(500):
+                    ep[x, y] = min(255, 12 * min(x, y, 499 - x, 499 - y))
+            im = Image.composite(im, Image.new("RGB", im.size, (255, 255, 255)), ed)
+        sheet.paste(im, ((i % 4) * 512 + 6, (i // 4) * 512 + (0 if g == "drips" else 6)))
+    sheet.save(os.path.join(OUT, "grime.png"))
+    print("grime", sheet.size)
 for f in sorted(os.listdir(SRC)):
+    if f.startswith("grime_"):
+        continue
     name, ext = os.path.splitext(f)
     if ext.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
         continue

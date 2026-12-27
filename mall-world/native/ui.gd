@@ -10,6 +10,9 @@ signal quit_pressed
 signal use_pressed
 signal quality_picked(level: String)
 signal form_picked(index: int)
+signal continue_pressed
+signal restart_pressed
+signal option_changed(key: String, value: Variant)
 
 const FACE := Color("c0c0c0")
 const HI := Color("ffffff")
@@ -18,6 +21,15 @@ const DK := Color("000000")
 const NAVY := Color("000080")
 const LINK := Color("0000ee")
 const FONTS := ["Arial", "Helvetica", "Segoe UI", "Tahoma", "Liberation Sans", "DejaVu Sans"]
+
+const PLACES := { "mall": "Level 1", "hall": "Concourse", "upper": "Upper level", "bath": "Restrooms", "hosp": "Hospital, airport", "beach": "The beach", "school": "The school", "office": "The office" }
+# how a dream can end: [title, line, button, picture]
+const ENDS := {
+	"fail": ["\u201cLet\u2019s begin again.\u201d", "It was never a dream. It is something you remember.", "Begin again", "cup"],
+	"pass": ["You have been selected.", "The elevator does not stop at any floor you can count to. They are very pleased with you.", "Begin again", "bag"],
+	"refuse": ["You are awake.", "It is morning, in your own bed. There is a paper cup on the table beside it.", "Go back to sleep", "moon"],
+	"watch": ["You take your usual chair.", "On the screen, the child looks up. You write that down.", "Let the next one in", "pencil"],
+}
 
 var font: SystemFont
 var bold: SystemFont
@@ -28,6 +40,16 @@ var _pause: Control
 var _end: Control
 var _msg: Label
 var _voice: Label
+var _cue: Label
+var _options: Control
+var _sliders := {}
+var _checks := {}
+var _quality2: HBoxContainer
+var _cont: Button
+var _endtitle: Label
+var _endline: Label
+var _endicon: TextureRect
+var _again: Button
 var _prompt: Button
 var _bar: Control
 var _bar_frac := 0.0
@@ -83,6 +105,11 @@ func _ready() -> void:
 	_voice.offset_top = 0
 	_voice.offset_bottom = 40
 
+	_cue = _caption(13, Color("b8f0ff"), font)                  # sounds that point the way, written down
+	_cue.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_cue.offset_top = -44
+	_cue.offset_bottom = -22
+
 	_prompt = _button("", 12)
 	_prompt.custom_minimum_size = Vector2(0, 0)
 	_prompt.anchor_left = 0.5
@@ -104,6 +131,9 @@ func _ready() -> void:
 	_end = _layer(Color.WHITE)
 	_build_end()
 	_end.visible = false
+	_options = _layer(Color(0, 0, 0, 0.45))
+	_build_options()
+	_options.visible = false
 
 
 func _process(dt: float) -> void:
@@ -429,8 +459,19 @@ func _build_title() -> void:
 	_enter = _button("Loading...")
 	_enter.disabled = true
 	_enter.pressed.connect(func() -> void: enter_pressed.emit())
-	p.add_child(_centered(_enter))
-	p.add_child(_gap(12))
+	var go := HBoxContainer.new()
+	go.add_theme_constant_override("separation", 8)
+	_cont = _button("Continue")
+	_cont.visible = false
+	_cont.pressed.connect(func() -> void: continue_pressed.emit())
+	go.add_child(_cont)
+	go.add_child(_enter)
+	var opt := _button("Options...")
+	opt.custom_minimum_size = Vector2(96, 0)
+	opt.pressed.connect(show_options.bind(true))
+	go.add_child(opt)
+	p.add_child(_centered(go))
+	p.add_child(_gap(10))
 	var keys := _label("W A S D = walk   |   mouse = look   |   Shift = hurry   |   E = use   |   Esc = stop", 11, Color("444444"))
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(keys)
@@ -570,7 +611,13 @@ func _build_pause() -> void:
 	ok.pressed.connect(func() -> void: resume_pressed.emit())
 	var quit := _button("Wake up")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	_dialog(_pause, [["You have stopped walking.", 13, Color.BLACK, false], ["Click OK to keep dreaming.", 11, Color("444444"), false]], [ok, quit], "moon")
+	var opt := _button("Options...")
+	opt.pressed.connect(show_options.bind(true))
+	var again := _button("Start this place again")
+	again.pressed.connect(func() -> void: restart_pressed.emit())
+	for b in [ok, opt, again, quit]:
+		b.custom_minimum_size = Vector2(86, 0)
+	_dialog(_pause, [["You have stopped walking.", 13, Color.BLACK, false], ["Click OK to keep dreaming. The dream is kept each time you come to a new place.", 11, Color("444444"), false]], [ok, opt, again, quit], "moon")
 
 
 func _build_end() -> void:
@@ -578,8 +625,127 @@ func _build_end() -> void:
 	again.pressed.connect(func() -> void: again_pressed.emit())
 	var quit := _button("Wake up")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	var labels := _dialog(_end, [["\u201cLet\u2019s begin again.\u201d", 13, Color.BLACK, true], ["It was never a dream. It is something you remember.", 12, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit], "cup")
+	var labels := _dialog(_end, [["-", 13, Color.BLACK, true], ["-", 12, Color.BLACK, false], ["", 11, Color("444444"), false]], [again, quit], "cup")
+	_endtitle = labels[0]
+	_endline = labels[1]
 	_endstat = labels[2]
+	_again = again
+	for l in labels:
+		if l.get_parent().get_parent().get_child(0) is TextureRect:
+			_endicon = l.get_parent().get_parent().get_child(0)
+
+
+# --------------------------------------------------------------------------------------------- options
+## A slider as they were: a grey groove and a raised grey thumb.
+func _slider(key: String, lo: float, hi: float, step: float) -> HSlider:
+	var sl := HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = step
+	sl.custom_minimum_size = Vector2(150, 22)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var thumb := Image.create(11, 21, false, Image.FORMAT_RGBA8)
+	thumb.fill(FACE)
+	for y in 21:
+		thumb.set_pixel(0, y, HI)
+		thumb.set_pixel(9, y, LO)
+		thumb.set_pixel(10, y, DK)
+	for x in 11:
+		thumb.set_pixel(x, 0, HI if x < 10 else DK)
+		thumb.set_pixel(x, 19, LO if x > 0 and x < 10 else (HI if x == 0 else DK))
+		thumb.set_pixel(x, 20, DK)
+	var tt := ImageTexture.create_from_image(thumb)
+	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		sl.add_theme_icon_override(n, tt)
+	sl.add_theme_stylebox_override("slider", _pad(_bevel("field"), 0, 2, 0, 2))
+	sl.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
+	sl.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
+	sl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sliders[key] = sl
+	return sl
+
+
+func _build_options() -> void:
+	var v := _window(_options, "Mall World - Options", 400, ["×"], "bag")
+	var m := MarginContainer.new()
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, 16)
+	m.add_theme_constant_override("margin_top", 14)
+	m.add_theme_constant_override("margin_bottom", 12)
+	v.add_child(m)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 9)
+	m.add_child(box)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	for row in [["volume", "Volume", 0.0, 1.0, 0.05], ["mouse", "Mouse speed", 0.25, 3.0, 0.05], ["fov", "Field of view", 60.0, 100.0, 1.0]]:
+		var key: String = row[0]
+		var name_l := _label(row[1], 12)
+		name_l.custom_minimum_size = Vector2(110, 0)
+		grid.add_child(name_l)
+		var sl := _slider(key, row[2], row[3], row[4])
+		grid.add_child(sl)
+		var val := _label("", 12)
+		val.custom_minimum_size = Vector2(56, 0)
+		grid.add_child(val)
+		sl.set_meta("shown", val)
+		sl.value_changed.connect(func(x: float) -> void:
+			_show_value(key, x)
+			option_changed.emit(key, x))
+	for row in [["invert", "Turn up and down the other way round"], ["cues", "Write sounds down (a tone that shows the way: \u201ctone: left\u201d)"]]:
+		var key: String = row[0]
+		var b := _button("")
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(18, 18)
+		b.add_theme_stylebox_override("normal", _pad(_bevel("field"), 2, 0, 2, 0))
+		b.add_theme_stylebox_override("hover", _pad(_bevel("field"), 2, 0, 2, 0))
+		b.add_theme_stylebox_override("pressed", _pad(_bevel("field"), 2, 0, 2, 0))
+		b.add_theme_stylebox_override("hover_pressed", _pad(_bevel("field"), 2, 0, 2, 0))
+		b.add_theme_font_override("font", bold)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.toggled.connect(func(on: bool) -> void:
+			b.text = "x" if on else " "
+			option_changed.emit(key, on))
+		_checks[key] = b
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		h.add_child(b)
+		h.add_child(_label(row[1], 12))
+		box.add_child(h)
+	box.add_child(_rule())
+	_quality2 = HBoxContainer.new()
+	_quality2.add_theme_constant_override("separation", 8)
+	box.add_child(_quality2)
+	box.add_child(_gap(2))
+	var ok := _button("OK")
+	ok.pressed.connect(show_options.bind(false))
+	box.add_child(_centered(ok))
+
+
+func _show_value(key: String, x: float) -> void:
+	var l := (_sliders[key] as HSlider).get_meta("shown") as Label
+	l.text = "%d%%" % roundi(x * 100.0) if key != "fov" else "%d\u00b0" % roundi(x)
+
+
+func set_options(o: Dictionary) -> void:
+	for k in _sliders:
+		(_sliders[k] as HSlider).set_value_no_signal(o[k])
+		_show_value(k, o[k])
+	for k in _checks:
+		(_checks[k] as Button).set_pressed_no_signal(o[k])
+		(_checks[k] as Button).text = "x" if o[k] else " "
+
+
+func show_options(on: bool) -> void:
+	_options.visible = on
+	if on: (_sliders.volume as HSlider).grab_focus()
+
+
+func options_open() -> bool:
+	return _options.visible
 
 
 # ------------------------------------------------------------------------------------- the test form
@@ -644,6 +810,9 @@ func form(title: String, text: String, buttons: Array, columns: int, focus: bool
 			b.icon = buttons[i][1]
 			b.expand_icon = false
 			b.custom_minimum_size = Vector2(56, 60)
+			if buttons[i].size() > 2:                         # a photograph, at the size asked for
+				b.expand_icon = true
+				b.custom_minimum_size = buttons[i][2]
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.add_theme_stylebox_override("normal", _pad(_bevel("raised"), 4, 4, 4, 4))
 			b.add_theme_stylebox_override("hover", _pad(_bevel("raised"), 4, 4, 4, 4))
@@ -694,6 +863,11 @@ func form_hide() -> void:
 
 ## The row of links that sets how hard the graphics card is worked.
 func show_quality(now: String) -> void:
+	for row in [_quality, _quality2]:
+		_fill_quality(row, now)
+
+
+func _fill_quality(_quality: HBoxContainer, now: String) -> void:
 	for c in _quality.get_children():
 		c.queue_free()
 	_quality.add_child(_label("Picture quality:", 11, Color("444444")))
@@ -720,11 +894,19 @@ func set_progress(f: float) -> void:
 	_bar.queue_redraw()
 
 
-func set_ready() -> void:
+## `kept`: where a dream was left ("" if none was).
+func set_ready(kept := "") -> void:
 	set_progress(1.0)
 	_enter.disabled = false
 	_enter.text = "Fall asleep"
-	_enter.grab_focus()
+	if kept == "":
+		_enter.grab_focus()
+		return
+	_enter.text = "Start over"
+	_cont.visible = true
+	_cont.text = "Continue"
+	_cont.grab_focus()
+	set_tag("Welcome back, shopper. You were here: %s." % kept)
 
 
 func set_tag(text: String) -> void:
@@ -739,8 +921,13 @@ func show_pause(on: bool) -> void:
 	_pause.visible = on
 
 
-func show_end(on: bool, stat := "") -> void:
+func show_end(on: bool, how := "fail", stat := "") -> void:
 	if on:
+		var e: Array = ENDS.get(how, ENDS.fail)
+		_endtitle.text = e[0]
+		_endline.text = e[1]
+		_again.text = e[2]
+		if _endicon != null: _endicon.texture = load("res://assets/art/ui_icon_%s.png" % e[3])
 		_endstat.text = stat
 	_fade_layer(_end, on, 0.6)
 
@@ -765,6 +952,12 @@ func voice(text: String) -> void:
 	if text != "":
 		_voice.text = text
 	create_tween().tween_property(_voice, "modulate:a", 1.0 if text != "" else 0.0, 0.2)
+
+
+func cue(text: String) -> void:
+	if text != "":
+		_cue.text = "[ %s ]" % text
+	_cue.modulate.a = 1.0 if text != "" else 0.0
 
 
 func prompt(text: String) -> void:

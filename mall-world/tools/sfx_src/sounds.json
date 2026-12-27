@@ -1,27 +1,194 @@
 {
- "bed_indoor": {"kind": "sfx", "seconds": 22, "loop": true, "prompt": "Room tone inside a huge, nearly empty indoor shopping mall atrium: soft air handling, faint distant echoing footsteps and a far-off indistinct murmur of a few people, very reverberant, calm and steady. No music, no speech, no announcements."},
- "bed_ocean": {"kind": "sfx", "seconds": 22, "loop": true, "prompt": "Calm ocean waves rolling slowly onto a wide sandy beach, steady and continuous, light breeze. No birds, no people, no music."},
- "bed_arcade": {"kind": "sfx", "seconds": 22, "loop": true, "prompt": "A seaside amusement arcade and fairground heard from far away across a beach: muffled electronic bleeps, coin machines and a distant carousel organ, hazy and washed out by wind. No speech."},
- "bed_party": {"kind": "sfx", "seconds": 20, "loop": true, "prompt": "A party heard through the ceiling from the floor above: muffled bass thump, indistinct laughing voices and footsteps overhead, heavily muffled, steady."},
- "muzak": {"kind": "music", "seconds": 64, "prompt": "1980s shopping mall background music: slow instrumental easy-listening bossa nova with electric piano, soft strings, vibraphone and brushed drums. Mellow, pleasant, slightly wistful, steady tempo throughout with no intro or ending, like a worn tape played over ceiling speakers."},
- "steps_tile": {"kind": "sfx", "seconds": 8, "cut": 5, "prompt": "Slow, evenly spaced footsteps of one person in hard-soled shoes on a polished marble floor in a large quiet hall. Eight separate single steps with silence between them, close and clear. Nothing else."},
- "steps_sand": {"kind": "sfx", "seconds": 8, "cut": 4, "prompt": "Slow, evenly spaced footsteps of one person walking on dry beach sand. Eight separate single steps with silence between them, close and clear. No waves, nothing else."},
- "steps_carpet": {"kind": "sfx", "seconds": 8, "cut": 4, "prompt": "Slow, evenly spaced soft footsteps of a child in sneakers on thin office carpet in a silent room. Eight separate single steps with silence between them, close. Nothing else."},
- "thud": {"kind": "sfx", "seconds": 2, "prompt": "A single heavy dull mechanical thud, a lift car coming to a stop: low, short, no ringing."},
- "lift_ding": {"kind": "sfx", "seconds": 3, "prompt": "A single soft elevator arrival chime, one mellow ding from an old department store lift, with a short natural decay."},
- "pa_chime": {"kind": "sfx", "seconds": 4, "prompt": "A public address announcement chime in an airport or hospital: three soft descending electronic tones, slightly echoing down a long corridor."},
- "tram_bell": {"kind": "sfx", "seconds": 3, "prompt": "An old streetcar trolley bell rung twice, bright brass clang-clang, outdoors."},
- "pa_click": {"kind": "sfx", "seconds": 2, "prompt": "An old school public address ceiling loudspeaker switching on: a sharp click, a pop and a short burst of static hiss."},
- "knock": {"kind": "sfx", "seconds": 2, "prompt": "Two firm knocks from inside on a hollow metal bathroom stall door, close, in a tiled room."},
- "murmur": {"kind": "sfx", "seconds": 8, "cut": 4, "piece": 1.3, "prompt": "Three or four adults murmuring quietly and indistinctly to each other in a room, low and private, no clear words, continuous."},
- "applause": {"kind": "sfx", "seconds": 5, "prompt": "A small cinema audience applauding warmly, indoor, about forty people, steady then fading."},
- "applause_few": {"kind": "sfx", "seconds": 4, "prompt": "A handful of people clapping politely and slowly in a quiet room, sparse, fading out."},
- "door_office": {"kind": "sfx", "seconds": 3, "prompt": "A heavy wooden office door closing in a small quiet room with a solid latch click."},
- "chair": {"kind": "sfx", "seconds": 2, "prompt": "A child sitting down on a metal and plastic school chair: a short scrape of chair legs on carpet and a small creak."},
- "cup": {"kind": "sfx", "seconds": 2, "prompt": "A paper cup of liquid being set down on a steel desk: one small soft tap, close, quiet room."},
- "gulp": {"kind": "sfx", "seconds": 3, "prompt": "Someone drinking three gulps from a paper cup, close, then a small satisfied breath out. Quiet room."},
- "phones": {"kind": "sfx", "seconds": 2, "prompt": "Putting on a large pair of vintage plastic headphones: plastic creak and the soft rustle of ear cushions, close."},
- "tape": {"kind": "sfx", "seconds": 2, "prompt": "Pressing the chunky play key of a 1980s portable cassette recorder: a loud mechanical clunk followed by faint motor whirr and tape hiss."},
- "card": {"kind": "sfx", "seconds": 2, "prompt": "A single stiff cardboard card being turned over and laid flat on a desk, close, quiet room."},
- "pencil": {"kind": "sfx", "seconds": 3, "prompt": "A pencil writing a short note on paper on a clipboard, a few quick strokes, close, quiet room."}
+ "bed_indoor": {
+  "kind": "sfx",
+  "seconds": 22,
+  "loop": true,
+  "prompt": "Room tone inside a huge, nearly empty indoor shopping mall atrium: soft air handling, faint distant echoing footsteps and a far-off indistinct murmur of a few people, very reverberant, calm and steady. No music, no speech, no announcements."
+ },
+ "bed_ocean": {
+  "kind": "sfx",
+  "seconds": 22,
+  "loop": true,
+  "prompt": "Calm ocean waves rolling slowly onto a wide sandy beach, steady and continuous, light breeze. No birds, no people, no music."
+ },
+ "bed_arcade": {
+  "kind": "sfx",
+  "seconds": 22,
+  "loop": true,
+  "prompt": "A seaside amusement arcade and fairground heard from far away across a beach: muffled electronic bleeps, coin machines and a distant carousel organ, hazy and washed out by wind. No speech."
+ },
+ "bed_party": {
+  "kind": "sfx",
+  "seconds": 20,
+  "loop": true,
+  "prompt": "A party heard through the ceiling from the floor above: muffled bass thump, indistinct laughing voices and footsteps overhead, heavily muffled, steady."
+ },
+ "muzak": {
+  "kind": "music",
+  "seconds": 64,
+  "prompt": "1980s shopping mall background music: slow instrumental easy-listening bossa nova with electric piano, soft strings, vibraphone and brushed drums. Mellow, pleasant, slightly wistful, steady tempo throughout with no intro or ending, like a worn tape played over ceiling speakers."
+ },
+ "steps_tile": {
+  "kind": "sfx",
+  "seconds": 8,
+  "cut": 5,
+  "prompt": "Slow, evenly spaced footsteps of one person in hard-soled shoes on a polished marble floor in a large quiet hall. Eight separate single steps with silence between them, close and clear. Nothing else."
+ },
+ "steps_sand": {
+  "kind": "sfx",
+  "seconds": 8,
+  "cut": 4,
+  "prompt": "Slow, evenly spaced footsteps of one person walking on dry beach sand. Eight separate single steps with silence between them, close and clear. No waves, nothing else."
+ },
+ "steps_carpet": {
+  "kind": "sfx",
+  "seconds": 8,
+  "cut": 4,
+  "prompt": "Slow, evenly spaced soft footsteps of a child in sneakers on thin office carpet in a silent room. Eight separate single steps with silence between them, close. Nothing else."
+ },
+ "thud": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "A single heavy dull mechanical thud, a lift car coming to a stop: low, short, no ringing."
+ },
+ "lift_ding": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A single soft elevator arrival chime, one mellow ding from an old department store lift, with a short natural decay."
+ },
+ "pa_chime": {
+  "kind": "sfx",
+  "seconds": 4,
+  "prompt": "A public address announcement chime in an airport or hospital: three soft descending electronic tones, slightly echoing down a long corridor."
+ },
+ "tram_bell": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "An old streetcar trolley bell rung twice, bright brass clang-clang, outdoors."
+ },
+ "pa_click": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "An old school public address ceiling loudspeaker switching on: a sharp click, a pop and a short burst of static hiss."
+ },
+ "knock": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "Two firm knocks from inside on a hollow metal bathroom stall door, close, in a tiled room."
+ },
+ "murmur": {
+  "kind": "sfx",
+  "seconds": 8,
+  "cut": 4,
+  "piece": 1.3,
+  "prompt": "Three or four adults murmuring quietly and indistinctly to each other in a room, low and private, no clear words, continuous."
+ },
+ "applause": {
+  "kind": "sfx",
+  "seconds": 5,
+  "prompt": "A small cinema audience applauding warmly, indoor, about forty people, steady then fading."
+ },
+ "applause_few": {
+  "kind": "sfx",
+  "seconds": 4,
+  "prompt": "A handful of people clapping politely and slowly in a quiet room, sparse, fading out."
+ },
+ "door_office": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A heavy wooden office door closing in a small quiet room with a solid latch click."
+ },
+ "chair": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "A child sitting down on a metal and plastic school chair: a short scrape of chair legs on carpet and a small creak."
+ },
+ "cup": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "A paper cup of liquid being set down on a steel desk: one small soft tap, close, quiet room."
+ },
+ "gulp": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "Someone drinking three gulps from a paper cup, close, then a small satisfied breath out. Quiet room."
+ },
+ "phones": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "Putting on a large pair of vintage plastic headphones: plastic creak and the soft rustle of ear cushions, close."
+ },
+ "tape": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "Pressing the chunky play key of a 1980s portable cassette recorder: a loud mechanical clunk followed by faint motor whirr and tape hiss."
+ },
+ "card": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "A single stiff cardboard card being turned over and laid flat on a desk, close, quiet room."
+ },
+ "pencil": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A pencil writing a short note on paper on a clipboard, a few quick strokes, close, quiet room."
+ },
+ "flush": {
+  "kind": "sfx",
+  "seconds": 6,
+  "prompt": "An old, blocked public toilet flushed: a violent roaring flush, water churning and rising, choking gurgles as it backs up and spills over onto the tiled floor. Close, wet, echoing in a tiled restroom. No voices, no music."
+ },
+ "gurgle": {
+  "kind": "sfx",
+  "seconds": 4,
+  "prompt": "A blocked toilet drain belching and gurgling: thick bubbles rising through sludge, wet glugs, disgusting, in an echoing tiled restroom. No voices, no music."
+ },
+ "flies": {
+  "kind": "sfx",
+  "seconds": 10,
+  "loop": true,
+  "prompt": "A small swarm of houseflies buzzing close around, constant droning buzz with single flies passing near the ear. No other sounds."
+ },
+ "drips": {
+  "kind": "sfx",
+  "seconds": 16,
+  "loop": true,
+  "prompt": "A derelict tiled public restroom: slow irregular water drips into puddles, a faint trickle in old pipes, a cistern that never stops filling, long echo. No voices, no music."
+ },
+ "steps_wet": {
+  "kind": "sfx",
+  "seconds": 8,
+  "cut": 4,
+  "prompt": "Slow, evenly spaced footsteps of one person in rubber-soled shoes squelching through a shallow layer of dirty water on tiles, each step a separate wet slap. Close, dry recording. Nothing else."
+ },
+ "stall_rattle": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "Someone pulls at a locked metal restroom stall door: a quick hollow sheet-metal rattle, twice, latch clicking. Tiled echo. No voices."
+ },
+ "stall_burst": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A metal restroom stall door creaks open and a wave of thick sludge slops out onto the wet floor with a heavy splat. No voices, no music."
+ },
+ "lights_out": {
+  "kind": "sfx",
+  "seconds": 2,
+  "prompt": "A heavy electrical breaker thrown in a big empty building: one deep clunk with a long echo, and the hum of fluorescent lights dying away. Nothing else."
+ },
+ "ticket": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A 1980s airport ticket machine prints a boarding pass: dot-matrix printer chatter for one second, a motor feeds the card out, a clean mechanical clunk. No voices."
+ },
+ "flipboard": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "A large split-flap airport departure board changing: hundreds of plastic flaps clattering in a wave, then settling to silence. No voices, no announcements."
+ },
+ "scrape": {
+  "kind": "sfx",
+  "seconds": 3,
+  "prompt": "Many people shuffling one step at the same moment in a dark, empty, echoing shopping mall, then complete silence. No voices."
+ }
 }

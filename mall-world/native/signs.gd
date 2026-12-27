@@ -73,9 +73,13 @@ func build() -> void:
 	sheet.size = Vector2(768, 512)
 	vp.add_child(sheet)
 	add_child(vp)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	var img := vp.get_texture().get_image()
+	var img: Image = null
+	if DisplayServer.get_name() != "headless":          # (a test run without a window draws nothing, and would wait for ever)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		img = vp.get_texture().get_image()
+	if img == null:
+		img = Image.create(768, 512, false, Image.FORMAT_R8)
 	img.convert(Image.FORMAT_R8)
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)

@@ -19,6 +19,8 @@ const BEDS := {
 	"lift": ["lift_hum", 0.8, "Dream"],
 	"clock": ["clock_tick", 0.6, "Dream"],
 	"radio": ["radio_easy", 0.5, "PA"],
+	"drips": ["sfx_drips", 1.0, "Dream"],
+	"flies": ["sfx_flies", 1.0, "Dream"],
 }
 const TC := { "lift": 0.3 }
 
@@ -26,7 +28,8 @@ var table := {}
 var streams := {}
 var beds := {}                 # fader -> AudioStreamPlayer
 var level := {}                # fader -> where it is now
-var target := { "ocean": 0.0, "indoor": 1.0, "arcade": 0.0, "tones": 0.22, "hum": 0.0, "air": 0.0, "lift": 0.0, "radio": 0.0, "clock": 0.0, "party": 0.0, "muzak": 0.5 }
+var target := { "ocean": 0.0, "indoor": 1.0, "arcade": 0.0, "tones": 0.22, "hum": 0.0, "air": 0.0, "lift": 0.0, "radio": 0.0, "clock": 0.0, "party": 0.0, "muzak": 0.5, "drips": 0.0, "flies": 0.0 }
+var volume := 1.0              # the player's own setting
 var master := 0.0
 var master_target := 0.0
 var master_tc := 1.0
@@ -36,6 +39,8 @@ var _bus := -1
 var _room := -1
 var _reverb: AudioEffectReverb
 var _tone: AudioStreamPlayer
+var _ping: Array[AudioStreamPlayer] = []      # one for each ear
+var _pings := {}
 
 
 func _ready() -> void:
@@ -140,7 +145,7 @@ func _process(dt: float) -> void:
 	if not started:
 		return
 	master += (master_target - master) * (1.0 - exp(-dt / master_tc))
-	AudioServer.set_bus_volume_db(_bus, linear_to_db(maxf(master, 0.00001)))
+	AudioServer.set_bus_volume_db(_bus, linear_to_db(maxf(master * volume, 0.00001)))
 	for k in beds:
 		var tc: float = TC.get(k, 0.8)
 		level[k] += (target.get(k, 0.0) - level[k]) * (1.0 - exp(-dt / tc))
@@ -191,6 +196,8 @@ func play(sname: String, vol := 0.5, rate := 1.0, delay := 0.0) -> bool:
 func step(surface: String) -> void:
 	if surface == "sand":
 		play("synth_step_sand_%d" % (randi() % 4), 1.0, randf_range(0.9, 1.1))
+	elif surface == "wet":
+		play("sfx_step_wet_%d" % (randi() % 4), 1.0, randf_range(0.88, 1.08))
 	elif surface == "carpet" and play("sfx_step_carpet_%d" % (randi() % 4), 1.0, randf_range(0.94, 1.06)):
 		pass
 	else:
@@ -203,6 +210,29 @@ func tone(hz: float, pan: float, vol: float) -> void:
 		_tone = AudioStreamPlayer.new()
 		_tone.bus = "Dream"                      # dry: it is inside the headphones
 		add_child(_tone)
+	_tone.stream = _beeps(hz, pan, vol)
+	_tone.play()
+
+
+## The same two beeps, out in the dream: from the left (-1) through the middle to the right (+1).
+func ping(hz: float, pan: float, vol: float) -> void:
+	if _ping.is_empty():
+		for i in 2:
+			var p := AudioStreamPlayer.new()
+			p.bus = "Room"
+			add_child(p)
+			_ping.append(p)
+	var key := int(hz)
+	if not _pings.has(key):
+		_pings[key] = [_beeps(hz, -1.0, 0.5), _beeps(hz, 1.0, 0.5)]
+	for i in 2:
+		var side := pan if i == 1 else -pan
+		_ping[i].stream = _pings[key][i]
+		_ping[i].volume_db = linear_to_db(maxf(vol * 2.0 * sqrt(clampf((1.0 + side) * 0.5, 0.0, 1.0)), 0.00001))
+		_ping[i].play()
+
+
+func _beeps(hz: float, pan: float, vol: float) -> AudioStreamWAV:
 	var rate := 22050
 	var n := int(0.85 * rate)
 	var bytes := PackedByteArray()
@@ -218,8 +248,7 @@ func tone(hz: float, pan: float, vol: float) -> void:
 	w.stereo = true
 	w.mix_rate = rate
 	w.data = bytes
-	_tone.stream = w
-	_tone.play()
+	return w
 
 
 func thud() -> void:

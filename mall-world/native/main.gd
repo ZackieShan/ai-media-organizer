@@ -23,6 +23,10 @@ const QUALITY := {
 		"ssil": -1, "ssr": false, "ssr_half": true, "fog": 0, "sss": RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED, "taa": false, "mirror": 0.5 },
 }
 const SETTINGS := "user://mall_world.cfg"
+const SAVE := "user://mall_world_save.json"
+## The places the dream can be picked up from again (the lift is only on the way to one).
+const SAVED := ["mall", "hall", "upper", "bath", "hosp", "beach", "school", "office"]
+const ENDINGS := 4
 
 class Player:
 	var x := 0.0
@@ -52,8 +56,16 @@ var stages: Stages
 var mirror: Mirror
 var signs: Signs
 var cam: Camera3D
+var bot                             # plays the game by itself (test runs: --bot=pass|fail|refuse|watch)
 var args := {}
 var quality := "ultra"
+## What the player has set (the Options window): how loud, how fast the mouse turns you, how wide you see, up for down,
+## and whether sounds that point the way are also written down.
+var opts := { "volume": 1.0, "mouse": 1.0, "fov": 72.0, "invert": false, "cues": true }
+## Which time through the dream this is, how the last one ended ("", "fail", "pass", "refuse", "watch"), and all the ways it has.
+var dream := 1
+var last := ""
+var endings := {}
 
 # state
 var mode := "load"                 # load | title | play | end
@@ -79,6 +91,7 @@ var _look := Vector2.ZERO
 var _msg_queue: Array = []
 var _msg_until := 0.0
 var _msg_gap := 0.0
+var _cue_until := 0.0
 var _voice_until := 0.0
 var _prompt_text := ""
 var _prompt_action := Callable()
@@ -105,6 +118,8 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		quality = cfg.get_value("picture", "quality", quality)
+		for k in opts:
+			opts[k] = cfg.get_value("play", k, opts[k])
 	quality = args.get("quality", "low" if args.has("lite") else quality)      # test runs without a graphics card ask for little
 	if not QUALITY.has(quality):
 		quality = "ultra"
@@ -120,10 +135,15 @@ func _ready() -> void:
 	ui.use_pressed.connect(do_use)
 	ui.quality_picked.connect(func(q: String) -> void:
 		set_quality(q)
-		var c := ConfigFile.new()
-		c.set_value("picture", "quality", q)
-		c.save(SETTINGS))
+		save_options())
+	ui.option_changed.connect(func(key: String, value: Variant) -> void:
+		opts[key] = value
+		apply_options()
+		save_options())
+	ui.continue_pressed.connect(resume_dream)
+	ui.restart_pressed.connect(restart_place)
 	ui.show_quality(quality)
+	ui.set_options(opts)
 
 	world = World.new()
 	world.name = "World"
@@ -160,13 +180,19 @@ func _ready() -> void:
 	folk.populate()
 	stages = Stages.new(self)
 	stages.init()
+	apply_options()
 	_show_stage_zones(stages.defs.mall)
 	set_grade(stages.defs.mall.grade, true)
 	_apply_stage_sky(stages.defs.mall)
 	fade(0.0, Color.BLACK, 2200)
-	ui.set_ready()
+	var kept := _read_save()
+	ui.set_ready("" if kept.is_empty() else ("Dream %d - %s" % [int(kept.get("dream", 1)), ui.PLACES.get(kept.get("stage", ""), "the mall")]))
 	mode = "title"
-	if args.has("auto") or args.has("stage"):
+	if args.has("bot"):
+		bot = load("res://native/bot.gd").new(self, String(args.bot))
+		if args.has("continue"): resume_dream()
+		else: begin()
+	elif args.has("auto") or args.has("stage"):
 		begin()
 	if args.has("shot"):
 		_run_shots()
@@ -199,9 +225,94 @@ func set_quality(level: String) -> void:
 		e.volumetric_fog_enabled = q.fog > 0 and not lite.has("nofog")
 
 
+# ----------------------------------------------------------------------------------------- options
+func apply_options() -> void:
+	audio.volume = opts.volume
+	cam.fov = opts.fov
+
+
+func save_options() -> void:
+	if testing():
+		return
+	var c := ConfigFile.new()
+	c.set_value("picture", "quality", quality)
+	for k in opts:
+		c.set_value("play", k, opts[k])
+	c.save(SETTINGS)
+
+
+## A run made to test something: it leaves the player's own files alone.
+func testing() -> bool:
+	return not args.has("save") and (args.has("shot") or args.has("auto") or args.has("stage") or args.has("bot") or args.has("lite"))
+
+
+# -------------------------------------------------------------------------------------- saving the dream
+func save_dream(at: String) -> void:
+	if testing():
+		return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({ "v": 1, "stage": at, "dream": dream, "last": last, "endings": endings.keys(), "seen": seen.keys(),
+		"deck": stages.clues.deck, "pattern": stages.clues.pattern, "found": stages.clues.found.keys(), "asleep": _asleep(),
+		"memories": [] if at == "mall" else stages.keep_memories() }))
+
+
+func _read_save() -> Dictionary:
+	if testing() or not FileAccess.file_exists(SAVE):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	return d if d is Dictionary and d.has("stage") and d.has("deck") and (d.deck as Array).size() == 7 else {}
+
+
+## "Continue": back into the dream where it was left.
+func resume_dream() -> void:
+	var d := _read_save()
+	if mode != "title" or d.is_empty():
+		return
+	dream = int(d.get("dream", 1))
+	last = String(d.get("last", ""))
+	for e in d.get("endings", []): endings[e] = true
+	for k in d.get("seen", []): seen[k] = true
+	var c = stages.clues
+	c.deck = (d.deck as Array).map(func(v) -> int: return int(v))
+	c.pattern = (d.pattern as Array).map(func(v) -> int: return int(v))
+	for k in d.get("found", []): c.found[k if k is String else int(k)] = true
+	c.redraw()
+	stages.recall(d.get("memories", []))
+	_before = float(d.get("asleep", 0.0))
+	begin(String(d.stage))
+
+
+var _before := 0.0                  # seconds asleep before this sitting
+
+func _asleep() -> float:
+	return _before + ((Time.get_ticks_msec() - started_at) / 1000.0 if started_at > 0.0 else 0.0)
+
+
+## From the pause box: this place again, from its start.
+func restart_place() -> void:
+	if mode != "play":
+		return
+	set_paused(false)
+	clear_messages()
+	fade(1.0, Color.BLACK, 0)
+	go_stage("mall" if stage_name == "ride" else stage_name, { "instant": true, "again": true })
+	sync()
+	fade(0.0, Color.BLACK, 1200)
+
+
 # ----------------------------------------------------------------------------------------- messages
+## A caption. One that has waited too long to be about what is happening is never shown.
 func say(text: String, hold := 4.4) -> void:
-	_msg_queue.append([text, hold])
+	_msg_queue.append([text, hold, time])
+
+
+## A sound that points the way, written down as well (Options: "Write sounds down").
+func cue(text: String) -> void:
+	if opts.cues:
+		ui.cue(text)
+		_cue_until = time + 1.6
 
 
 func say_once(key: String, text: String, hold := 4.4) -> bool:
@@ -222,11 +333,15 @@ func _update_messages(t: float) -> void:
 	if _msg_until > 0.0 and t > _msg_until:
 		ui.caption("")
 		_msg_until = 0.0
-		_msg_gap = t + 0.8
+		_msg_gap = t + 0.5
 	if _msg_until == 0.0 and t > _msg_gap and not _msg_queue.is_empty():
 		var m: Array = _msg_queue.pop_front()
-		ui.caption(m[0])
-		_msg_until = t + m[1]
+		if t - m[2] < 7.0:
+			ui.caption(m[0])
+			_msg_until = t + m[1]
+	if _cue_until > 0.0 and t > _cue_until:
+		ui.cue("")
+		_cue_until = 0.0
 	if _voice_until > 0.0 and t > _voice_until:
 		ui.voice("")
 		_voice_until = 0.0
@@ -398,7 +513,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		match ev.physical_keycode:
 			KEY_ESCAPE:
-				if mode == "play":
+				if ui.options_open():
+					ui.show_options(false)
+				elif mode == "play":
 					set_paused(not paused)
 			KEY_E, KEY_ENTER, KEY_KP_ENTER:
 				if mode == "play" and not paused:
@@ -419,6 +536,7 @@ func set_paused(on: bool) -> void:
 	if mode != "play":
 		return
 	paused = on
+	ui.show_options(false)
 	ui.show_pause(on)
 	get_tree().paused = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or free_mouse else Input.MOUSE_MODE_CAPTURED
@@ -447,14 +565,15 @@ func _read_input(dt: float) -> void:
 	forward_held = mz < -0.3
 	want_run = Input.is_physical_key_pressed(KEY_SHIFT) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4 or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
 	if not lock_look:
-		var sens := 0.0022
+		var sens: float = 0.0022 * opts.mouse
+		var up := -1.0 if opts.invert else 1.0
 		player.yaw -= _look.x * sens
-		player.pitch -= _look.y * sens
+		player.pitch -= _look.y * sens * up
 		var turn: float = maxf(k.call(KEY_LEFT), k.call(KEY_Q)) - k.call(KEY_RIGHT)
 		var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 		var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
 		if absf(rx) > 0.15: turn -= rx * 1.3
-		if absf(ry) > 0.15: player.pitch -= ry * 1.7 * dt
+		if absf(ry) > 0.15: player.pitch -= ry * 1.7 * dt * up
 		player.yaw += turn * 1.9 * dt
 		player.pitch = clampf(player.pitch, -1.35, 1.35)
 	_look = Vector2.ZERO
@@ -503,10 +622,12 @@ func sync(t := -1.0) -> void:
 
 
 # ------------------------------------------------------------------------------------------- stages
-func go_stage(sname: String, opts := {}) -> void:
+func go_stage(sname: String, o := {}) -> void:
 	if not stage.is_empty() and stage.has("exit"):
 		stage.exit.call()
 	prompt("")
+	_msg_queue.clear()                  # what was still waiting to be said was about the last place
+	_msg_until = minf(_msg_until, time + 1.0)
 	dyn_colliders.clear()
 	lock_move = false
 	lock_look = false
@@ -521,11 +642,14 @@ func go_stage(sname: String, opts := {}) -> void:
 	_show_stage_zones(stage)
 	_apply_stage_sky(stage)
 	if stage.has("grade"):
-		set_grade(stage.grade, opts.get("instant", false))
+		set_grade(stage.grade, o.get("instant", false))
 	player.y = stage.get("floor_y", 0.0)
 	player.surface = stage.get("surface", "tile")
 	if stage.has("enter"):
-		stage.enter.call(opts)
+		stage.enter.call(o)
+	stages.entered(sname)
+	if sname in SAVED and mode == "play" and not o.has("again") and not o.has("wake"):
+		save_dream(sname)
 
 
 func _show_stage_zones(st: Dictionary) -> void:
@@ -546,9 +670,15 @@ func _apply_stage_sky(st: Dictionary) -> void:
 	set_grade({ "haze": st.get("haze", 1.0) })
 
 
-func begin() -> void:
+func begin(from := "") -> void:
 	if mode != "title":
 		return
+	if from == "":                      # from the start (a dream left part way is let go)
+		dream = 1
+		last = ""
+		for e in _read_save().get("endings", []): endings[e] = true
+		if args.has("dream"): dream = int(args.dream)
+		if args.has("last"): last = String(args.last)
 	audio.start()
 	ui.show_title(false)
 	fade(1.0, Color.BLACK, 0)
@@ -556,7 +686,7 @@ func begin() -> void:
 	started_at = Time.get_ticks_msec()
 	if not args.has("shot"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	var first: String = args.get("stage", "mall")
+	var first: String = args.get("stage", from if from != "" else "mall")
 	var o := { "instant": true }
 	for k in args:
 		if String(k).begins_with("o."):
@@ -572,6 +702,7 @@ func dream_again() -> void:
 	seen.clear()
 	stages.reset()
 	mode = "play"
+	_before = 0.0
 	started_at = Time.get_ticks_msec()
 	audio.start()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -579,13 +710,26 @@ func dream_again() -> void:
 	fade(0.0, Color.BLACK, 2600)
 
 
-func end_dream() -> void:
+## However it ended, there is another one after it, and it knows how this one went.
+func end_dream(how := "fail") -> void:
 	if mode != "play":
 		return
 	mode = "end"
-	var mins := maxi(1, roundi((Time.get_ticks_msec() - started_at) / 60000.0))
-	var marks: String = stages.tests.result_line()
-	ui.show_end(true, "%d minute%s asleep%s" % [mins, "" if mins == 1 else "s", "" if marks == "" else " · " + marks])
+	var mins := maxi(1, roundi(_asleep() / 60.0))
+	var marks: String = stages.tests.result_line() if how != "refuse" and how != "watch" else ""
+	if bot != null: bot.finish(how)
+	last = how
+	endings[how] = true
+	print("the dream ended: ", how, "  ", marks)
+	dream += 1
+	stages.clues.deal()
+	var was := seen
+	seen = {}
+	_before = 0.0
+	started_at = Time.get_ticks_msec()
+	save_dream("mall")
+	seen = was
+	ui.show_end(true, how, "%d minute%s asleep%s\nEndings: %d of %d" % [mins, "" if mins == 1 else "s", "" if marks == "" else " · " + marks, endings.size(), ENDINGS])
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	audio.fade_out()
 
@@ -599,14 +743,17 @@ func _process(delta: float) -> void:
 	var t := time
 	RenderingServer.global_shader_parameter_set("dream_time", t)
 	_update_messages(t)
+	if bot != null and mode == "play":
+		bot.tick(dt)
 	if mode == "play" and not stage.is_empty():
 		var moved := _update_player(dt, t)
 		dyn_colliders.clear()
 		folk.update(dt, t, true)
 		if stage.has("update"):
 			stage.update.call(dt, t, moved)
+		stages.clues.update(dt)
 		if moved > 0.01 and t > _mem_at and _fade_v < 0.2:
-			_mem_at = t + 7.0
+			_mem_at = t + 1.0
 			stages.remember()
 	else:
 		folk.update(dt, t, false)
@@ -687,9 +834,11 @@ func _run_shots() -> void:
 			else:
 				_test_card(st.card)
 		match st.get("ui", ""):
+			"options": ui.show_options(true)
+			"options_off": ui.show_options(false)
 			"pause": set_paused(true)
 			"resume": set_paused(false)
-			"end": end_dream()
+			"end": end_dream(st.get("how", "fail"))
 			"again": dream_again()
 		var go: String = st.get("go", "")
 		if go != "":

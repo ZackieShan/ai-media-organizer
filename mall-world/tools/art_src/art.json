@@ -103,5 +103,45 @@
   "aspect": "SQUARE_1K",
   "quality": "MEDIUM",
   "prompt": "One single desktop icon in the pixel-art style of a mid-1990s computer operating system: chunky pixels, a limited 16-colour palette, a hard one-pixel black outline, simple flat shading, drawn large and centred on a perfectly flat solid magenta background with nothing else in the picture, no shadow on the ground. The icon shows a yellow pencil lying across a sheet of paper that has rows of small empty answer circles. Absolutely no text, no letters, no numbers, no logos, no watermark anywhere in the image."
+ },
+ "grime_drips": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: long vertical streaks of rust and dirty brown water that have run down a wall from the top edge, thick at the top and thinning into separate drips, dark brown and orange, dried and layered. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_mould": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: a colony of black and dark green mould growing on a damp wall, dense in the middle with speckled fuzzy edges and scattered satellite spots. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_splat": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: a large splatter of dirty brown sludge thrown against a wall, thick wet clots in the middle, radiating spots and runs. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_ring": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture seen from directly above: dried overlapping puddle stains on a floor, yellow-brown with dark crusted edges, like old urine and rust water rings. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_hands": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: several smeared dirty brown handprints dragged downwards along a wall, fingers leaving long streaks. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_scratch": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: dozens of tally marks and deep scratches gouged into metal by fingernails, dark thin lines at slightly different angles, crowded, some crossed through. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_hair": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture seen from directly above: a wet matted clump of long dark hair on a floor with loose strands trailing away from it. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
+ },
+ "grime_smear": {
+  "aspect": "SQUARE_1K",
+  "quality": "MEDIUM",
+  "prompt": "Photographic decal texture: a wide, thick smear of brown filth wiped across a surface with a rag, streaky, uneven, with crumbs. Isolated on a completely flat pure white background, evenly lit from above, no shadow, no perspective, nothing else in the picture, no text, no letters, no logos."
  }
 }

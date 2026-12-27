@@ -188,5 +188,75 @@
   "gain": 0.07865,
   "loop": false,
   "seconds": 2.81
+ },
+ "sfx_flies": {
+  "gain": 0.97559,
+  "loop": true,
+  "seconds": 8.88
+ },
+ "sfx_drips": {
+  "gain": 0.49949,
+  "loop": true,
+  "seconds": 14.38
+ },
+ "sfx_step_wet_0": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 0.432
+ },
+ "sfx_step_wet_1": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 0.432
+ },
+ "sfx_step_wet_2": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 0.432
+ },
+ "sfx_step_wet_3": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 0.432
+ },
+ "sfx_flush": {
+  "gain": 0.47191,
+  "loop": false,
+  "seconds": 3.438
+ },
+ "sfx_gurgle": {
+  "gain": 0.26966,
+  "loop": false,
+  "seconds": 3.453
+ },
+ "sfx_stall_rattle": {
+  "gain": 0.26966,
+  "loop": false,
+  "seconds": 0.983
+ },
+ "sfx_stall_burst": {
+  "gain": 0.35955,
+  "loop": false,
+  "seconds": 2.485
+ },
+ "sfx_lights_out": {
+  "gain": 0.47191,
+  "loop": false,
+  "seconds": 1.178
+ },
+ "sfx_ticket": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 2.915
+ },
+ "sfx_flipboard": {
+  "gain": 0.17978,
+  "loop": false,
+  "seconds": 1.722
+ },
+ "sfx_scrape": {
+  "gain": 0.22472,
+  "loop": false,
+  "seconds": 3.0
  }
 }
