@@ -1999,7 +1999,8 @@ changes = Dictionary[StringName, Variant]({
 &"tree_spacing": 4.2,
 &"stream_bank_color": Color(0.78, 0.66, 0.5, 1),
 &"pool_distances": PackedFloat32Array(7.5, 15.0, 23.0, 31.0),
-&"sill_height": 0.06,
+&"sill_height": 0.045,
+&"sill_gap": 0.46,
 &"pool_depth": 0.09,
 &"rocks_per_metre": 6.5,
 &"rocks_midstream": 0.24,
@@ -2007,9 +2008,6 @@ changes = Dictionary[StringName, Variant]({
 &"bank_lumps": 0.12,
 &"branch_distance": 19.0,
 &"log_distances": PackedFloat32Array(11.5, 27.5),
-&"leaf_dam_distance": 34.5,
-&"leaf_dam_width": 1.1,
-&"leaf_dam_height": 0.08,
 &"frog_distances": PackedFloat32Array(9.0, 16.5, 29.0),
 &"stream_seed": 11,
 &"happening_chances": Dictionary[StringName, float]({
@@ -2023,12 +2021,12 @@ changes = Dictionary[StringName, Variant]({
 &"sun": 1.5
 })
 })
-without = Array[StringName]([&"Car", &"BurstMain", &"Hydrant", &"Hose", &"CurbPipe", &"Bricks", &"Can", &"Pothole", &"Gravel", &"Grate", &"DrivewayDip"])
+without = Array[StringName]([&"Car", &"BurstMain", &"Hydrant", &"Hose", &"CurbPipe", &"Bricks", &"Can", &"Pothole", &"Gravel", &"Grate", &"DrivewayDip", &"LeafDam"])
 
 [sub_resource type="Curve3D" id="Curve_wash"]
 bake_interval = 0.1
 _data = {
-"points": PackedVector3Array(0.7333, 0.11, 3.1667, -0.7333, -0.11, -3.1667, 0, 1.55, 0, -0.3167, 0.1083, 3.1667, 0.3167, -0.1083, -3.1667, -2.2, 1.22, -9.5, -0.1, 0.1067, 3.1667, 0.1, -0.1067, -3.1667, 1.9, 0.9, -19, 0.1167, 0.1033, 3.1667, -0.1167, -0.1033, -3.1667, -1.6, 0.58, -28.5, -0.2667, 0.0967, 3.0833, 0.2667, -0.0967, -3.0833, 1.2, 0.28, -38, 0.4, 0.0933, 3, -0.4, -0.0933, -3, 0, 0, -47),
+"points": PackedVector3Array(0.6667, 0.0967, 2.7667, -0.6667, -0.0967, -2.7667, 0, 1.35, 0, -0.3, 0.095, 2.75, 0.3, -0.095, -2.75, -2, 1.06, -8.3, -0.0833, 0.0933, 2.75, 0.0833, -0.0933, -2.75, 1.8, 0.78, -16.5, 0.1167, 0.09, 2.75, -0.1167, -0.09, -2.75, -1.5, 0.5, -24.8, -0.25, 0.0833, 2.7, 0.25, -0.0833, -2.7, 1.1, 0.24, -33, 0.3667, 0.08, 2.6667, -0.3667, -0.08, -2.6667, 0, 0, -41),
 "tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
 }
 point_count = 6
