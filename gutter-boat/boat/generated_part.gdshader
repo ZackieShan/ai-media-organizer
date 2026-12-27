@@ -8,6 +8,8 @@ render_mode cull_back;
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_metal : filter_linear_mipmap, repeat_enable;
+// Brings a dark picture up, so a small thing can be made out in dark water.
+uniform float gain = 1.0;
 uniform vec3 paint : source_color = vec3(1.0);
 // A printed band in a second colour, between two heights up the model, and
 // how far it swoops as it goes round. Zero height for none.
@@ -40,7 +42,7 @@ void fragment() {
 	float at = own.y + swoop * sin(atan(own.z, own.x));
 	float printed = smoothstep(band.x - 0.0003, band.x + 0.0003, at) * (1.0 - smoothstep(band.y - 0.0003, band.y + 0.0003, at));
 	color = mix(color, band_color, printed);
-	vec3 shade = seen.rgb * mix(vec3(1.0), color, pale);
+	vec3 shade = min(seen.rgb * gain, vec3(0.95)) * mix(vec3(1.0), color, pale);
 	float wet = soak * takes_water;
 	shade *= mix(1.0, 0.5, wet);
 	ALBEDO = mix(shade, tint, tint_amount);

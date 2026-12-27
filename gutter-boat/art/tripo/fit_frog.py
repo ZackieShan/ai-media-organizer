@@ -15,6 +15,7 @@ SCALE = 0.178  # the body comes out 8.5 cm long
 MIDDLE = 0.018
 JOINTS = {"L": [(-0.045, 0.095, 0.105), (-0.140, -0.012, 0.105), (-0.112, -0.190, 0.200), (-0.205, -0.400, 0.150)],
           "R": [(0.080, 0.095, 0.105), (0.170, -0.014, 0.105), (0.142, -0.190, 0.215), (0.240, -0.400, 0.150)]}
+ARMS = {"L": [(-0.072, 0.285, 0.015), (-0.190, 0.350, -0.220)], "R": [(0.108, 0.285, 0.015), (0.236, 0.350, -0.220)]}
 THICK = [0.040, 0.034, 0.034]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -46,11 +47,17 @@ for side, j in JOINTS.items():
     other = (p[:, 0] < MIDDLE) if side == "R" else (p[:, 0] > MIDDLE)
     for k, part in enumerate(("thigh", "shin", "foot")):
         bones[part + "_" + side] = far(j[k], j[k + 1]) / THICK[k] + other * 50.0
+for side, (a, b) in ARMS.items():
+    other = (p[:, 0] < MIDDLE) if side == "R" else (p[:, 0] > MIDDLE)
+    bones["arm_" + side] = far(a, b) / 0.045 + other * 50.0
 names = list(bones)
+arms = [i for i, n in enumerate(names) if n.startswith("arm")]
+legs = [i for i, n in enumerate(names) if i and i not in arms]
 d = np.stack([bones[n] for n in names], 1)
 w = np.exp(-(d - d.min(1, keepdims=True)) * 5.0)
 # Arms and head never go with the legs, nor toes with the body.
-w[p[:, 1] > 0.16, 1:] = 0.0
+w[np.ix_(p[:, 1] > 0.16, legs)] = 0.0
+w[np.ix_(p[:, 1] < 0.16, arms)] = 0.0
 w[p[:, 1] < -0.02, 0] = 0.0
 w /= w.sum(1, keepdims=True)
 
@@ -73,6 +80,8 @@ for side, j in JOINTS.items():
     for k, part in enumerate(("thigh", "shin", "foot")):
         up = bone(part + "_" + side, j[k], j[k + 1], up)
     tip = Vector(j[3]); bone("toe_" + side, tip, tip + Vector((0, -0.05, 0)), up)
+for side, (a, b) in ARMS.items():
+    bone("arm_" + side, a, b, body); bone("hand_" + side, b, Vector(b) + Vector((0, 0.05, 0)), arm.edit_bones["arm_" + side])
 bpy.ops.object.mode_set(mode="OBJECT")
 for i, n in enumerate(names):
     g = obj.vertex_groups.new(name=n)

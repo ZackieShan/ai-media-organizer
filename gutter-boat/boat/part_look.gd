@@ -740,7 +740,8 @@ static func _build_generated(root: Node3D, looks: Array[ShaderMaterial], kind: B
 	match prop:
 		&"part_twig_a", &"part_twig_b":
 			# The box is round the knots and the stub, and the stick itself is as thick as it says.
-			root.add_child(model(prop, size * Vector3(1.6, 1.6, 1.0), looks))
+			root.add_child(model(prop, size * Vector3(2.3, 2.1, 1.0), looks))
+			looks[-1].set_shader_parameter(&"gain", 1.7)
 		&"part_match":
 			root.add_child(model(prop, size * Vector3(1.6, 1.6, 1.04), looks))
 		&"part_cap", &"part_balloon":

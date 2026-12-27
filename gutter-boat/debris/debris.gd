@@ -139,9 +139,9 @@ func _build_twig(random: RandomNumberGenerator) -> void:
 	var color: Color = TWIG_COLORS[variety % TWIG_COLORS.size()]
 	if Props.has_generated(&"part_twig_a"):
 		var stick: StringName = &"part_twig_a" if variety % 2 == 0 else &"part_twig_b"
-		_add_model(stick, Vector3(radius * 3.2, radius * 3.2, length), Transform3D.IDENTITY)
+		_add_model(stick, Vector3(radius * 4.2, radius * 4.0, length), Transform3D.IDENTITY)
 		_add_model(
-			&"part_twig_b", Vector3(radius * 1.8, radius * 1.8, length * 0.4),
+			&"part_twig_b", Vector3(radius * 2.6, radius * 2.4, length * 0.4),
 			Transform3D(Basis(Vector3.UP, 0.7), Vector3(length * 0.11, 0.0, length * 0.12)),
 		)
 	else:
@@ -293,7 +293,7 @@ func _build_leaf(random: RandomNumberGenerator) -> void:
 	var half_width: float = tall * random.randf_range(0.32, 0.42)
 	var leaf: MeshInstance3D = MeshInstance3D.new()
 	leaf.mesh = PartLook.leaf_mesh(half_width, tall, tall * 0.08)
-	var look: ShaderMaterial = PartLook.leaf_look(LEAF_COLORS[variety % LEAF_COLORS.size()], 0.5)
+	var look: ShaderMaterial = PartLook.leaf_look(LEAF_COLORS[variety % LEAF_COLORS.size()], 0.2)
 	look.render_priority = 0
 	leaf.material_override = look
 	# The mesh stands up. Lay it down, cupped side up, stalk to the back.

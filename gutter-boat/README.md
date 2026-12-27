@@ -1013,6 +1013,13 @@ physics is untouched: only what is drawn changed. `generated_models` in
 the tuning resource (Street scenery) turns them off, which shows the
 plainer Blender and code-built ones and is lighter to draw.
 
+So are the boat parts, the floating junk, the leaves, the frog, the
+trees, hedge and flowers, the gravel, the clay pipe mouth, the broken
+slabs round a burst main and the manhole cover. `boat/part_look.gd` picks
+the model for a part and `boat/generated_part.gdshader` still soaks,
+tints and highlights it. Leaves are cards with a picture of a real leaf
+shape (`boat/leaf.gdshader`). The frog's skin hangs on bones.
+
 A generated model is one mesh with its paint in its picture, so it has
 no "paint" surface to recolour. The car, the bins and the houses take
 their colour as a tint over the picture instead: the car and the bin
@@ -1047,7 +1054,9 @@ They are only to look at and touch no water.
 Water out of a curb pipe or a hose is `effects/pour.gdshader`: a flat
 tongue that arcs over, draws in to a rope as it speeds up, and tears into
 strands. Its size and path come from the same flow and speed the water
-simulation is given. The hydrant has its own jet. Inside the storm drain
+simulation is given. The hydrant has its own jet, and a burst main wells
+up as `effects/boil.gdshader`. A hose lies on the sidewalk however steep
+the street is, and hangs over the curb. Inside the storm drain
 the sheet off the lip is `sewer/falling_water.gdshader` and the pool is
 `sewer/sewer_water.gdshader`. On the gutter's own surface, foam boils in
 place where a stream lands and rides the current everywhere else.

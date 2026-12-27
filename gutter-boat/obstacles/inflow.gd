@@ -210,8 +210,10 @@ func _build_hose() -> void:
 		Vector3(-tuning.sidewalk_width - 0.2, top, 0.2),
 		Vector3(-1.0, top, 0.5),
 		Vector3(-0.45, top, -0.1),
-		Vector3(-0.02, top - 0.012, 0.0),
-		Vector3(0.07, top - 0.05, 0.0),
+		Vector3(-0.08, top, 0.0),
+		Vector3(0.006, top + 0.002, 0.0),
+		Vector3(0.05, top - 0.02, 0.0),
+		Vector3(0.075, top - 0.055, 0.0),
 	]
 	var rubber: StandardMaterial3D = StandardMaterial3D.new()
 	rubber.albedo_color = HOSE_GREEN
@@ -242,9 +244,11 @@ func _build_pipe() -> void:
 	if Props.has_generated(&"pipe_end"):
 		# An old clay pipe, let into the curb with its lip standing out.
 		var pipe: MeshInstance3D = Props.instance(&"pipe_end")
-		pipe.position = Vector3(-0.024, height, 0.0)
+		pipe.position = Vector3(-0.018, height, 0.0)
 		add_child(pipe)
-		_mouth = Vector3(0.018, height, 0.0)
+		# The dark inside it, just in front of the face of the curb.
+		_add_tube(Vector3(-0.01, height, 0.0), Vector3(0.005, height, 0.0), 0.043, dark)
+		_mouth = Vector3(0.024, height, 0.0)
 		return
 	_add_tube(Vector3(-0.07, height, 0.0), Vector3(0.012, height, 0.0), 0.052, rim)
 	_add_tube(Vector3(-0.06, height, 0.0), Vector3(0.016, height, 0.0), 0.04, dark)
@@ -261,6 +265,14 @@ func _add_hose(route: Array[Vector3], radius: float, material: StandardMaterial3
 			var along: float = float(step) / float(HOSE_STEPS)
 			line.append(route[index].cubic_interpolate(route[index + 1], before, after, along))
 	line.append(route[route.size() - 1])
+	# It lies on the sidewalk, however steep the street is and whichever way it bends.
+	for index: int in line.size():
+		var spot: Vector3 = line[index]
+		if spot.x < 0.0:
+			var paved: float = maxf(spot.x, -tuning.sidewalk_width)
+			var ground: Vector3 = to_local(street.to_world(distance() - spot.z, paved, tuning.curb_height))
+			var past: float = clampf((-tuning.sidewalk_width - spot.x) * 0.1, 0.0, 0.1)
+			line[index].y = maxf(spot.y - tuning.curb_height, radius * 0.95) + ground.y + past
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array[PackedVector3Array] = []

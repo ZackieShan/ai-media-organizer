@@ -23,11 +23,16 @@ const KICK: float = 0.16
 ## The same for the generated frog, whose skin is hung on bones (see
 ## art/tripo/fit_frog.py): which way the thigh, the shin and the foot of its
 ## right leg point, sitting, and stretched out. Out to its side, up, and -Z ahead.
-const SITTING: Array[Vector3] = [Vector3(0.72, -0.1, -0.66), Vector3(-0.1, -0.22, 1.0), Vector3(0.45, -0.02, -0.9)]
-const TRAILING: Array[Vector3] = [Vector3(0.3, 0.0, 1.0), Vector3(0.06, 0.0, 1.0), Vector3(0.16, -0.05, 1.0)]
+const SITTING: Array[Vector3] = [Vector3(0.72, -0.1, -0.66), Vector3(-0.1, -0.36, 1.0), Vector3(0.5, 0.0, -0.9)]
+const TRAILING: Array[Vector3] = [Vector3(0.3, -0.05, 1.0), Vector3(0.06, -0.08, 1.0), Vector3(0.16, -0.1, 1.0)]
 const BONES: Array[String] = ["thigh", "shin", "foot", "toe"]
+## Straight up out of the back of each foot as it was made, so that it can be
+## laid flat: the left one and the right one.
+const SOLES: Array[Vector3] = [Vector3(-0.442, 0.891, -0.104), Vector3(0.493, 0.87, 0.012)]
 ## How steeply it sits up on its front legs, nose in the air.
-const SITS_UP: float = 0.6
+const SITS_UP: float = 0.7
+## Which way its right arm lies while it swims: swept back along its side.
+const ARM_BACK: Vector3 = Vector3(0.42, -0.2, 1.0)
 
 enum State { SITTING, JUMPING_IN, SWIMMING, JUMPING_OUT }
 
@@ -155,27 +160,45 @@ func _pose(fold: float, in_air: float) -> void:
 func _pose_bones(fold: float, in_air: float) -> void:
 	var swimming: bool = _state == State.SWIMMING
 	_skin.rotation.x = 0.0 if swimming else SITS_UP * (1.0 - in_air * 0.8)
-	_skin.position.y = 0.004 if swimming else 0.0
+	# In the water it floats with little more than its back and its eyes out.
+	_skin.position.y = -0.013 if swimming else 0.0055
 	# The legs are posed level with the ground, whatever the body does.
 	var level: Basis = _skin.basis.inverse()
+	var body: Basis = _bones.get_bone_global_rest(_bones.find_bone("body")).basis
 	for side: float in [-1.0, 1.0]:
 		var end: String = "_R" if side > 0.0 else "_L"
-		var above: Basis = _bones.get_bone_global_rest(_bones.find_bone("body")).basis
+		var above: Basis = body
 		for joint: int in 3:
-			var bone: int = _bones.find_bone(BONES[joint] + end)
-			var rest: Transform3D = _bones.get_bone_global_rest(bone)
-			var along: Vector3 = _bones.get_bone_global_rest(_bones.find_bone(BONES[joint + 1] + end)).origin - rest.origin
 			# Swinging through straight out to the side, not through the body.
 			var out: Vector3 = Vector3(1.0, 0.0, 0.0) * sin(fold * PI) * (0.9 if joint == 0 else 0.35)
-			var way: Vector3 = (TRAILING[joint].normalized().lerp(SITTING[joint].normalized(), fold) + out).normalized()
+			var way: Vector3 = TRAILING[joint].normalized().lerp(SITTING[joint].normalized(), fold) + out
 			if swimming:
-				way.y = 0.0
+				way.y = -0.06
+			# Its right shin was made a little longer, so it lies a little flatter.
+			if joint == 1 and side > 0.0:
+				way.y += 0.15 * fold
 			way.x *= side
-			way = (level * way).normalized()
-			var turn: Basis = Basis(Quaternion(along.normalized(), way))
-			var here: Basis = turn * rest.basis
-			_bones.set_bone_pose_rotation(bone, (above.inverse() * here).get_rotation_quaternion())
-			above = here
+			above = _point(BONES[joint] + end, BONES[joint + 1] + end, level * way, level * Vector3.UP, above,
+				SOLES[int(side > 0.0)] if joint == 2 else Vector3.UP)
+		# On land its arms prop it up as they were made. Swimming, they lie back along its sides.
+		var arm: int = _bones.find_bone("arm" + end)
+		if swimming:
+			_point("arm" + end, "hand" + end, Vector3(ARM_BACK.x * side, ARM_BACK.y, ARM_BACK.z), Vector3(side, 0.3, 0.0), body)
+		else:
+			_bones.set_bone_pose_rotation(arm, _bones.get_bone_rest(arm).basis.get_rotation_quaternion())
+
+
+## Points the bone called [param bone_name] along [param way] with its top
+## ([param top], as it was made) toward [param up], so that a foot lies on its sole. The next joint down
+## is [param next]. Gives back how the bone now lies, for the one below it.
+func _point(bone_name: String, next: String, way: Vector3, up: Vector3, above: Basis, top: Vector3 = Vector3.UP) -> Basis:
+	var bone: int = _bones.find_bone(bone_name)
+	var rest: Transform3D = _bones.get_bone_global_rest(bone)
+	var along: Vector3 = _bones.get_bone_global_rest(_bones.find_bone(next)).origin - rest.origin
+	var made: Basis = Basis.looking_at(along if top == Vector3.UP else along.slide(top.normalized()), top)
+	var here: Basis = Basis.looking_at(way, up) * made.inverse() * rest.basis
+	_bones.set_bone_pose_rotation(bone, (above.inverse() * here).get_rotation_quaternion())
+	return here
 
 
 func _start_hop(to: Vector3, state: State) -> void:
@@ -235,6 +258,15 @@ func _build() -> void:
 		_bones = _skin.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		# The importer leaves a model without animations held in the pose it came in.
 		_bones.show_rest_only = false
+		# Wet, but not varnished.
+		var shown: MeshInstance3D = _skin.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var hide: StandardMaterial3D = shown.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+		hide.metallic = 0.0
+		hide.metallic_specular = 0.35
+		hide.roughness_texture = null
+		hide.roughness = 0.48
+		hide.normal_scale = 0.6
+		shown.material_override = hide
 		return
 	_body.add_child(Props.instance(&"frog"))
 	for side: float in [-1.0, 1.0]:

@@ -8,7 +8,6 @@ extends FlowObstacle
 ## and each throb sends a ripple ahead of it.
 
 const ASPHALT: Color = Color(0.12, 0.12, 0.14)
-const WATER: Color = Color(0.8, 0.92, 0.97, 0.7)
 const SLABS: int = 7
 
 @export var flow: FlowField
@@ -60,12 +59,11 @@ func _ready() -> void:
 	swell.radius = tuning.main_radius * 0.55
 	swell.height = 0.07
 	swell.is_hemisphere = true
-	swell.radial_segments = 16
-	swell.rings = 6
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = WATER
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.roughness = 0.05
+	swell.radial_segments = 40
+	swell.rings = 14
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = preload("res://effects/boil.gdshader")
+	look.set_shader_parameter(&"grain", Spray.grain())
 	swell.material = look
 	_dome = MeshInstance3D.new()
 	_dome.mesh = swell
@@ -73,7 +71,7 @@ func _ready() -> void:
 	_dome.visible = false
 	add_child(_dome)
 	# Water thrown up out of the break, and the mist off it.
-	_spout = Spray.drops(500, 0.6, 0.006)
+	_spout = Spray.drops(700, 0.6, 0.004)
 	var spout: ParticleProcessMaterial = Spray.flight(_spout)
 	spout.direction = Vector3.UP
 	spout.spread = 38.0
@@ -81,7 +79,7 @@ func _ready() -> void:
 	spout.emission_sphere_radius = tuning.main_radius * 0.3
 	_spout.position = Vector3(0.0, 0.03, 0.0)
 	add_child(_spout)
-	_mist = Spray.mist(40, 1.6, 0.12, 4.0, 0.25)
+	_mist = Spray.mist(18, 1.4, 0.08, 4.0, 0.1)
 	var mist: ParticleProcessMaterial = Spray.flight(_mist)
 	mist.direction = Vector3.UP
 	mist.spread = 70.0

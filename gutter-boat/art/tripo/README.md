@@ -1,6 +1,6 @@
 # Generated models
 
-Eleven models in `art/models/tripo/` were made from a written description
+The models in `art/models/tripo/` were made from a written description
 by Tripo's model generator, then fitted in Blender to the size, pivot and
 facing of the model each one stands in for. The game uses them where there
 is one with the right name, and falls back to the Blender or code-built
@@ -29,6 +29,29 @@ as before. Only what is drawn is different.
 A passenger's model is named after its part's `look` (`soldier`, not
 `army_man`). To add one for another part or prop, put a fitted
 `<name>.glb` in `art/models/tripo/`.
+
+## The small things
+
+Boat parts, junk, leaves, the frog, trees, hedge, flowers, pebbles, the
+clay pipe mouth, the slabs round a burst main and the manhole cover came
+in a later batch. They have their own scripts, because there are many and
+they are tiny:
+
+- `fit_small.py` has a table with one line for each: which download it
+  comes from, how it is turned, its true size, and how many triangles and
+  how big a picture it keeps. It welds a model before thinning it, so it
+  does not tear along its seams, and fills the black gaps in its picture
+  so they do not show as specks.
+- The three leaves are photographed flat into one sheet,
+  `art/textures/leaves.png`, and drawn on bent cards.
+- `leaf_clump.py` makes sprigs of leaves for the trees and the hedge.
+- `fit_frog.py` lays the frog flat and hangs its skin on bones, so
+  `scenery/frog.gd` can fold its legs, kick them and tuck its arms back.
+
+A part's model is `part_<look>`, a piece of junk is `junk_<kind>`. Paper,
+tissue, the paper boat and its sail, ice, marbles, the glow stick, the
+table tennis ball, clouds and grass stay in code: they fold, melt, glow
+or number in the thousands.
 
 ## How they were made
 

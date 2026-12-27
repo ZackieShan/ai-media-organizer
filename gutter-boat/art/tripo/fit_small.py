@@ -45,7 +45,7 @@ TABLE = {
     "junk_carton": ("carton", [], (0.055, 0.127, 0.055), 1800, 512),
     "junk_packet": ("packet", ["pca"], (0.1, 0.026, 0.15), 2400, 512),
     # The street.
-    "pipe_end": ("pipe_end", [("y", 90)], (0.085, 0.112, 0.112), 1600, 512),
+    "pipe_end": ("pipe_end", ["upright", ("y", 90)], (0.085, 0.112, 0.112), 1600, 512),
     "road_slab": ("slab_b", ["pca"], (0.14, 0.036, 0.16), 900, 512),
     "manhole": ("manhole", [("y", 90)], (0.42, 0.03, 0.42), 2500, 512),
     "pebble": ("pebble", [], (1.0, 0.95, 1.0), 220, 256),
@@ -101,6 +101,16 @@ def turn(obj, steps):
             if np.dot(np.cross(mid, long), thin) < 0:
                 mid = -mid
             obj.data.transform(Matrix([list(mid), list(long), list(thin)]).to_4x4())
+        elif step == "upright":
+            # A squat round thing that leans: its own axis is the way it is shortest from end to end.
+            p = points(obj)
+            best = (1e9, None)
+            for a in np.radians(np.arange(-36, 37, 1.5)):
+                for b in np.radians(np.arange(-36, 37, 1.5)):
+                    way = np.array([math.sin(a), math.sin(b), 1.0]); way /= np.linalg.norm(way)
+                    best = min(best, (np.ptp(p @ way), tuple(way)))
+            print("UPRIGHT leaned", np.round(best[1], 2))
+            obj.data.transform(Vector(best[1]).rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4())
         else:
             obj.data.transform(Matrix.Rotation(math.radians(step[1]), 4, step[0].upper()))
 
