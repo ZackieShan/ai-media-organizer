@@ -24,9 +24,13 @@ float noise(vec2 p) {
 	return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Slow swells, and rings running out from where the fall lands.
 float surface(vec2 p) {
 	vec2 moved = p - drift * TIME;
-	return noise(moved * 14.0) * 0.6 + noise(moved * 37.0 + 5.0) * 0.4;
+	float swells = noise(moved * 9.0) * 0.7 + noise(moved * 21.0 + 5.0) * 0.3;
+	float out_from_fall = abs(p.x - landing.x);
+	float rings = sin(out_from_fall * 95.0 - TIME * 9.0 + noise(p * vec2(4.0, 11.0)) * 5.0) * exp(-out_from_fall * 7.0);
+	return swells + rings * 0.22;
 }
 
 void vertex() {
@@ -34,17 +38,22 @@ void vertex() {
 }
 
 void fragment() {
-	float e = 0.01;
+	float e = 0.006;
 	float here = surface(at);
-	vec2 slope = vec2(surface(at + vec2(e, 0.0)) - here, surface(at + vec2(0.0, e)) - here) / e * 0.03;
+	vec2 slope = vec2(surface(at + vec2(e, 0.0)) - here, surface(at + vec2(0.0, e)) - here) / e * 0.012;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);
-	// Foam under the fall, torn into streaks as it drifts off.
-	float near_fall = 1.0 - smoothstep(0.0, landing_reach, abs(at.x - landing.x) * 0.6 + abs(at.y - landing.y) * 0.25);
-	float churn = noise((at - drift * TIME * 1.5) * 30.0);
-	float streaky = noise(vec2(at.x * 40.0, (at.y - drift.y * TIME * 1.5) * 9.0));
-	float foam = smoothstep(0.55, 0.9, near_fall * 0.8 + churn * 0.3 + streaky * 0.3 - 0.25) * near_fall;
+	// Foam: it boils up along the foot of the fall, then thins to a lace of bubbles that drifts off.
+	float near_fall = 1.0 - smoothstep(0.0, landing_reach, abs(at.x - landing.x));
+	float beat = TIME * 3.0;
+	float boil = mix(noise(at * 46.0 + floor(beat) * 3.7), noise(at * 46.0 + (floor(beat) + 1.0) * 3.7), smoothstep(0.0, 1.0, fract(beat)));
+	vec2 carried = at - drift * TIME * 1.2 - vec2(0.03 * TIME, 0.0);
+	float patches = noise(carried * 13.0) * 0.6 + noise(carried * 34.0 + 2.0) * 0.4;
+	float bubbles = noise(carried * 120.0) * 0.55 + noise(carried * 260.0 + 9.0) * 0.45;
+	float dense = smoothstep(0.45, 1.05, near_fall * 0.95 + boil * 0.35 + bubbles * 0.2 - 0.12);
+	float lace = smoothstep(0.52, 0.8, patches) * smoothstep(0.35, 0.7, bubbles) * (0.15 + 0.5 * near_fall);
+	float foam = clamp(dense * (0.55 + 0.45 * bubbles) + lace, 0.0, 1.0);
 	ALBEDO = mix(color, foam_color, foam);
-	ALPHA = 0.93;
-	ROUGHNESS = mix(0.06, 0.6, foam);
-	SPECULAR = 0.7;
+	ALPHA = 0.95;
+	ROUGHNESS = mix(0.14, 0.8, foam);
+	SPECULAR = mix(0.4, 0.15, foam);
 }

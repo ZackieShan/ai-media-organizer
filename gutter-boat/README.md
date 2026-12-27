@@ -1042,6 +1042,16 @@ pale there).
 Cars also come up the far lane (`far_traffic`, `scenery/far_traffic.gd`).
 They are only to look at and touch no water.
 
+### Pouring water
+
+Water out of a curb pipe or a hose is `effects/pour.gdshader`: a flat
+tongue that arcs over, draws in to a rope as it speeds up, and tears into
+strands. Its size and path come from the same flow and speed the water
+simulation is given. The hydrant has its own jet. Inside the storm drain
+the sheet off the lip is `sewer/falling_water.gdshader` and the pool is
+`sewer/sewer_water.gdshader`. On the gutter's own surface, foam boils in
+place where a stream lands and rides the current everywhere else.
+
 ### Roman paving
 
 `paving_stones` lays a road of big uneven stones in place of the tar.

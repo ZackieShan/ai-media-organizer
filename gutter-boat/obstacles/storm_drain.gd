@@ -29,6 +29,8 @@ const IRON: Shader = preload("res://sewer/iron.gdshader")
 
 var _inside: Camera3D = null
 var _fall: ShaderMaterial = null
+var _drops: GPUParticles3D = null
+var _haze: GPUParticles3D = null
 ## Corners of the basin in the drain's own space.
 var _from: float = 0.0
 var _to: float = 0.0
@@ -96,6 +98,8 @@ func shape_bed(along: float, offset: float, cell: BedCell) -> void:
 func _process(_delta: float) -> void:
 	# More pours off the lip the harder it rains.
 	_fall.set_shader_parameter(&"amount", 0.75)
+	_drops.emitting = _inside.current
+	_haze.emitting = _inside.current
 
 
 func _on_mouth_body_entered(body: Node3D) -> void:
@@ -221,6 +225,20 @@ func _build() -> void:
 	_fall.shader = preload("res://sewer/falling_water.gdshader")
 	sheet.set_material(_fall)
 	_add(sheet.commit())
+	# Drops and a little mist all along the foot of it. Only running while somebody is looking.
+	var foot: Vector3 = _at(span * 0.5, LIP + 0.11, -BASIN_WATER + 0.01)
+	_drops = Spray.drops(420, 0.36, 0.0035)
+	_haze = Spray.mist(26, 1.3, 0.05, 3.5, 0.06)
+	for spray: GPUParticles3D in [_drops, _haze]:
+		var flight: ParticleProcessMaterial = Spray.flight(spray)
+		flight.direction = Vector3(-0.35, 1.0, 0.0)
+		flight.spread = 42.0
+		flight.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		flight.emission_box_extents = Vector3(0.025, 0.004, span * 0.45)
+		flight.initial_velocity_min = 0.4 if spray == _drops else 0.1
+		flight.initial_velocity_max = 1.5 if spray == _drops else 0.4
+		spray.position = foot
+		add_child(spray)
 
 	# Iron rungs down the back wall, under the lid.
 	for rung: int in 3:
@@ -297,11 +315,12 @@ func _build() -> void:
 	# The daylight that comes in at the mouth, and what little of it gets to the far end.
 	var day: OmniLight3D = OmniLight3D.new()
 	day.light_color = Color(0.75, 0.84, 0.95)
-	day.light_energy = 0.75
+	day.light_energy = 0.6
+	day.light_specular = 0.25
 	day.omni_range = 1.5
 	day.omni_attenuation = 1.4
 	day.shadow_enabled = false
-	day.position = _at(span * 0.5, LIP + 0.12, -0.04)
+	day.position = _at(span * 0.5, LIP + 0.3, -0.05)
 	add_child(day)
 	var far_end: OmniLight3D = OmniLight3D.new()
 	far_end.light_color = Color(0.5, 0.62, 0.6)

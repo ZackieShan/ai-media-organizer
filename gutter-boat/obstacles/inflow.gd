@@ -18,7 +18,8 @@ const HOSE_SIDES: int = 12
 const HOSE_STEPS: int = 10
 const BRASS: Color = Color(0.7, 0.52, 0.2)
 const PIPE_DARK: Color = Color(0.02, 0.02, 0.03)
-const WATER: Color = Color(0.82, 0.9, 0.94, 0.55)
+## Inside radius of the pipe through the curb.
+const PIPE_BORE: float = 0.04
 
 @export var kind: Kind = Kind.HOSE
 @export var storm: Storm
@@ -27,6 +28,7 @@ const WATER: Color = Color(0.82, 0.9, 0.94, 0.55)
 ## How hard the water is coming out, from 0 to 1.
 var _gush: float = -1.0
 var _stream: MeshInstance3D = null
+var _look: ShaderMaterial = null
 ## Where the water leaves the hose or pipe, in this node's own space.
 var _mouth: Vector3 = Vector3.ZERO
 ## The stream as it strikes whatever is floating where it lands.
@@ -46,31 +48,34 @@ func _ready() -> void:
 	else:
 		_build_pipe()
 	_stream = MeshInstance3D.new()
-	# A round rope of water, one unit long and one across, stretched to fit.
+	# A plain tube, which its shader bends along the way the water falls.
 	var water: CylinderMesh = CylinderMesh.new()
-	water.top_radius = 0.5
-	water.bottom_radius = 0.62
+	water.top_radius = 1.0
+	water.bottom_radius = 1.0
 	water.height = 1.0
-	water.radial_segments = 12
-	water.rings = 1
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = WATER
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.roughness = 0.08
-	water.material = look
+	water.radial_segments = 24
+	water.rings = 28
+	water.cap_top = false
+	water.cap_bottom = false
+	_look = ShaderMaterial.new()
+	_look.shader = preload("res://effects/pour.gdshader")
+	_look.set_shader_parameter(&"grain", Spray.grain())
 	_stream.mesh = water
+	_stream.material_override = _look
+	_stream.custom_aabb = AABB(Vector3(-0.2, -0.6, -0.3), Vector3(1.6, 0.9, 0.6))
 	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_stream)
 	# Where it lands it throws up drops and a little mist.
 	var big: float = 1.0 if kind == Kind.CURB_PIPE else 0.4
-	_splash = Spray.drops(int(260.0 * big), 0.35, 0.005)
+	_splash = Spray.drops(int(340.0 * big), 0.32, 0.0032)
 	var splash: ParticleProcessMaterial = Spray.flight(_splash)
 	splash.direction = Vector3(0.5, 1.0, 0.0)
 	splash.spread = 55.0
 	splash.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	splash.emission_sphere_radius = 0.03 * big + 0.01
 	add_child(_splash)
-	_mist = Spray.mist(int(26.0 * big), 1.2, 0.07 * big + 0.02, 4.0, 0.22)
+	# Only a breath of it. A thick cloud here hid any boat going by.
+	_mist = Spray.mist(int(10.0 * big), 0.9, 0.04 * big + 0.01, 3.5, 0.07)
 	var mist: ParticleProcessMaterial = Spray.flight(_mist)
 	mist.direction = Vector3(0.3, 1.0, 0.0)
 	mist.spread = 60.0
@@ -183,15 +188,18 @@ func _set_gush(strength: float) -> void:
 	var splash: ParticleProcessMaterial = Spray.flight(_splash)
 	splash.initial_velocity_min = _strike_speed() * 0.25
 	splash.initial_velocity_max = _strike_speed() * 0.6
-	var fall: Vector3 = landing - _mouth
-	var length: float = fall.length()
-	var down: Vector3 = fall / length
-	var side: Vector3 = Vector3.BACK
-	var thickness: float = sqrt(_flow() * maxf(strength, 0.1) / (PI * _jet_speed())) * 2.0
-	_stream.transform = Transform3D(
-		Basis(down.cross(side).normalized() * thickness, down * length, side * thickness * 1.2),
-		(_mouth + landing) * 0.5,
-	)
+	# The less there is, the narrower the tongue it leaves in, and the lower it lies in the pipe.
+	var bore: float = HOSE_RADIUS if kind == Kind.HOSE else PIPE_BORE
+	var section: float = minf(_flow() * maxf(strength, 0.1) / _jet_speed(), PI * bore * bore * 0.9)
+	var wide: float = bore * (0.95 if kind == Kind.HOSE else lerpf(0.5, 0.92, clampf(strength, 0.0, 1.0)))
+	var thick: float = section / (PI * wide)
+	var lies: float = 0.0 if kind == Kind.HOSE else maxf(sqrt(maxf(bore * bore - wide * wide * 0.8, 0.0)) - thick * 0.5, 0.0)
+	_stream.position = _mouth + Vector3(-0.012, -lies, 0.0)
+	_look.set_shader_parameter(&"reach", throw + 0.012)
+	_look.set_shader_parameter(&"drop", maxf(_mouth.y - lies - landing.y, 0.02))
+	_look.set_shader_parameter(&"speed", throw / maxf(_air_time(), 0.01))
+	_look.set_shader_parameter(&"section", section)
+	_look.set_shader_parameter(&"half_width", wide)
 
 
 ## A green hose trailing in from the lawn, across the sidewalk and over the curb.
@@ -266,8 +274,8 @@ func _add_hose(route: Array[Vector3], radius: float, material: StandardMaterial3
 		for step: int in HOSE_SIDES:
 			var next: int = (step + 1) % HOSE_SIDES
 			for corner: Vector2i in [
-				Vector2i(index, step), Vector2i(index + 1, step), Vector2i(index + 1, next),
-				Vector2i(index, step), Vector2i(index + 1, next), Vector2i(index, next),
+				Vector2i(index, step), Vector2i(index + 1, next), Vector2i(index + 1, step),
+				Vector2i(index, step), Vector2i(index, next), Vector2i(index + 1, next),
 			]:
 				surface.set_normal(outs[corner.x][corner.y])
 				surface.add_vertex(rings[corner.x][corner.y])

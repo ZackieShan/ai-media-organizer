@@ -47,6 +47,8 @@ varying vec2 course;
 varying float depth;
 varying vec2 current;
 varying float foam_here;
+// How sharply the current changes from one cell to the next: high where a stream lands or the water breaks.
+varying float churn;
 
 float hash(vec2 cell) {
 	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
@@ -74,10 +76,13 @@ void vertex() {
 	float around[4];
 	bool around_wet[4];
 	float wet_total = 0.0;
+	vec2 flows[4];
 	float wet_count = 0.0;
 	for (int i = 0; i < 4; i++) {
 		ivec2 side = clamp(cell + SIDES[i], ivec2(0), last);
-		float side_depth = texelFetch(water_map, side, 0).r;
+		vec4 there = texelFetch(water_map, side, 0);
+		float side_depth = there.r;
+		flows[i] = side_depth > WET ? there.gb / side_depth : vec2(0.0);
 		around[i] = texelFetch(bed_map, side, 0).r + side_depth;
 		around_wet[i] = side_depth > WET;
 		if (around_wet[i]) {
@@ -103,6 +108,12 @@ void vertex() {
 			around[i] = surface;
 		}
 	}
+	for (int i = 0; i < 4; i++) {
+		if (!around_wet[i]) {
+			flows[i] = current;
+		}
+	}
+	churn = length(flows[1] - flows[0]) / (2.0 * cell_size.x) + length(flows[3] - flows[2]) / (2.0 * cell_size.y);
 	course = (UV + 0.5) * cell_size + vec2(0.0, offset_min);
 	vec3 downstream = TANGENT;
 	vec3 outward = cross(vec3(0.0, 1.0, 0.0), downstream);
@@ -140,6 +151,19 @@ void fragment() {
 				+ cos(at.y * 61.0 + at.x * 31.0 - flow_time * 1.9) + 0.5 * cos(at.y * 127.0 - at.x * 47.0 + 0.4));
 		broken += weight * (0.65 * blotch(at * vec2(38.0, 55.0)) + 0.35 * blotch(at * vec2(110.0, 150.0)));
 	}
+	// Where the current fans out or folds in, a pattern carried on it would
+	// be dragged into rings. There the foam boils where it is instead.
+	float boiling = smoothstep(2.0, 6.0, churn);
+	if (boiling > 0.0) {
+		float boil = 0.0;
+		for (int layer = 0; layer < 2; layer++) {
+			float beat = flow_time * 3.2 + float(layer) * 0.5;
+			float weight = 1.0 - abs(fract(beat) * 2.0 - 1.0);
+			vec2 at = course - current * (fract(beat) - 0.5) * 0.05 + vec2(floor(beat) * 1.37, float(layer) * 5.1);
+			boil += weight * (0.45 * blotch(at * vec2(48.0, 56.0)) + 0.3 * blotch(at * vec2(120.0, 140.0)) + 0.25 * blotch(at * vec2(290.0, 330.0)));
+		}
+		broken = mix(broken, boil, boiling);
+	}
 	// Standing waves: a cross-hatch that stays put on the bed and shimmers.
 	vec2 standing = vec2(
 			cos(course.x * 58.0 + course.y * 46.0) + cos(course.x * 58.0 - course.y * 46.0 + 1.3)
@@ -147,7 +171,7 @@ void fragment() {
 			cos(course.y * 46.0 + course.x * 58.0) - cos(course.x * 58.0 - course.y * 46.0 + 1.3)
 			+ 0.6 * cos(course.y * 167.0 - course.x * 61.0 - flow_time * 2.7));
 	float thick = smoothstep(0.001, 0.008, deep);
-	float lively = ripple_detail * thick * (0.25 + 0.5 * rain_speckle + 0.3 * clamp(speed, 0.0, 2.0) + 0.6 * foam_here);
+	float lively = ripple_detail * thick * (1.0 - 0.7 * boiling) * (0.25 + 0.5 * rain_speckle + 0.3 * clamp(speed, 0.0, 2.0) + 0.6 * foam_here);
 	float hatched = ripple_detail * thick * 0.5 * smoothstep(0.6, 1.6, shooting);
 	// Raindrops: rings that spread and fade, tilting the surface as they go.
 	vec2 drop_grid = course * 42.0;
