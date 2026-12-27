@@ -558,6 +558,37 @@ func init_upper() -> void:
 	doors["bath"] = make_door("bath_door", "staffhall", d.p[0], u.floor, d.p[2] + d.w / 2.0, PI / 2.0, 1.45)
 
 
+## Is there room to stand at a spot in the department store?
+func staff_room(x: float, z: float, r := 0.3) -> bool:
+	var rc: Array = data.upper.dept.rect
+	if x < rc[0] + 0.5 or x > rc[2] - 0.5 or z < rc[1] + 0.5 or z > rc[3] - 0.5:
+		return false
+	for c in g.colliders:
+		if x > c[0] - r and x < c[2] + r and z > c[1] - r and z < c[3] + r:
+			return false
+	return true
+
+
+## Put one of them somewhere behind you. False if there was no room this time.
+func staff_behind(s, staff: Array) -> bool:
+	var p = g.player
+	var a: float = p.yaw + randf_range(-1.1, 1.1)
+	var r := randf_range(2.6, 5.5)
+	var at := Vector2(p.x + sin(a) * r, p.z + cos(a) * r)
+	if not staff_room(at.x, at.y):
+		return false
+	for o in staff:
+		if o != s and dist(o.x, o.z, at.x, at.y) < 1.1:
+			return false
+	s.x = at.x
+	s.z = at.y
+	return true
+
+
+const ASKS := [["\u201care you finding everything alright?\u201d", 2.5], ["\u201chow are you today?\u201d", 2.0], ["\u201ccan I help you find anything today?\u201d", 2.6]]
+
+## The department store's employees. They smile. They are never seen to move: they are behind you when you
+## turn round, and then one of them is in front of your face, asking.
 func staff_tick(dt: float, t: float, inside: bool) -> void:
 	var p = g.player
 	var d: Dictionary = data.upper.dept
@@ -567,44 +598,77 @@ func staff_tick(dt: float, t: float, inside: bool) -> void:
 	if staff.is_empty():
 		return
 	staff.sort_custom(func(a, b) -> bool: return a.def.p[0] < b.def.p[0])
-	var nd := 1e9
 	var fx := -sin(p.yaw)
 	var fz := -cos(p.yaw)
 	var block: bool = U.get("block", false)
+	var pop = U.get("pop")
+	if pop != null and (t > U.pop_until or not inside):
+		# gone, as suddenly: back to somewhere you are not looking
+		pop.bump = false
+		pop.posted = false
+		if not staff_behind(pop, staff):
+			pop.x = pop.def.p[0]
+			pop.z = pop.def.p[1]
+		U["mv%d" % staff.find(pop)] = 0.0
+		U["pop"] = null
+		pop = null
 	for k in staff.size():
 		var s = staff[k]
 		var ds := dist(s.x, s.z, p.x, p.z)
+		var facing: float = ((s.x - p.x) * fx + (s.z - p.z) * fz) / maxf(ds, 0.001)
 		s.look = 1 if ds < 18.0 else 0
-		nd = minf(nd, ds)
+		s.yaw = atan2(p.x - s.x, p.z - s.z)          # squarely at you, always
+		if s == pop:
+			if facing < 0.8 and t > U.get("pop_move", 0.0):      # you looked away. they are in front of you again
+				var at := Vector2(p.x + fx * 0.95, p.z + fz * 0.95)
+				if staff_room(at.x, at.y, 0.1):
+					s.x = at.x
+					s.z = at.y
+					U["pop_move"] = t + 0.55
+			continue
+		if not inside:
+			continue
 		var seg := 10.0 / staff.size()
 		var x0 := -5.0 + k * seg
-		if block and inside:
+		if block:
+			# between you and the way you came in. never seen getting there
 			var tx: float = clampf(p.x, x0 + 0.32, x0 + seg - 0.32) if depth < 9.0 else x0 + seg / 2.0
 			var tz := e_z - 1.0
-			if not s.posted:
-				# they are never seen getting there
-				var seen: bool = ((s.x - p.x) * fx + (s.z - p.z) * fz) / maxf(ds, 0.001) > 0.25
-				var dt_there := dist(tx, tz, p.x, p.z)
-				var seen_there: bool = ((tx - p.x) * fx + (tz - p.z) * fz) / maxf(dt_there, 0.001) > 0.25
-				if not seen and not seen_there and dt_there > 5.0:
-					s.x = tx
-					s.z = tz
-					s.posted = true
-				else:
-					g.folk.face(s, p.x, p.z, dt, 3.0)
-			elif g.folk.walk_to(s, tx, tz, dt, 3.4):
-				g.folk.face(s, p.x, p.z, dt, 5.0)
-		else:
-			g.folk.face(s, p.x, p.z, dt, 2.5)
-	if inside and nd < 4.6 and t > U.get("ask_at", 0.0):
-		U["ask_at"] = t + 5.4
-		U["asks"] = U.get("asks", 0) + 1
-		g.voice("\u201chow is your day going?\u201d", 2.8)
-		g.audio.murmur(5)
-		if U.asks == 1: g.say("the staff see you.", 4.0)
-	if inside and not block and ((U.get("asks", 0) >= 2 and depth > 7.0) or depth > 21.0):
+			var dt_there := dist(tx, tz, p.x, p.z)
+			var seen_there: bool = ((tx - p.x) * fx + (tz - p.z) * fz) / maxf(dt_there, 0.001) > 0.25
+			if facing < 0.25 and not seen_there and (dt_there > 5.0 or s.posted):
+				s.x = tx
+				s.z = tz
+				s.posted = true
+		elif facing < 0.15 and (ds > 7.0 or t > U.get("mv%d" % k, 0.0)):
+			# following: somewhere behind you, a little nearer each time
+			if staff_behind(s, staff):
+				U["mv%d" % k] = t + randf_range(3.0, 6.0)
+	if inside and not U.has("ask_at"):
+		U["ask_at"] = t + 3.0
+	if inside and pop == null and t > U.get("ask_at", 1e9):
+		# one of them, in front of your face
+		var at := Vector2(p.x + fx * 0.95, p.z + fz * 0.95)
+		if staff_room(at.x, at.y, 0.1):
+			var n: int = U.get("asks", 0)
+			var who = staff[[1, 2, 0, 3][n % 4] % staff.size()]          # a different one each time
+			who.x = at.x
+			who.z = at.y
+			who.yaw = atan2(p.x - who.x, p.z - who.z)
+			who.bump = true
+			who.posted = false
+			var line: Array = ASKS[n % ASKS.size()]
+			var snd := "voice_c%s_%d" % ["f" if String(who.def.get("who", "")).begins_with("woman") else "m", n % ASKS.size() + 1]
+			g.voice(line[0], line[1] + 0.5, snd, 0.95)
+			U["pop"] = who
+			U["pop_until"] = t + line[1] + 0.35
+			U["pop_move"] = t + 0.5
+			U["ask_at"] = t + line[1] + randf_range(2.6, 4.6)
+			U["asks"] = n + 1
+			if n == 0: g.say("the staff see you.", 4.0)
+	if inside and not block and ((U.get("asks", 0) >= 3 and depth > 7.0) or depth > 21.0):
 		U["block"] = true
-	if U.get("block", false) and staff.all(func(s) -> bool: return s.posted):
+	if U.get("block", false) and staff.filter(func(s) -> bool: return s != pop).all(func(s) -> bool: return s.posted):
 		if g.say_once("block", "they are standing between you and the way you came in.", 5.5):
 			g.say("there is a door at the back.", 4.5)
 
@@ -634,6 +698,7 @@ func upper_enter(o: Dictionary) -> void:
 		s.posted = false
 		s.x = s.def.p[0]
 		s.z = s.def.p[1]
+		s.bump = false
 	if o.get("at", "") == "hall":
 		p.x = 2.0
 		p.z = uz(47.5)
@@ -1522,6 +1587,7 @@ func always(_dt: float, _t: float) -> void:
 
 ## Start the dream again from the first place.
 func reset() -> void:
+	g.folk.reset_crowd()
 	M = {}
 	R = {}
 	H = {}

@@ -19,7 +19,10 @@ The game follows the "Mall World" shared dream in the order people tell it:
 6. **Upstairs:** a wall of windows with an ocean behind the mall and no door to
    it, and a wave as tall as a skyscraper that does not move. A cinema showing
    one film: everything you have seen, through your own eyes. A department store
-   where the shoppers never see you and the staff do.
+   where the shoppers never see you and the staff do: four smiling employees who
+   are never seen to move. They are standing behind you when you turn round, and
+   every few seconds one of them is suddenly in front of your face, asking brightly
+   whether you are finding everything alright.
 7. **Out the back:** a break room where everyone stands up; a staff hallway and a
    voice through the wall; a bathroom that is a maze of stalls with no doors. A
    few stalls have doors. One opens.
@@ -164,14 +167,22 @@ stand up, applaud, drive).
     git clone https://github.com/makehumancommunity/makehuman
     python3 blender/people.py --mh /path/to/makehuman
 
-**The two adults in the office** (`assets/people/tripo/`) were generated and
+**The crowd** never looks at you, and more of it walks than stands. Once you have
+looked at one of them and they leave your view, they are gone when you look back;
+they turn up again later somewhere you are not looking (`update` in
+`native/people.gd`). The family in the food court, the break room and the trolley's
+passengers have parts to play and stay.
+
+**The two adults in the office and the department store's two employees**
+(`assets/people/tripo/`) were generated and
 rigged by Tripo (tripo3d.ai) from a written description of each. Tripo's files
 (66 MB and a million and a half triangles each; not in the repository) go in
-`blender/cache/tripo/teacher.glb` and `agent.glb`, and `blender/tripo_people.py`
-makes the game's versions: a real height, a seventh of the triangles with the
-detail kept as a normal map, sat down, with one breathing clip. The game turns
+`blender/cache/tripo/teacher.glb`, `agent.glb`, `clerk_f.glb` and `clerk_m.glb`, and
+`blender/tripo_people.py` makes the game's versions: a real height, a seventh of the
+triangles with the detail kept as a normal map, sat down (the office) or stood with a
+slight lean (the store), with one breathing clip. The game turns
 their heads to follow you (`spawn_scan` in `native/people.gd`). If the files are
-missing, two of the faceless people sit in for them.
+missing, faceless people stand in for them.
 
     python3 blender/tripo_people.py [--only teacher] [--preview DIR]
 
@@ -243,16 +254,17 @@ mixes the sound.
   panelling are its scans too; its furniture (`assets/models/`: the steel desk, chairs,
   shelves, desk lamp, television, cassette player and the rest) is its 3-D models, used
   as they are; and the two adults' clothes are its cloth scans (`assets/people/fabric/`).
-- **Layer** (layer.ai): the teacher's voice is generated speech, made with its text-to-speech
-  tool (an ElevenLabs library voice), then trimmed and treated by `tools/make_voices.py`. The
+- **Layer** (layer.ai): the teacher's voice and the two store employees' are generated speech,
+  made with its text-to-speech tool (ElevenLabs library voices), then trimmed and treated by
+  `tools/make_voices.py`. The
   mall, sea, fairground and party ambiences, the mall's background music, footsteps, the lift,
   chimes, the trolley bell, applause and the sounds of the office (door, chair, cup, headphones,
   tape recorder, cards, pencil) are generated with its sound-effect and music tools. The
   pictures in `assets/art/` (the mall's advertising posters, the children's drawings and papers on
   the office cork board, the back of the test cards, the photograph on the title page) are
   generated with its image tool. None of them shows a real product, place or person.
-- **Tripo** (tripo3d.ai): the teacher and the government man in the office were generated
-  and rigged with its text-to-3D service. They are invented people, not likenesses.
+- **Tripo** (tripo3d.ai): the teacher and the government man in the office, and the department
+  store's two employees, were generated and rigged with its text-to-3D service. They are invented people, not likenesses.
 - The mall's architecture (two storeys round an open middle, white walls, a bare trussed
   roof with peaked skylights, a chandelier in the centre court) is modelled on the
   Crystal Mall in Waterford, Connecticut. No shop in the game is a real one.

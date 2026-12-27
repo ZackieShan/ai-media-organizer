@@ -35,6 +35,9 @@ NORMALS = "--no-normals" not in sys.argv
 WHO = {
     "teacher": {"pose": "sit", "height": 1.64, "seat": 0.46, "knees": 0.0, "fore": (0.60, 0.40, -0.70), "lean": 5.0, "twist": 35.0},
     "agent": {"pose": "sit", "height": 1.83, "seat": 0.45, "knees": 0.10, "fore": (0.62, 0.30, -0.72), "lean": 1.0, "twist": 55.0},
+    # the department store's two employees: standing, leaning in a little, hands together in front
+    "clerk_f": {"pose": "stand", "height": 1.68, "seat": 0.0, "knees": 0.0, "fore": (0.34, 0.46, -0.82), "lean": 6.0, "twist": 20.0},
+    "clerk_m": {"pose": "stand", "height": 1.80, "seat": 0.0, "knees": 0.0, "fore": (0.10, 0.05, -0.99), "lean": 6.0, "twist": 0.0},
 }
 
 

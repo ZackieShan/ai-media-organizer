@@ -8,6 +8,9 @@ The recordings are speech generated with Layer (layer.ai; an ElevenLabs library 
     again  "Let's begin again."                    office  "To the office, please."  (the school loudspeaker)
 Each is trimmed, levelled and given the small room it is said in; the last is put through a ceiling loudspeaker.
 
+The department store's two employees (two other library voices, bright ones) say three things each, cf_* and cm_*:
+    1  "Are you finding everything alright?"   2  "How are you today?"   3  "Can I help you find anything today?"
+
     python3 tools/make_voices.py        (needs ffmpeg and numpy)
 """
 import os, subprocess, sys, wave

@@ -8,5 +8,15 @@
   "clip": "sit",
   "height": 1.64,
   "eyes": 1.142
+ },
+ "clerk_f": {
+  "clip": "stand",
+  "height": 1.68,
+  "eyes": 1.571
+ },
+ "clerk_m": {
+  "clip": "stand",
+  "height": 1.8,
+  "eyes": 1.683
  }
 }

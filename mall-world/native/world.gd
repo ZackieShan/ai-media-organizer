@@ -186,6 +186,11 @@ func _build_zone(zname: String, def: Dictionary, root: Node, atlases: Array) -> 
 	z.dynamic = zname == "lift"          # the lift travels: its bake holds its own lamp, and the room it is in adds to that
 	add_child(z.group)
 	var slice := atlases.find(def.atlas)
+	# --lite=only_upper (or only_mall+lift): a test run short of memory builds just those parts of the dream
+	var skip := false
+	for key in lite:
+		if String(key).begins_with("only_"):
+			skip = not (String(def.cluster) in String(key).substr(5).split("+"))
 	for part in def.parts:
 		var node := root.get_node_or_null("%s__%s" % [zname, part]) as MeshInstance3D
 		if node == null:
@@ -193,11 +198,15 @@ func _build_zone(zname: String, def: Dictionary, root: Node, atlases: Array) -> 
 			continue
 		node.owner = null
 		root.remove_child(node)
+		if skip:
+			node.free()
+			continue
 		z.group.add_child(node)
 		z.parts[part] = node
 		z.meshes.append(node)
 		_dress(node, part, z, slice)
-	_place_models(z, def.get("models", []))
+	if not skip:
+		_place_models(z, def.get("models", []))
 	z.group.visible = false
 	zones[zname] = z
 

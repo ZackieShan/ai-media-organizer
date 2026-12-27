@@ -44,6 +44,10 @@ class Person:
 	var posted := false
 	var prefix := ""
 	var scan := false              # a whole scanned figure with its own skin, not one of the mall's people
+	var ambient := false           # one of the crowd: never sees you, and is not there when you look back
+	var seen := false
+	var gone := false
+	var gone_t := 0.0
 
 var game
 var loaded := false
@@ -194,7 +198,7 @@ var _scans := {}
 
 func spawn_scan(name: String, def: Dictionary, zone: World.Zone) -> Person:
 	var path := "res://assets/people/tripo/%s.glb" % name
-	if not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path) or World.lite.has("no_" + name):       # --lite=no_teacher,... for test runs short of memory
 		return null
 	if _scans.is_empty() and FileAccess.file_exists("res://assets/people/tripo/people.json"):
 		_scans = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/tripo/people.json"))
@@ -295,13 +299,44 @@ func make_real(p: Person, look: Dictionary) -> void:
 	p.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
+# More people walking, on top of the ones the world file places: zone -> [who, floor, path]
+const WALKERS := {
+	"cw": [["girl", 0.0, [[-12.5, 4.1], [-44.5, 4.1]]], ["man_a", 0.0, [[-44.0, -4.2], [-13.0, -4.2]]], ["boy", 0.0, [[-40.0, 2.4], [-16.0, 2.4]]],
+		["woman_b", 0.0, [[-15.0, -2.3], [-42.0, -2.3]]], ["boy", 5.2, [[-13.5, 4.0], [-43.5, 4.0]]]],
+	"ce": [["man_a", 0.0, [[26.0, 3.5], [13.5, 3.5]]], ["girl", 0.0, [[13.0, -3.6], [26.0, -3.6]]]],
+	"airport": [["man_a", 0.0, [[-294.5, 90.0], [-294.5, 132.0]]], ["woman_b", 0.0, [[-306.0, 131.0], [-306.0, 90.5]]]],
+}
+const CROWD := ["walk", "idle", "sit", "browse", "eat"]
+const NOT_CROWD := ["breakroom", "trolley"]          # those have a part to play
+
+
 func populate() -> void:
 	if not loaded:
 		return
 	for zname in game.world.zones:
 		var z: World.Zone = game.world.zones[zname]
-		for def in z.def.get("people", []):
-			z.people.append(spawn(def, z))
+		var defs: Array = z.def.get("people", []).duplicate()
+		for wk in WALKERS.get(zname, []):
+			defs.append({ "k": "walk", "who": wk[0], "y": wk[1], "path": wk[2] })
+		for def in defs:
+			var q: Person = null
+			if def.get("k", "") == "staff":
+				# the department store's employees have faces, and smile
+				q = spawn_scan("clerk_f" if String(def.get("who", "")).begins_with("woman") else "clerk_m", def, z)
+				if q != null:
+					q.k = "staff"
+			if q == null:
+				q = spawn(def, z)
+			if q != null:
+				q.ambient = q.k in CROWD and not def.has("family") and not (zname in NOT_CROWD)
+			z.people.append(q)
+
+
+## Everybody is back where they belong (a new dream).
+func reset_crowd() -> void:
+	for p in list:
+		p.seen = false
+		p.gone = false
 
 
 func play(p: Person, clip: String, blend := 0.3) -> void:
@@ -369,6 +404,8 @@ func face(p: Person, x: float, z: float, dt: float, rate := 4.0) -> void:
 func update(dt: float, _t: float, playing: bool) -> void:
 	var cam: Camera3D = game.cam
 	var pl = game.player
+	var fx := -sin(pl.yaw)
+	var fz := -cos(pl.yaw)
 	for p in list:
 		if p.zone != null and not p.zone.group.visible:
 			continue
@@ -381,6 +418,34 @@ func update(dt: float, _t: float, playing: bool) -> void:
 		if d2 > 70.0 * 70.0:
 			p.root.visible = false
 			continue
+		if p.ambient and playing:
+			# the crowd: once you have looked at one of them and turned away, they are not there when you look back
+			var d := sqrt(d2)
+			var facing: float = (dx * fx + dz * fz) / maxf(d, 0.001)
+			if p.gone:
+				p.gone_t -= dt
+				if p.gone_t <= 0.0:
+					if p.def.has("path"):              # a walker comes back somewhere else on their way
+						p.seg = randi() % p.def.path.size()
+						p.t = randf()
+						_advance(p, 0.0)
+						dx = p.x - pl.x
+						dz = p.z - pl.z
+						d = sqrt(dx * dx + dz * dz)
+						facing = (dx * fx + dz * fz) / maxf(d, 0.001)
+					if d > 9.0 and (facing < 0.1 or d > 45.0):
+						p.gone = false
+						p.seen = false
+						p.root.position = Vector3(p.x, p.y, p.z)
+			elif p.seen:
+				if facing < 0.25:
+					p.gone = true
+					p.gone_t = randf_range(7.0, 16.0)
+			elif facing > 0.6 and d < 26.0 and absf(w.y - pl.y) < 3.0:
+				p.seen = true
+			if p.gone:
+				p.root.visible = false
+				continue
 		p.root.visible = true
 		if not p.frozen:
 			if p.k == "walk" and p.def.has("path"):
