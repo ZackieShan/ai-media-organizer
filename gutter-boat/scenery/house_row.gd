@@ -60,7 +60,9 @@ static func plan(tuning: Tuning, length: float) -> Array[House]:
 	for side: float in [-1.0, 1.0]:
 		var distance: float = random.randf_range(-2.0, 1.0)
 		var last: int = -1
-		while distance < length + 6.0:
+		# Continue the neighbourhood into the mist beyond the drain.
+		var beyond: float = 56.0 if tuning.setting == "houses" and not tuning.stream_bed else 6.0
+		while distance < length + beyond:
 			var kind: int = random.randi() % KINDS.size()
 			# Not the same house twice running.
 			if kind == last:

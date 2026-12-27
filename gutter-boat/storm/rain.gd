@@ -36,11 +36,9 @@ func _ready() -> void:
 
 	var streak: QuadMesh = QuadMesh.new()
 	streak.size = Vector2(tuning.rain_streak_width, tuning.rain_streak_length)
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = tuning.rain_color
-	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://storm/rain_streak.gdshader")
+	look.set_shader_parameter(&"tint", tuning.rain_color)
 	streak.material = look
 	draw_pass_1 = streak
 	_follow_storm()
@@ -52,7 +50,7 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		return
 	# No rain falls on a camera that is under cover, as inside the storm drain.
-	visible = not camera.is_in_group(UNDER_COVER)
+	visible = visible and not camera.is_in_group(UNDER_COVER)
 	for cover: Node in get_tree().get_nodes_in_group(Culvert.RAIN_COVER):
 		if (cover as Culvert).covers(camera.global_position):
 			visible = false

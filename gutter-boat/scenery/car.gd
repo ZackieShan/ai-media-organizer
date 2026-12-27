@@ -2,8 +2,7 @@ class_name Car
 extends Node3D
 ## A car that drives down the street every so often. From where the kid
 ## crouches it is enormous. Its near wheels run through the wet at the edge
-## of the road and throw it at the gutter: real water, moving fast, added to
-## the simulation. What that does to a boat is up to the water. It may slam
+## of the road and push that water toward the gutter. The surge can slam
 ## the boat into the curb, wash it up onto the sidewalk, or drag it out onto
 ## the road as the wave runs back.
 ##
@@ -74,6 +73,21 @@ func _physics_process(delta: float) -> void:
 		_wait = _random.randf_range(tuning.car_gap_min, tuning.car_gap_max)
 
 
+## The leading wheel can hit the leaves directly. A near miss needs water
+## under the tyre and enough sideways reach to throw it across the pile.
+func hits_dam(at: float, half_length: float, width: float, delta: float) -> bool:
+	if not _driving:
+		return false
+	var front: float = _distance + WHEELBASE * 0.5
+	if front < at - half_length or front - tuning.car_speed * delta > at + half_length:
+		return false
+	if _wheel_offset - (WIDTH - TRACK) * 0.5 <= width:
+		return true
+	return (_wheel_offset - width < tuning.car_splash_throw
+		and tuning.car_splash_speed > 0.0 and tuning.car_splash_water > 0.0
+		and flow.sample_course(at - half_length - 0.1, _wheel_offset).depth > 0.0015)
+
+
 func is_driving() -> bool:
 	return _driving
 
@@ -114,27 +128,34 @@ func _splash() -> void:
 	if not on_street:
 		_spray_stops()
 		return
-	_spray_from(front, wet)
+	var available := flow.sample_course(front, _wheel_offset).depth
+	_spray_from(front, wet, available)
 	# Where a tyre meets standing water it shoves it aside.
 	flow.disturb(Vector2(front, _wheel_offset), Vector2(0.3, 0.14), 0.0, toward_curb, tuning.car_shove)
 	flow.disturb(
 		Vector2(front - WHEELBASE, _wheel_offset), Vector2(0.3, 0.14), 0.0, toward_curb, tuning.car_shove * 0.5
 	)
-	# And the wet it picks off the road is flung in a sheet toward the curb.
+	# A sheet transfers momentum to the water along its path. Treat
+	# splash_water as a peak depth flux, so flux / depth is the rate
+	# of relaxation toward the tyre jet. A dry road supplies no jet.
+	# The resolved front wheel and its spray share one water budget.
+	var entrained := minf(tuning.car_splash_water * wet, available * tuning.car_shove)
+	if entrained <= 0.0:
+		return
 	var throw: float = minf(tuning.car_splash_throw, _wheel_offset - 0.1)
 	flow.disturb(
 		Vector2(front - 0.25, _wheel_offset - throw * 0.5),
 		Vector2(0.45, throw * 0.5),
-		tuning.car_splash_water * wet,
-		toward_curb,
 		0.0,
+		toward_curb,
+		entrained / maxf(0.01, available),
 	)
 
 
 ## Sets how much every wheel is throwing up, from the water under it.
-func _spray_from(front: float, wet: float) -> void:
+func _spray_from(front: float, wet: float, available: float) -> void:
 	# How much standing water each near wheel is meeting.
-	var deep_front: float = smoothstep(0.0015, 0.02, flow.sample_course(front, _wheel_offset).depth)
+	var deep_front: float = smoothstep(0.0015, 0.02, available)
 	var deep_back: float = smoothstep(0.0015, 0.02, flow.sample_course(front - WHEELBASE, _wheel_offset).depth)
 	_sheet.emitting = deep_front > 0.02
 	_sheet.amount_ratio = deep_front

@@ -94,7 +94,8 @@ street = NodePath("../Street")
 
 [node name="Storm" parent="." instance=ExtResource("4_storm")]
 
-[node name="LeafDam" parent="." node_paths=PackedStringArray("street") instance=ExtResource("10_dam")]
+[node name="LeafDam" parent="." node_paths=PackedStringArray("street", "flow") instance=ExtResource("10_dam")]
+flow = NodePath("../Water")
 street = NodePath("../Street")
 
 [node name="Branch" parent="." node_paths=PackedStringArray("street") instance=ExtResource("11_snag")]

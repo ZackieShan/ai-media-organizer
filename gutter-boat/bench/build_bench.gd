@@ -11,9 +11,8 @@ extends Node3D
 ## off the cardboard) returns it to the pocket. Parts that touch are tied
 ## together. Parts set down later lie on top of the ones they cross.
 ##
-## The cardboard sits on a turntable: the Look buttons and the arrow keys
-## turn it, and it can be seen from above or from the side. An arrow on
-## the cardboard marks the front of the boat.
+## Right-drag to orbit the raft. Choose a binding tool and drag over
+## individual joints to change their material. Cursor or Escape deselects.
 ##
 ## After a run it shows what came back: parts that were lost are faint red
 ## outlines to click and replace, and parts whose lashings were knocked
@@ -40,6 +39,9 @@ const CAMERA_FOV: float = 32.0
 const SIDE_TILT: float = 62.0
 ## How far one press of a Look button turns the cardboard.
 const VIEW_STEP: float = 45.0
+const JoinBrush = preload("res://bench/join_brush.gd")
+## Past this angle the raft lifts off the mat for underside inspection.
+const EDIT_LIMIT: float = 1.26
 
 @export var tuning: Tuning
 @export var street: Street
@@ -108,20 +110,22 @@ var _book_button: UiButton = null
 ## True while another page (the origami book) lies over the bench: keys and clicks are not for the bench then.
 var covered: bool = false
 var _is_open: bool = false
+var _grab_height: float = 0.0
 var _tool: BoatPart = null
 var _tool_turn: float = 0.0
 ## Which of the six ways up the next part goes down.
 var _tool_way: int = 0
-## What was picked to tie with when a plan was laid out: its steps use this unless they ask for glue.
-var _plan_usual: Binder = null
-## What parts set down or picked up are tied on with.
-var _tie: Binder = null
+var _twine: Binder
+var _cursor: UiButton
+var _brush: JoinBrush
+var _orbiting: bool = false
 var _tie_tray: Dictionary[Binder, UiButton] = {}
 var _held: int = -1
 ## The part in hand: the one the Turn buttons turn.
 var _picked: int = -1
 var _grab: Vector2 = Vector2.ZERO
 var _moved: bool = false
+var _press_at: Vector2
 var _camera: Camera3D = null
 var _parts: Node3D = null
 var _ghost: Node3D = null
@@ -173,11 +177,13 @@ func _ready() -> void:
 	add_child(mat)
 	_build_front_mark()
 	_parts = Node3D.new()
+	_parts.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_parts)
 
 	_camera = Camera3D.new()
 	# The bench is indoors: no rain falls across it.
 	_camera.add_to_group(Rain.UNDER_COVER)
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camera.fov = CAMERA_FOV
 	_camera.near = 0.02
 	add_child(_camera)
@@ -207,6 +213,10 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 			# It floated away, and it was the kid's only one of those.
 			Pocket.lose(kind)
 	_is_open = true
+	_tool = null
+	_view_tilt = 0.0
+	_view_tilt_to = 0.0
+	_update_side()
 	_held = -1
 	_picked = -1
 	visible = true
@@ -220,6 +230,8 @@ func open(with: BoatDesign, lost: Array[Array] = []) -> void:
 
 
 func close() -> void:
+	_orbiting = false
+	_brush.select(null, design)
 	_is_open = false
 	_name_sheet.visible = false
 	visible = false
@@ -268,16 +280,60 @@ func _process(delta: float) -> void:
 	_view_tilt = lerpf(_view_tilt, _view_tilt_to, ease)
 	_place_camera()
 	_move_ghost()
+	_brush.project(_camera, _parts, _canvas.room(), pointer.screen_position)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _is_open:
+		_orbiting = false
+		_brush.cancel()
+		pointer.feed_release(pointer.screen_position)
+
+
+func _input(event: InputEvent) -> void:
+	if not _is_open or covered or _name_sheet.visible:
+		return
+	# Escape puts away a tool before the pause menu handles the key.
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and not event.echo:
+		if _orbiting or _tool != null or _brush.tool != null or _picked >= 0:
+			_select()
+			get_viewport().set_input_as_handled()
+		return
+	# Keep dragging across tray boundaries. A button below the release
+	# point must never steal the release and leave the pointer stuck.
+	if _orbiting:
+		if event is InputEventMouseMotion:
+			_view_turn_to = wrapf(_view_turn_to - event.relative.x * TAU / _canvas.room().size.x, -PI, PI)
+			_view_tilt_to = clampf(_view_tilt_to + event.relative.y * PI / _canvas.room().size.y, 0.0, PI)
+			_view_turn = _view_turn_to
+			_view_tilt = _view_tilt_to
+			_update_side()
+			_place_camera()
+			pointer.feed_move(event.position)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+			_orbiting = false
+		if event is InputEventMouse:
+			get_viewport().set_input_as_handled()
+	elif pointer.is_down:
+		if event is InputEventMouseMotion:
+			pointer.feed_move(event.position)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			pointer.feed_release(event.position)
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _name_sheet.visible or covered:
-		return
-	if not _is_open:
+	if not _is_open or _name_sheet.visible or covered or _brush.drawing():
 		return
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	if button != null and button.pressed:
-		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if button.button_index == MOUSE_BUTTON_RIGHT and not pointer.is_down and _canvas.room().has_point(button.position):
+			_orbiting = true
+			_view_turn_to = _view_turn
+			_view_tilt_to = _view_tilt
+			get_viewport().set_input_as_handled()
+		elif button.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_turn_part(1.0)
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_turn_part(-1.0)
@@ -306,14 +362,32 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Where on the cardboard a point on the screen is, in the design's own measure.
-func _spot_under(screen_position: Vector2) -> Vector2:
+func _spot_under(screen_position: Vector2, height: float = 0.0) -> Vector2:
 	var from: Vector3 = _camera.project_ray_origin(screen_position)
 	var toward: Vector3 = _camera.project_ray_normal(screen_position)
-	var hit: Variant = Plane(global_basis.y, global_position).intersects_ray(from, toward)
+	var hit: Variant = Plane(global_basis.y, global_position + global_basis.y * height).intersects_ray(from, toward)
 	if hit == null:
 		return Vector2(INF, INF)
 	var local: Vector3 = to_local(hit as Vector3)
 	return Vector2(local.x, -local.z)
+
+
+## Aim at the visible hull from the side instead of picking the mat far
+## behind the part. The same raised plane preserves the grab offset.
+func _pick_at(screen_position: Vector2) -> int:
+	var from := to_local(_camera.project_ray_origin(screen_position))
+	var ray := global_basis.inverse() * _camera.project_ray_normal(screen_position)
+	var closest := INF
+	var picked := -1
+	for i: int in design.count():
+		var box := AABB(-design.kinds[i].extent(0) * 0.5, design.kinds[i].extent(0)).grow(0.001)
+		var inverse := design.basis(i).inverse()
+		var start := inverse * (from - design.middle(i))
+		var hit: Variant = box.intersects_ray(start, inverse * ray)
+		if hit != null and start.distance_squared_to(hit) < closest:
+			closest = start.distance_squared_to(hit)
+			picked = i
+	return picked
 
 
 func _on_cardboard(spot: Vector2) -> bool:
@@ -325,7 +399,16 @@ func _snapped(spot: Vector2) -> Vector2:
 
 
 func _on_pointer_pressed(screen_position: Vector2) -> void:
-	if not _is_open or _name_sheet.visible:
+	if not _is_open or _name_sheet.visible or covered or _orbiting:
+		return
+	if not _canvas.room().has_point(screen_position):
+		return
+	if _brush.tool != null:
+		_brush.project(_camera, _parts, _canvas.room(), screen_position)
+		_brush.paint(screen_position)
+		return
+	if _view_tilt > EDIT_LIMIT:
+		_canvas.cheer("Choose From above to move parts on the mat.", 2.0)
 		return
 	var spot: Vector2 = _spot_under(screen_position)
 	_held = -1
@@ -347,19 +430,22 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 		var place: Transform2D = Transform2D(-(_lost[index][2] as float), _lost[index][1] as Vector2)
 		if Geometry2D.is_point_in_polygon(place.affine_inverse() * spot, outline):
 			if left(kind) > 0:
-				_picked = design.add(kind, _lost[index][1], _lost[index][2], _tie, _lost[index][3])
+				_picked = design.add(kind, _lost[index][1], _lost[index][2], _twine, _lost[index][3])
 				_lost.remove_at(index)
 				_refresh()
 			return
-	var under: int = design.part_at(spot)
-	if under >= 0:
-		_grab = design.spots[under] - spot
-		_held = design.bring_to_top(under, _tie)
+	var under: int = _pick_at(screen_position)
+	_grab_height = 0.0
+	if under >= 0 and _tool == null:
+		_grab_height = design.middle(under).y
+		_grab = design.spots[under] - _spot_under(screen_position, _grab_height)
+		_held = under
+		_press_at = screen_position
 		_picked = _held
 		_moved = false
 	elif _tool != null and _on_cardboard(spot) and left(_tool) > 0:
 		_grab = Vector2.ZERO
-		_held = design.add(_tool, _snapped(spot), _tool_turn, _tie, _tool_way)
+		_held = design.add(_tool, _snapped(spot), _tool_turn, _twine, _tool_way)
 		_picked = _held
 		_moved = true
 	else:
@@ -368,24 +454,41 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 
 
 func _on_pointer_dragged(screen_position: Vector2, _movement: Vector2) -> void:
+	if _brush.drawing():
+		_brush.paint(screen_position)
+		return
 	if not _is_open or _held < 0:
 		return
-	var spot: Vector2 = _snapped(_spot_under(screen_position) + _grab)
+	if not _moved and _press_at.distance_to(screen_position) < 3.0 * Style.U:
+		return
+	var spot: Vector2 = _snapped(_spot_under(screen_position, _grab_height) + _grab)
 	if spot.is_finite() and spot != design.spots[_held]:
+		if not _moved:
+			_held = design.bring_to_top(_held, design.ties[_held])
+			_picked = _held
 		design.spots[_held] = spot
 		design.settle()
 		_moved = true
 		_refresh()
 
 
-func _on_pointer_released(_screen_position: Vector2) -> void:
+func _on_pointer_released(screen_position: Vector2) -> void:
+	if _brush.drawing():
+		_brush.paint(screen_position)
+		_canvas.cheer(_brush.finish(), 1.6)
+		_refresh()
+		return
 	if not _is_open or _held < 0:
 		return
+	if not _moved:
+		design.loose[_held] = 0
 	if not _on_cardboard(design.spots[_held]):
 		# Dragged off the cardboard: back in the pocket.
 		design.remove(_held)
 		_picked = -1
 	_held = -1
+	if _tool != null and left(_tool) <= 0:
+		_tool = null
 	_refresh()
 
 
@@ -442,6 +545,14 @@ func _toggle_side() -> void:
 	_canvas.lay_out()
 
 
+func _update_side() -> void:
+	var tilted: bool = _view_tilt_to > 0.02
+	if _side.button_pressed != tilted:
+		_side.button_pressed = tilted
+		_side.text = "From above" if tilted else "From the side"
+		_canvas.lay_out()
+
+
 ## Sets the camera over the cardboard, as far round and as far over as the
 ## turntable is, and far enough back that the cardboard fills the room the
 ## trays leave it.
@@ -455,9 +566,15 @@ func _place_camera() -> void:
 	var span: float = maxf(need.y / (room.size.y / screen.y), need.x / (room.size.x / screen.y))
 	_distance = span * 0.5 / tan(deg_to_rad(CAMERA_FOV) * 0.5)
 	var round_about: Basis = Basis(Vector3.UP, _view_turn)
-	var lean: Vector3 = round_about * Vector3(0.0, cos(_view_tilt), sin(_view_tilt))
+	# Stop the camera above the pavement and finish the orbit by lifting
+	# and turning just the preview. Never rotate the saved design.
+	var tilt := minf(_view_tilt, EDIT_LIMIT)
+	var extra := _view_tilt - tilt
+	var lift := sin(extra) * need.length() * 0.5 + maxf(-cos(extra), 0.0) * 0.15
+	_parts.transform = Transform3D(Basis(round_about.x, -extra), Vector3.UP * lift)
+	var lean: Vector3 = round_about * Vector3(0.0, cos(tilt), sin(tilt))
 	var up: Vector3 = round_about * Vector3.FORWARD
-	_camera.transform = Transform3D(Basis.looking_at(-lean, up), lean * _distance)
+	_camera.transform = Transform3D(Basis.looking_at(-lean, up), lean * _distance + _parts.position)
 	# The room is not in the middle of the screen: shift the picture to it.
 	var per_pixel: float = span / screen.y
 	_camera.h_offset = (screen.x * 0.5 - room.get_center().x) * per_pixel
@@ -468,8 +585,9 @@ func _place_camera() -> void:
 func _move_ghost() -> void:
 	var spot: Vector2 = _spot_under(pointer.screen_position)
 	var wanted: bool = (
-		_tool != null and _held < 0 and not pointer.is_down and spot.is_finite() and _on_cardboard(spot)
-		and left(_tool) > 0 and design.part_at(spot) < 0 and _canvas.room().has_point(pointer.screen_position)
+		_tool != null and not _orbiting and not covered and not _name_sheet.visible
+		and _view_tilt <= EDIT_LIMIT and _held < 0 and not pointer.is_down and spot.is_finite() and _on_cardboard(spot)
+		and left(_tool) > 0 and _canvas.room().has_point(pointer.screen_position)
 	)
 	if not wanted:
 		if _ghost != null:
@@ -483,9 +601,11 @@ func _move_ghost() -> void:
 		PartLook.tint(_ghost, Color.WHITE, 0.55)
 		add_child(_ghost)
 	var at: Vector2 = _snapped(spot)
+	var under: int = design.part_at(at)
+	var base: float = design.bottoms[under] + design.tall(under) if under >= 0 else 0.0
 	_ghost.visible = true
 	_ghost.transform = Transform3D(
-		Basis(Vector3.UP, -_tool_turn) * BoatPart.WAYS_UP[_tool_way], Vector3(at.x, _tool.extent(_tool_way).y * 0.5 + 0.002, -at.y)
+		Basis(Vector3.UP, -_tool_turn) * BoatPart.WAYS_UP[_tool_way], Vector3(at.x, base + _tool.extent(_tool_way).y * 0.5 + 0.002, -at.y)
 	)
 
 
@@ -524,18 +644,21 @@ func _refresh() -> void:
 	for index: int in _plan.size():
 		_parts.add_child(_plan_shape(_plan[index], _plan_size - _plan.size() + index + 1, index == 0))
 
+	_cursor.button_pressed = _tool == null and _brush.tool == null
 	for kind: BoatPart in _tray:
+		_tray[kind].button_pressed = _tool == kind
 		_tray[kind].caption = "%d left" % left(kind)
 		if kind.rarity != BoatPart.Rarity.COMMON:
 			_tray[kind].caption += ", %s" % kind.rarity_word().to_lower()
 		_tray[kind].disabled = left(kind) <= 0 and kind != _tool
 	_canvas.settle_tray()
 	for tie: Binder in _tie_tray:
+		_tie_tray[tie].button_pressed = _brush.tool == tie
 		_tie_tray[tie].caption = "%d left" % (tie.supply - design.used_tie(tie))
 	var in_hand: bool = _picked >= 0 and _picked < design.count()
 	var stands: bool = (design.kinds[_picked] if in_hand else _tool) != null and (design.kinds[_picked] if in_hand else _tool).shape == BoatPart.Shape.SAIL
 	for button: UiButton in _part_buttons:
-		button.disabled = (not in_hand and button.text == "Put it back") or (stands and (button.text == "Roll" or button.text == "Tip"))
+		button.disabled = (not in_hand and (_tool == null or button.text == "Put it back")) or (stands and (button.text == "Roll" or button.text == "Tip"))
 		button.queue_redraw()
 	_launch.disabled = design.count() == 0
 	_keep.disabled = design.count() == 0 or Profile.current.hall.size() >= tuning.hall_room
@@ -562,7 +685,11 @@ func _refresh() -> void:
 		var next_plan: int = (_plan_index + 1) % (PLANS.size() + 1)
 		_plan_button.caption = "No plan" if next_plan == PLANS.size() else (PLANS[next_plan]["name"] as String).left(1).to_upper() + (PLANS[next_plan]["name"] as String).substr(1)
 		_plan_button.disabled = design.count() > 0 and _plan_index < 0
-	if not _plan.is_empty() and _held < 0:
+	if _brush.tool != null:
+		_canvas.hint = "Drag %s across the dots. Release to attach. Esc for cursor." % _brush.tool.display_name.to_lower()
+		if design.contacts.is_empty():
+			_canvas.hint = "Place two parts so they touch, then drag across their joint."
+	elif not _plan.is_empty() and _held < 0:
 		var wanted: String = (_plan[0][0] as BoatPart).display_name.to_lower()
 		var how: String = "put %s %s there" % [Pocket.a(wanted), wanted]
 		if (_plan[0][3] as int) == BoatPart.UPSIDE_DOWN and _plan[0][4] != &"":
@@ -580,9 +707,11 @@ func _refresh() -> void:
 		_canvas.hint = "Glued shut. No water can get in, so this one cannot fill."
 	elif in_hand and design.kinds[_picked].swamps and design.ways[_picked] == BoatPart.UPSIDE_DOWN:
 		_canvas.hint = "Mouth down, it holds its air. Glue it onto another cap to seal it."
+	elif _tool != null and in_hand:
+		_canvas.hint = "Click to add another. Choose Cursor or press Esc to move parts."
 	elif in_hand:
 		_canvas.hint = "Drag it to move it. Turn, Roll and Tip set it down a different way."
-	elif design.count() == 0:
+	elif design.count() == 0 and _tool == null:
 		_canvas.hint = "Pick a part at the bottom. Then click on the green mat."
 	elif _tool != null and left(_tool) > 0:
 		var called: String = _tool.display_name.to_lower()
@@ -591,7 +720,7 @@ func _refresh() -> void:
 		if _tool.wicks or _tool.clumps or _tool.melt_rate > 0.0 or _tool.push > 0.0:
 			_canvas.hint += " What will the water do to it?"
 	else:
-		_canvas.hint = "Pick a part at the bottom."
+		_canvas.hint = "Drag a part to move it. Hold the right button and drag to look around."
 	_canvas.queue_redraw()
 
 
@@ -638,9 +767,25 @@ func _build_tray() -> void:
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_canvas)
+	_brush = JoinBrush.new()
+	_brush.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_brush.visible = false
+	_canvas.add_child(_brush)
+	_twine = tuning.binder(&"butcher_twine")
+	_cursor = _big("Cursor")
+	_cursor.toggle_mode = true
+	_cursor.tint = 3
+	_cursor.caption = "Esc"
+	_cursor.picture = func(canvas: CanvasItem, box: Rect2, _ink: Color) -> void:
+		canvas.draw_texture_rect(PointerInput.CURSOR, box, false)
+	_cursor.pressed.connect(_select)
+	_canvas.add_part(&"cursor", _cursor)
 
 	var club: UiButton = UiButton.new("← Club")
-	club.pressed.connect(func() -> void: club_requested.emit())
+	club.pressed.connect(func() -> void:
+		_select()
+		club_requested.emit()
+	)
 	_canvas.add_part(&"club", club)
 
 	# Left: the turntable, and the part in hand.
@@ -683,25 +828,25 @@ func _build_tray() -> void:
 	_name_sheet = NameSheet.new()
 	_layer.add_child(_name_sheet)
 	_name_sheet.named.connect(_keep_boat)
-	var tie_group: ButtonGroup = ButtonGroup.new()
 	var tie_index: int = 0
 	for id: StringName in tuning.binders:
 		var tie: Binder = tuning.binders[id]
 		var pick: UiButton = UiButton.new(tie.display_name)
 		pick.toggle_mode = true
-		pick.button_group = tie_group
+		pick.picture = JoinBrush.draw_icon.bind(tie)
+		pick.font_size = Style.T_CAPTION
 		pick.tint = 4
 		pick.tall = Style.BUTTON_HEIGHT * 1.15
-		pick.pressed.connect(func() -> void: _tie = tie)
+		pick.pressed.connect(_pick_tie.bind(tie))
 		_canvas.add_part(StringName("tie_%d" % tie_index), pick)
 		_tie_tray[tie] = pick
-		if _tie == null:
-			_tie = tie
-			pick.button_pressed = true
 		tie_index += 1
 	_canvas.ties = tie_index
 	_book_button = _big("Origami book")
-	_book_button.pressed.connect(func() -> void: paper_boat_requested.emit())
+	_book_button.pressed.connect(func() -> void:
+		_select()
+		paper_boat_requested.emit()
+	)
 	_canvas.add_part(&"paper", _book_button)
 	var sweep: UiButton = _big("Start again")
 	sweep.pressed.connect(_clear)
@@ -732,7 +877,6 @@ func _fill_tray() -> void:
 		pick.queue_free()
 	_tray_row.clear()
 	_tray.clear()
-	var group: ButtonGroup = ButtonGroup.new()
 	var hidden: int = 0
 	if _tool != null and not Pocket.has(_tool):
 		_tool = null
@@ -744,12 +888,9 @@ func _fill_tray() -> void:
 		pick.tint = 1
 		if Pocket.has(kind):
 			pick.toggle_mode = true
-			pick.button_group = group
 			pick.picture = _draw_part.bind(kind)
 			pick.pressed.connect(_pick.bind(kind))
 			_tray[kind] = pick
-			if _tool == null:
-				_tool = kind
 			pick.button_pressed = kind == _tool
 		else:
 			# Kinds not won or found yet share one button at the end.
@@ -778,7 +919,24 @@ func _draw_part(canvas: CanvasItem, box: Rect2, ink: Color, kind: BoatPart) -> v
 
 
 func _pick(kind: BoatPart) -> void:
+	_select(null if kind == _tool else kind)
+
+
+func _pick_tie(tie: Binder) -> void:
+	_select(null, null if tie == _brush.tool else tie)
+
+
+func _select(kind: BoatPart = null, tie: Binder = null) -> void:
+	_orbiting = false
+	_held = -1
+	_brush.select(tie, design)
+	if pointer.is_down:
+		pointer.feed_release(pointer.screen_position)
+	_canvas.cheer("", 0.0)
 	_tool = kind
+	if kind != null and _view_tilt > EDIT_LIMIT:
+		_view_tilt_to = 0.0
+		_update_side()
 	_tool_turn = 0.0
 	_tool_way = 0
 	_picked = -1
@@ -789,6 +947,7 @@ func _pick(kind: BoatPart) -> void:
 func _ask_keep() -> void:
 	if design.count() == 0:
 		return
+	_select()
 	var taken: PackedStringArray = _kept_names()
 	var offered: String = design.name if not design.name.is_empty() else BoatNames.make(taken)
 	_name_sheet.ask(
@@ -826,8 +985,7 @@ func _clear() -> void:
 	_lost.clear()
 	_plan.clear()
 	_plan_index = -1
-	_picked = -1
-	_refresh()
+	_select()
 
 
 ## Lays a plan out on the mat for the kid to copy: a shape for every part,
@@ -839,7 +997,6 @@ func show_plan(index: int) -> void:
 		return
 	_plan_index = index
 	# Glue is precious: only the steps that ask for it use it.
-	_plan_usual = _tie if _tie != null and not _tie.seals else tuning.binder(&"butcher_twine")
 	for step: Array in PLANS[index]["parts"]:
 		var kind: BoatPart = tuning.part(step[0])
 		if kind != null and left(kind) - _planned(kind) > 0:
@@ -848,15 +1005,10 @@ func show_plan(index: int) -> void:
 	_refresh()
 
 
-## What a step of the plan is stuck on with: what it asks for, picked on
-## the tie row as well, or else whatever is picked there.
+## A plan can ask for glue without putting a glue bottle in the player's hand.
 func _plan_tie(step: Array) -> Binder:
-	var asked: Binder = tuning.binder(step[4]) if step[4] != &"" else _plan_usual
-	if asked == null or design.used_tie(asked) >= asked.supply:
-		return _tie
-	_tie = asked
-	_tie_tray[asked].button_pressed = true
-	return asked
+	var asked: Binder = tuning.binder(step[4])
+	return asked if asked != null and design.used_tie(asked) < asked.supply else _twine
 
 
 ## How many of a kind the plan on the mat still asks for.
@@ -971,9 +1123,9 @@ class BenchCanvas:
 		add_child(button)
 
 	## Says something good for a few seconds.
-	func cheer(words: String) -> void:
+	func cheer(words: String, seconds: float = 6.0) -> void:
 		_cheer = words
-		_cheer_left = 6.0
+		_cheer_left = seconds
 		queue_redraw()
 
 	func _process(delta: float) -> void:
@@ -1066,7 +1218,7 @@ class BenchCanvas:
 		var top: float = MARGIN + TOP_HIGH + Style.GRID_GAP
 		var inner: float = SIDE_WIDE - pad * 2.0
 		var at: Vector2 = Vector2(MARGIN + pad, top + pad)
-		_labels["Turn the mat"] = at
+		_labels["View · Right-drag"] = at
 		at.y += label_high
 		at = _row(at, inner, [&"look_left", &"look_right"])
 		at = _stack(at, inner, [&"look_side"])
@@ -1074,7 +1226,7 @@ class BenchCanvas:
 		_labels["This part"] = at
 		at.y += label_high
 		at = _row(at, inner, [&"part_turn", &"part_roll", &"part_tip"])
-		at = _stack(at, inner, [&"part_away"])
+		at = _stack(at, inner, [&"part_away", &"cursor"])
 		at.y += ROW_GAP
 		_labels["Whole boat"] = at
 		at.y += label_high
@@ -1085,7 +1237,7 @@ class BenchCanvas:
 		at = Vector2(right + pad, top + pad)
 		at = _stack(at, inner, [&"launch", &"keep"])
 		at.y += ROW_GAP
-		_labels["Tie with"] = at
+		_labels["Drag to attach"] = at
 		at.y += label_high
 		var tie_ids: Array[StringName] = []
 		for index: int in ties:

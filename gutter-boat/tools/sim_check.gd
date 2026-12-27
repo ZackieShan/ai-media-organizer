@@ -1,14 +1,14 @@
 extends SceneTree
-## Command line check: runs the game with no window, holds the storm at a
+## Command line check: runs the game on a rendering device, holds the storm at a
 ## fixed strength, and reports how the boat's run went.
 ##
-##   godot --headless --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
+##   godot --disable-render-loop --fixed-fps 60 --path . -s tools/sim_check.gd -- 0.7 120
 ##
 ## The two numbers are the storm strength (0 to 1) and how many seconds of
 ## game time to allow. Add "detail" for a line every second, or "hold" to
 ## keep carrying the boat back upstream so it stays in the water until it
 ## sinks or strands. Add "poke" to clear the leaf dam as the boat reaches
-## it, the way a player would. Without it the dam stays shut. Add "cycle" to
+## it, the way a player would. Pressure and passing cars can also clear it. Add "cycle" to
 ## let the storm rise and fall by its curve instead of holding it still.
 
 var _main: Node = null
@@ -44,10 +44,16 @@ func _initialize() -> void:
 func _physics_process(delta: float) -> bool:
 	if _boat_id == 0:
 		# First tick: the scene is ready, so set the storm and start a clean run.
+		if not (_main.get_node("Water") as FlowField).simulated:
+			push_error("Boat check requires a rendering device")
+			quit(2)
+			return true
 		var storm: Storm = _main.get_node("Storm")
 		if not _cycle:
 			storm.auto = false
+			storm.kind = Storm.Kind.STEADY
 			storm.intensity = _storm_strength
+			(_main.get_node("Water") as FlowField).settle()
 		_main.call("launch")
 		_boat_id = _boat().get_instance_id()
 		return false
@@ -75,8 +81,9 @@ func _physics_process(delta: float) -> bool:
 		_highest_above_water = maxf(
 			_highest_above_water, boat.global_position.y - maxf(water.surface_y, water.ground_y)
 		)
-	if not boat.global_position.is_finite():
-		return _finish("FAILED: position is not a number")
+	if not boat.global_transform.is_finite() or not is_finite(speed) or not water.velocity.is_finite():
+		quit(1)
+		return _finish("FAILED: invalid boat or water state")
 	if _verbose and _elapsed >= _next_report:
 		_next_report += 1.0
 		print("  t=%5.1f  dist=%5.2f  offset=%5.2f  speed=%4.2f  tilt=%5.1f  wet=%3d%%  swamped=%3d%%  soggy=%3d%%  depth=%4.1fcm" % [

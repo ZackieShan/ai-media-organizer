@@ -148,8 +148,22 @@ func _stood(along: float, side: float, out: float, size: float, sink: float) -> 
 
 
 func _show(kind: StringName, places: Array[Transform3D]) -> void:
-	if places.is_empty():
-		return
+	# One course-wide MultiMesh sends every plant to the shadow and
+	# colour passes even if just one fern is in view. Keep small patches
+	# together so the renderer can cull banks and choose LOD locally.
+	var undergrowth := String(kind) in Props.SCANNED_LEAVES or kind == &"grass_tuft"
+	var span := 4.0 if undergrowth else 10.0
+	var groups: Dictionary[Vector2i, Array] = {}
+	for place: Transform3D in places:
+		var key := Vector2i(floori(place.origin.x / span), floori(place.origin.z / span))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(place)
+	for group: Array in groups.values():
+		_patch(kind, group, undergrowth)
+
+
+func _patch(kind: StringName, places: Array, undergrowth: bool) -> void:
 	var many: MultiMesh = MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = Props.mesh(kind)
@@ -158,6 +172,10 @@ func _show(kind: StringName, places: Array[Transform3D]) -> void:
 		many.set_instance_transform(index, places[index])
 	var shown: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	shown.multimesh = many
+	if undergrowth:
+		shown.visibility_range_end = 12.0
+		shown.visibility_range_end_margin = 1.0
+		shown.lod_bias = 0.5
 	if kind == &"grass_tuft":
 		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scenery.add_child(shown)

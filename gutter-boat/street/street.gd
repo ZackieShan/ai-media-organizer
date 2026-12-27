@@ -47,6 +47,9 @@ const PIT_MAP_REACH: float = 1.9
 
 ## Length of the gutter in metres.
 var length: float = 0.0
+## Visible road past the drain. Does not extend the course or its water grid.
+const ROAD_BEYOND: float = 110.0
+const EXTRA_SLABS: int = 22
 ## False on a street with no pothole: the ground is then left whole.
 var pothole: bool = true
 
@@ -114,7 +117,10 @@ func to_course(world_position: Vector3) -> Vector2:
 ## Turns course numbers back into a world position.
 ## [param height] is measured up from the gutter's deepest line.
 func to_world(distance: float, offset: float, height: float = 0.0) -> Vector3:
-	return position_at(distance) + road_dir_at(distance) * offset + Vector3.UP * height
+	var point := position_at(distance) + road_dir_at(distance) * offset + Vector3.UP * height
+	if distance > length and not tuning.stream_bed:
+		point += tangent_at(length) * (distance - length)
+	return point
 
 
 ## Height of the ground above the gutter's deepest line, at this offset from the curb.
@@ -165,11 +171,16 @@ func drain_end() -> float:
 	return length - tuning.drain_end_margin
 
 
+## Keep the hydraulic boundary out of the pavement on through streets.
+func drain_barrier(distance: float) -> float:
+	return tuning.drain_end_rise * smoothstep(drain_end(), drain_end() + 0.3, distance)
+
+
 ## How far the gutter bed is raised above the smooth curve at this distance.
 ## This is the driveway dip, a gentle hump that ends in a short, sharp drop,
-## and the rise that closes off the gutter past the storm drain.
+## and the rise that closes off a stream beyond its pipe.
 func bed_offset(distance: float) -> float:
-	var end_rise: float = tuning.drain_end_rise * smoothstep(drain_end(), drain_end() + 0.3, distance)
+	var end_rise: float = drain_barrier(distance) if tuning.stream_bed else 0.0
 	# A street that goes down in steps has more drops like the driveway's.
 	for step: float in tuning.step_distances:
 		var to_step: float = step - distance
@@ -361,6 +372,9 @@ func _build_mesh() -> void:
 	var faces: PackedVector3Array = PackedVector3Array()
 	var to_local_space: Transform3D = global_transform.affine_inverse()
 	var joints: PackedFloat32Array = _slab_joints()
+	if not tuning.stream_bed:
+		for slab: int in EXTRA_SLABS:
+			joints.append(length + ROAD_BEYOND * float(slab + 1) / float(EXTRA_SLABS))
 	var driveway_from: float = tuning.dip_distance - tuning.driveway_width
 	var pit_reach: float = tuning.pothole_length * 0.5 * PIT_REACH + PIT_GRAIN * 2.0 if pothole else -1.0
 	for slab: int in joints.size() - 1:
@@ -395,7 +409,7 @@ func _build_mesh() -> void:
 			if tuning.stream_bed:
 				continue
 			# A road of stones is a mesh of its own, laid between the curbs.
-			if stones != null and near.x > -0.0005 and far.x < tuning.road_width + 0.0005 and not is_equal_approx(near.x, far.x):
+			if middle < length and stones != null and near.x > -0.0005 and far.x < tuning.road_width + 0.0005 and not is_equal_approx(near.x, far.x):
 				continue
 			var a: Vector3 = to_local_space * to_world(start, near.x, near.y - sunk[0])
 			var b: Vector3 = to_local_space * to_world(start, far.x, far.y - sunk[1])
@@ -446,7 +460,8 @@ func _build_mesh() -> void:
 					nd += _pit_lean(end, near.x, along_end, across_end)
 				_add_smooth_triangle(surface, [a, c, d], [na, nc, nd], color, [places[0], places[2], places[3]])
 				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], color, [places[0], places[1], places[2]])
-			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
+			if middle < length:
+				faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
 
 	if stones != null:
 		faces.append_array(stones.build(self, _mesh_instance))
@@ -634,7 +649,8 @@ func _add_lawn(
 		return
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 7 if side < 0.0 else 11
-	var rows: int = maxi(int(length / 2.0), 1)
+	var street_rows: int = maxi(int(length / 2.0), 1)
+	var rows: int = street_rows + EXTRA_SLABS
 	var lumpy: int = 4
 	# Behind houses the ground carries on level, under them and between them.
 	var has_yard: bool = tuning.setting == "houses" and tuning.yard_depth > 0.0
@@ -644,7 +660,9 @@ func _add_lawn(
 	for row: int in rows + 1:
 		var line: PackedVector3Array = PackedVector3Array()
 		for column: int in columns + 1:
-			var along: float = length * float(row) / float(rows)
+			var along: float = length * float(row) / float(street_rows)
+			if row > street_rows:
+				along = length + ROAD_BEYOND * float(row - street_rows) / float(EXTRA_SLABS)
 			var out: float = tuning.lawn_width * pow(float(column) / float(lumpy), 1.5)
 			var height: float = edge_height
 			if column > lumpy:
@@ -660,7 +678,7 @@ func _add_lawn(
 				if has_yard:
 					bump *= 1.0 - smoothstep(_lawn_level_from() - 2.5, _lawn_level_from() - 0.5, out)
 				height += lawn_rise(out, side) + bump
-			line.append(to_local_space * to_world(clampf(along, 0.0, length), edge + side * out, height))
+			line.append(to_local_space * to_world(clampf(along, 0.0, length + ROAD_BEYOND), edge + side * out, height))
 		grid.append(line)
 	# Each grid point faces the way its neighbours say the ground slopes.
 	var facing: Array[PackedVector3Array] = []

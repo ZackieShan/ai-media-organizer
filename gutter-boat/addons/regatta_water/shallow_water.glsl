@@ -12,8 +12,8 @@
 // thin fast sheet over a drop, the standing wave below it, the surge when a
 // dam goes and the wash from a car all come out of these few lines.
 //
-// The scheme is a first-order finite volume method with hydrostatic
-// reconstruction (Audusse et al. 2004) and an HLL flux. It keeps still water
+// The scheme is a finite volume method with hydrostatic
+// reconstruction (Audusse et al. 2004) and a limited HLL flux. It keeps still water
 // still over any bed, never makes depth negative, and copes with dry ground,
 // steps and walls.
 
@@ -47,22 +47,43 @@ layout(set = 0, binding = 4, std140) uniform Params {
 	vec4 brush_place[BRUSHES];
 	// water added (m/s), its speed along, its speed across, shove (1/s)
 	vec4 brush_push[BRUSHES];
-	// pull of the wind on the surface along and across (m2/s2), how many paddles, unused
+	// uniform wind at 10 m in grid axes (m/s), paddle count, air/water density ratio times Cd
 	vec4 wind;
 	// the box all the paddles lie in: least distance and offset, greatest distance and offset
 	vec4 paddle_box;
 	// centre distance, centre offset, reach along, reach across
 	vec4 paddle_place[PADDLES];
-	// its own speed along and across, hold on the water (m/s), unused
+	// its own speed along and across, hold on the water (m/s), pressure head (m)
 	vec4 paddle_push[PADDLES];
 	// speed the added water spreads outward from the middle at (m/s), unused
 	vec4 brush_more[BRUSHES];
+	// closed tank, spatial wind enabled, wave correction, shear mixing
+	vec4 options;
 } p;
+
+layout(set = 0, binding = 5) uniform sampler2D air_map;
+// Effective bed, drag-weighted hull velocity, drag rate.
+layout(rgba32f, set = 0, binding = 6) uniform restrict image2D forcing;
+layout(push_constant, std430) uniform Pass { int prepare; } pass_id;
+
+// Monotone slope shared by both cells at a face. A turning point,
+// discontinuity next to a flat cell or a dry stencil keeps the HLL flux.
+vec2 limited(vec2 a, vec2 b, vec2 c) {
+	return max(min(a, min(b, c)), vec2(0.0)) + min(max(a, max(b, c)), vec2(0.0));
+}
+
+// Sample free surface and normal velocity one cell beyond each face pair.
+vec3 stencil(ivec2 at, bool across) {
+	vec3 state = imageLoad(state_in, at).xyz;
+	float u = across ? state.z : state.y;
+	return vec3(state.x + imageLoad(forcing, at).x, u / max(state.x, p.dry), state.x);
+}
+
 
 // Water traded across the edge between a cell on the left and one on the
 // right. Each is (depth, depth * speed across the edge, depth * speed along
 // it). Also gives the push of each cell's own depth against a step in the bed.
-vec3 trade(vec3 left, float bed_left, vec3 right, float bed_right, out float push_left, out float push_right) {
+vec3 trade(vec3 left, float bed_left, vec3 right, float bed_right, vec3 before, vec3 after, float dt_over_dx, out float push_left, out float push_right) {
 	float g = p.gravity;
 	float step_top = max(bed_left, bed_right);
 	float h_left = max(left.x + bed_left - step_top, 0.0);
@@ -99,8 +120,50 @@ vec3 trade(vec3 left, float bed_left, vec3 right, float bed_right, out float pus
 				+ slowest * fastest * (vec2(h_right, h_right * speed_right.x) - vec2(h_left, h_left * speed_left.x)))
 				/ (fastest - slowest);
 	}
-	// Sideways motion rides along with whichever water crosses the edge.
-	return vec3(flux, flux.x * (flux.x >= 0.0 ? speed_left.y : speed_right.y));
+	// Return a bounded part of the HLL numerical diffusion in smooth
+	// water. Limit the *free surface*, not depth, to preserve a static lake.
+	float h = min(h_left, h_right);
+	if (min(h, min(before.z, after.z)) > max(4.0 * p.dry, 0.001)) {
+		vec2 l = vec2(left.x + bed_left, speed_left.x);
+		vec2 r = vec2(right.x + bed_right, speed_right.x);
+		vec2 slope = limited(l - before.xy, r - l, after.xy - r);
+		float c = min(wave_left, wave_right);
+		float u = (speed_left.x + speed_right.x) * 0.5;
+		float signal = abs(u) + c;
+		float courant = clamp(dt_over_dx * signal, 0.0, 1.0);
+		float correction = 0.5 * p.options.z * (1.0 - courant) * c;
+		// Fade at jumps, steep steps and rapid drawdown.
+		correction *= 1.0 - smoothstep(0.10, 0.35, abs(r.x - l.x) / h);
+		flux += correction * vec2(slope.x, h * slope.y + u * slope.x);
+	}
+	// Tangential momentum is upwinded. A mixing length proportional
+	// to cell width exchanges momentum where adjacent streams shear.
+	float shear = speed_right.y - speed_left.y;
+	float stress = p.options.w * h * abs(shear) * shear;
+	return vec3(flux, flux.x * (flux.x >= 0.0 ? speed_left.y : speed_right.y) - stress);
+}
+
+// A hull imposes an external pressure p = rho*g*head. Including head
+// in hydrostatic reconstruction on BOTH sides of every face creates
+// displacement and waves without adding or removing any water.
+vec4 build_forcing(vec2 place, float elevation) {
+	vec4 accum = vec4(elevation, 0.0, 0.0, 0.0);
+	if (place.x > p.paddle_box.x && place.x < p.paddle_box.z &&
+			place.y > p.paddle_box.y && place.y < p.paddle_box.w) {
+		for (int i = 0; i < PADDLES; i++) {
+			if (float(i) >= p.wind.z) {
+				break;
+			}
+			vec2 delta = (place - p.paddle_place[i].xy) / p.paddle_place[i].zw;
+			float reach = max(1.0 - dot(delta, delta), 0.0);
+			float drag = p.paddle_push[i].z;
+			accum += vec4(p.paddle_push[i].w, drag * p.paddle_push[i].xy, drag) * (reach * reach);
+		}
+	}
+	if (accum.w > 0.0) {
+		accum.yz /= accum.w;
+	}
+	return accum;
 }
 
 void main() {
@@ -110,20 +173,26 @@ void main() {
 		return;
 	}
 	vec4 bed = imageLoad(bed_map, at);
+	vec2 place = (vec2(at) + 0.5) * vec2(p.dx, p.dy) + vec2(0.0, p.offset_min);
+	if (pass_id.prepare != 0) {
+		imageStore(forcing, at, build_forcing(place, bed.x));
+		return;
+	}
 	vec4 aux = imageLoad(aux_map, at);
 
 	// The top of the block: the storm feeds the gutter here, at the depth and
 	// speed water settles to on this slope.
-	if (at.x == 0) {
+	bool closed = p.options.x > 0.5;
+	if (!closed && at.x == 0) {
 		float depth = max(p.inflow_low + p.inflow_depth - bed.x, 0.0);
-		float speed = pow(depth, 2.0 / 3.0) * sqrt(p.inflow_slope) / bed.y;
+		float speed = min(p.max_speed, pow(depth, 2.0 / 3.0) * sqrt(max(p.inflow_slope, 0.0)) / max(bed.y, 1e-6));
 		imageStore(state_out, at, vec4(depth, depth * speed, 0.0, 0.0));
 		return;
 	}
 
 	ivec2 last = size - 1;
 	vec4 here = imageLoad(state_in, at);
-	vec4 west = imageLoad(state_in, ivec2(at.x - 1, at.y));
+	vec4 west = imageLoad(state_in, ivec2(max(at.x - 1, 0), at.y));
 	vec4 east = imageLoad(state_in, ivec2(min(at.x + 1, last.x), at.y));
 	vec4 south = imageLoad(state_in, ivec2(at.x, max(at.y - 1, 0)));
 	vec4 north = imageLoad(state_in, ivec2(at.x, min(at.y + 1, last.y)));
@@ -131,7 +200,6 @@ void main() {
 
 	// Most of the street is dry most of the time. Dry ground with dry
 	// ground all round it and nothing arriving stays dry.
-	vec2 place = vec2((float(at.x) + 0.5) * p.dx, p.offset_min + (float(at.y) + 0.5) * p.dy);
 	// Is anything being poured or stirred here this step?
 	bool brushed = false;
 	for (int i = 0; i < BRUSHES; i++) {
@@ -142,7 +210,8 @@ void main() {
 		brushed = brushed || dot(from_brush, from_brush) < 1.0;
 	}
 	if (max(max(max(here.x, west.x), max(east.x, south.x)), north.x) <= p.dry && feed <= 0.0 && !brushed) {
-		imageStore(state_out, at, vec4(0.0));
+		// Keep sub-threshold films, including water still draining away.
+		imageStore(state_out, at, vec4(here.x * exp(-max(aux.z, 0.0) * p.dt), 0.0, 0.0, 0.0));
 		return;
 	}
 
@@ -150,8 +219,11 @@ void main() {
 	// water simply runs on, and none ever comes back: water heading back up
 	// the street there meets a wall too. Without that, a pool sloshing at
 	// the bottom of the street would draw in water without end.
+	if (at.x == 0) {
+		west.y = -west.y;
+	}
 	if (at.x == last.x) {
-		east.y = abs(east.y);
+		east.y = closed ? -east.y : abs(east.y);
 	}
 	if (at.y == 0) {
 		south.z = -south.z;
@@ -159,26 +231,39 @@ void main() {
 	if (at.y == last.y) {
 		north.z = -north.z;
 	}
-	float bed_here = bed.x;
-	float bed_west = imageLoad(bed_map, ivec2(at.x - 1, at.y)).x;
-	float bed_east = imageLoad(bed_map, ivec2(min(at.x + 1, last.x), at.y)).x;
-	float bed_south = imageLoad(bed_map, ivec2(at.x, max(at.y - 1, 0))).x;
-	float bed_north = imageLoad(bed_map, ivec2(at.x, min(at.y + 1, last.y))).x;
-
-	float push_a, push_b;
-	// Along the street.
-	vec3 from_west = trade(west.xyz, bed_west, here.xyz, bed_here, push_a, push_b);
-	float west_push = push_b;
-	vec3 to_east = trade(here.xyz, bed_here, east.xyz, bed_east, push_a, push_b);
-	float east_push = push_a;
-	// Across it. Here the speed across the edge is the second of the pair.
-	vec3 from_south = trade(south.xzy, bed_south, here.xzy, bed_here, push_a, push_b);
-	float south_push = push_b;
-	vec3 to_north = trade(here.xzy, bed_here, north.xzy, bed_north, push_a, push_b);
-	float north_push = push_a;
-
+	vec4 external_force = imageLoad(forcing, at);
+	float bed_here = external_force.x;
+	const ivec2 X = ivec2(1, 0);
+	const ivec2 Y = ivec2(0, 1);
+	float bed_west = imageLoad(forcing, max(at - X, ivec2(0))).x;
+	float bed_east = imageLoad(forcing, min(at + X, last)).x;
+	float bed_south = imageLoad(forcing, max(at - Y, ivec2(0))).x;
+	float bed_north = imageLoad(forcing, min(at + Y, last)).x;
+	vec3 w = vec3(bed_west + west.x, west.y / max(west.x, p.dry), west.x);
+	vec3 e = vec3(bed_east + east.x, east.y / max(east.x, p.dry), east.x);
+	vec3 s = vec3(bed_south + south.x, south.z / max(south.x, p.dry), south.x);
+	vec3 n = vec3(bed_north + north.x, north.z / max(north.x, p.dry), north.x);
+	// The outer slope stencil at an interior face must agree on both
+	// sides, even next to a wall where the flux uses mirrored momentum.
+	vec2 centre_velocity = here.yz / max(here.x, p.dry);
+	if (at.x == 0) w.y = centre_velocity.x;
+	if (at.x == last.x) e.y = centre_velocity.x;
+	if (at.y == 0) s.y = centre_velocity.y;
+	if (at.y == last.y) n.y = centre_velocity.y;
 	float along = p.dt / p.dx;
 	float across = p.dt / p.dy;
+	float push_a, push_b;
+	// Along the street.
+	vec3 from_west = trade(west.xyz, bed_west, here.xyz, bed_here, stencil(max(at - 2 * X, ivec2(0)), false), e, along, push_a, push_b);
+	float west_push = push_b;
+	vec3 to_east = trade(here.xyz, bed_here, east.xyz, bed_east, w, stencil(min(at + 2 * X, last), false), along, push_a, push_b);
+	float east_push = push_a;
+	// Across it. Here the speed across the edge is the second of the pair.
+	vec3 from_south = trade(south.xzy, bed_south, here.xzy, bed_here, stencil(max(at - 2 * Y, ivec2(0)), true), n, across, push_a, push_b);
+	float south_push = push_b;
+	vec3 to_north = trade(here.xzy, bed_here, north.xzy, bed_north, s, stencil(min(at + 2 * Y, last), true), across, push_a, push_b);
+	float north_push = push_a;
+
 	float depth = here.x - along * (to_east.x - from_west.x) - across * (to_north.x - from_south.x);
 	vec2 moving = here.yz;
 	moving.x -= along * ((to_east.y + east_push) - (from_west.y + west_push)) + across * (to_north.z - from_south.z);
@@ -223,31 +308,27 @@ void main() {
 		stirred = max(stirred, reach * min(p.brush_push[i].w * 0.02 + p.brush_push[i].x * 2.5, 0.85));
 	}
 
-	// Things in the water hold it back: a boat, a can, a raft jammed across
-	// the channel. Each bit of hull drags the water under it toward its own
-	// speed, exactly as hard as the water drags on it. So water backs up
-	// behind a jam, and a boat leaves slack water in its wake.
-	if (depth > p.dry && place.x > p.paddle_box.x && place.x < p.paddle_box.z
-			&& place.y > p.paddle_box.y && place.y < p.paddle_box.w) {
-		for (int i = 0; i < PADDLES; i++) {
-			if (float(i) >= p.wind.z) {
-				break;
-			}
-			vec2 from_centre = (place - p.paddle_place[i].xy) / p.paddle_place[i].zw;
-			float reach = max(1.0 - dot(from_centre, from_centre), 0.0);
-			if (reach <= 0.0) {
-				continue;
-			}
-			float held = 1.0 - exp(-p.paddle_push[i].z * reach * reach * p.dt / max(depth, 0.002));
-			moving = mix(moving, depth * p.paddle_push[i].xy, held);
-		}
+	// Overlapping patches relax toward their drag-weighted mean.
+	if (depth > p.dry && external_force.w > 0.0) {
+		float held = 1.0 - exp(-external_force.w * p.dt / max(depth, 0.002));
+		float slip = length(external_force.yz - moving / depth);
+		stirred = max(stirred, smoothstep(0.18, 1.0, slip) * smoothstep(0.0, 0.035, external_force.w));
+		moving = mix(moving, depth * external_force.yz, held);
 	}
 
 	// The bed drags on the water: Manning's law, strongest where it runs thin.
 	float foam = 0.0;
 	if (depth > p.dry) {
 		// And the wind drags on its top.
-		moving += p.wind.xy * p.dt;
+		vec2 air = p.wind.xy;
+		if (p.options.y > 0.5) {
+			air = textureLod(air_map, (vec2(at) + 0.5) / vec2(size), 0.0).xy;
+		}
+		// Relative wind stress. Integrate quadratic relaxation analytically
+		// over this substep so a thin film cannot overshoot the air speed.
+		vec2 slip = air - moving / depth;
+		float transfer = p.wind.w * length(slip) * p.dt;
+		moving += slip * (depth * transfer / (depth + transfer));
 		vec2 speed = moving / depth;
 		float pace = length(speed);
 		float drag = 1.0 + p.dt * p.gravity * bed.y * bed.y * pace / (depth * pow(depth, 1.0 / 3.0));
@@ -268,9 +349,14 @@ void main() {
 		float north_surface = north.x > p.dry ? bed_north + north.x : surface_here;
 		vec2 tilt = vec2((east_surface - west_surface) / (2.0 * p.dx), (north_surface - south_surface) / (2.0 * p.dy));
 		float made = smoothstep(0.1, 0.45, length(tilt)) * smoothstep(0.0005, 0.004, depth);
+		// Converging fast streams entrain air. A still steep bank does not.
+		float compression = max(0.0, (w.y - e.y) / (2.0 * p.dx) + (s.y - n.y) / (2.0 * p.dy));
+		float breaking = smoothstep(3.0, 18.0, compression) * smoothstep(0.3, 1.4, pace);
+		made = max(made, breaking * smoothstep(0.002, 0.016, depth) * 0.78);
 		made = max(made, stirred);
 		made = max(made, smoothstep(0.004, 0.03, feed));
 		vec2 carried = clamp(abs(speed) * vec2(along, across), 0.0, 1.0);
+		carried /= max(1.0, carried.x + carried.y);
 		float upstream_along = speed.x >= 0.0 ? west.w : east.w;
 		float upstream_across = speed.y >= 0.0 ? south.w : north.w;
 		float drifting = here.w + carried.x * (upstream_along - here.w) + carried.y * (upstream_across - here.w);
@@ -280,7 +366,6 @@ void main() {
 	}
 	// Numbers too small to matter are rounded off to nothing, so they cannot
 	// pile up at the water's edge.
-	depth = depth < 1e-7 ? 0.0 : depth;
 	moving = mix(moving, vec2(0.0), lessThan(abs(moving), vec2(1e-12)));
 	foam = foam < 1e-3 ? 0.0 : foam;
 	imageStore(state_out, at, vec4(depth, moving, foam));

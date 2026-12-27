@@ -2,10 +2,10 @@ class_name LeafDam
 extends FlowObstacle
 ## A heap of wet leaves across the gutter: a real dam. The water backs up
 ## behind it until it finds a way over the ragged top or round the end, and
-## nothing floats past. When the kid pulls it apart the pool goes all at
-## once and a surge runs down the gutter.
+## nothing floats past. A wheel, a splash, a deep enough pool or a click can
+## break the heap and send a surge down the gutter.
 
-## The dam has been poked and is washing away.
+## The dam is washing away.
 signal cleared
 
 const LEAF_COLORS: Array[Color] = [
@@ -14,8 +14,17 @@ const LEAF_COLORS: Array[Color] = [
 ]
 const LEAF_COUNT: int = 260
 
+@export var flow: FlowField
+var _course := PackedVector2Array()
+var _velocity := PackedVector2Array()
+var _level := PackedFloat32Array()
+var _spin := PackedFloat32Array()
+var _batch: int = 0
+
 ## 1 while the dam holds, falling to 0 as it washes away.
 var _hold: float = 1.0
+var _sample_time: float = 0.0
+var _load: float = 0.0
 var _is_cleared: bool = false
 var _since_bake: float = 0.0
 var _leaves: Array[MeshInstance3D] = []
@@ -49,19 +58,44 @@ func _process(delta: float) -> void:
 	if not _is_cleared:
 		_stir(delta)
 		return
-	# Washing away: the hold drains, the leaves ride off downstream and shrink.
-	_hold = maxf(_hold - delta / tuning.leaf_dam_clear_time, 0.0)
-	for index: int in _leaves.size():
-		var leaf: MeshInstance3D = _leaves[index]
-		leaf.position += _leaf_drift[index] * delta
-		leaf.scale = leaf.scale.lerp(Vector3.ZERO, 1.0 - exp(-2.5 * delta))
-	_since_bake += delta
-	if _since_bake >= 0.1 or _hold <= 0.0:
-		_since_bake = 0.0
-		flow_changed.emit(self)
-	if _hold <= 0.0:
-		for leaf: MeshInstance3D in _leaves:
+	if _hold > 0.0:
+		_hold = maxf(_hold - delta / tuning.leaf_dam_clear_time, 0.0)
+		_since_bake += delta
+		if _since_bake >= 0.1 or _hold <= 0.0:
+			_since_bake = 0.0
+			flow_changed.emit(self)
+	_drift(delta)
+
+
+## Keep the original leaves. Stagger water queries across four frames,
+## interpolating the surface and moving every leaf between samples.
+func _drift(delta: float) -> void:
+	var afloat: bool = false
+	var follow := 1.0 - exp(-delta * 16.0)
+	for i: int in _leaves.size():
+		var leaf := _leaves[i]
+		if not leaf.visible:
+			continue
+		var at := _course[i] + _velocity[i] * delta
+		at.y = clampf(at.y, 0.015, tuning.water_reach)
+		_course[i] = at
+		if at.x >= street.drain_end():
 			leaf.visible = false
+			continue
+		afloat = true
+		if i % 4 == _batch:
+			var water := flow.sample_course(at.x, at.y)
+			var wet := smoothstep(0.001, 0.012, water.depth)
+			var drag := 1.0 - exp(-4.0 * delta * lerpf(11.0, 4.0, wet))
+			_velocity[i] = _velocity[i].lerp(water.current * wet, drag)
+			_level[i] = maxf(water.surface_y, water.ground_y) + 0.002 + 0.001 * float(i % 4)
+			_spin[i] = clampf(water.vorticity * 0.35, -4.0, 4.0) * wet
+		var point := street.to_world(at.x, at.y)
+		point.y = lerpf(leaf.global_position.y, _level[i], follow)
+		leaf.global_position = point
+		leaf.rotate_y(_spin[i] * delta)
+	_batch = (_batch + 1) % 4
+	if not afloat and _hold <= 0.0:
 		set_process(false)
 
 
@@ -103,6 +137,45 @@ func _stir(delta: float) -> void:
 		_leaves[index].transform = Transform3D(Basis(hinge, lift) * home.basis, home.origin + Vector3.UP * sin(lift) * 0.03)
 
 
+## Integrate the pressure difference over the wet face, plus the incoming
+## current's dynamic pressure. Filter short ripples, but respond to a tyre
+## crossing the pile on the exact physics tick it arrives.
+func check_load(car: Car, delta: float) -> void:
+	var half: float = tuning.leaf_dam_thickness * 0.5
+	if car != null and car.hits_dam(distance(), half, tuning.leaf_dam_width, delta):
+		clear()
+		return
+	_sample_time += delta
+	if _sample_time < 0.05:
+		return
+	const SLICES: int = 8
+	var strip: float = tuning.leaf_dam_width / SLICES
+	var reach: float = half + FlowField.CELL_ALONG * 2.5
+	var force: float = 0.0
+	for i: int in SLICES:
+		var offset: float = (float(i) + 0.5) * strip
+		var before: FlowSample = flow.sample_course(distance() - reach, offset)
+		var after: FlowSample = flow.sample_course(distance() + reach, offset)
+		# Both water levels must refer to the same base, even on a slope.
+		var base: float = street.ground_height(distance(), offset)
+		var head: float = maxf(0.0, before.surface_y - base) if before.depth > 0.0 else 0.0
+		var tail: float = maxf(0.0, after.surface_y - base) if after.depth > 0.0 else 0.0
+		var speed: float = maxf(0.0, before.current.x)
+		force += strip * (_pressure(head) - _pressure(tail) + 500.0 * minf(head, tuning.leaf_dam_height) * speed * speed)
+	_load = lerpf(_load, maxf(force, 0.0), 1.0 - exp(-_sample_time / 0.45))
+	_sample_time = 0.0
+	var strength: float = tuning.leaf_dam_strength * (tuning.leaf_dam_width / 1.3) * (tuning.leaf_dam_height / 0.11)
+	if _load >= strength:
+		clear()
+
+
+## Hydrostatic force per metre of width. Water above the crest still
+## presses on the wet face, but there are no leaves above the crest.
+func _pressure(depth: float) -> float:
+	var wet: float = minf(depth, tuning.leaf_dam_height)
+	return 9810.0 * wet * (depth - 0.5 * wet)
+
+
 ## Called by the kid when the dam is clicked.
 func poke(_at: Vector3) -> void:
 	clear()
@@ -116,13 +189,25 @@ func clear() -> void:
 	_collision.set_deferred(&"disabled", true)
 	_body.collision_layer = 0
 	set_process(true)
-	for index: int in _loose:
-		_leaves[index].transform = _leaf_homes[index]
+	_course.resize(_leaves.size())
+	_velocity.resize(_leaves.size())
+	_level.resize(_leaves.size())
+	_spin.resize(_leaves.size())
+	_spin.fill(0.0)
+	for i: int in _leaves.size():
+		_leaves[i].transform = _leaf_homes[i]
+		var origin := _leaves[i].global_position
+		_course[i] = street.to_course(origin)
+		_velocity[i] = Vector2(-_leaf_drift[i].z, _leaf_drift[i].x) * 0.55
+		_level[i] = origin.y
 	cleared.emit()
 
 
 ## Heaps the leaves back up, ready for the next boat.
 func restore() -> void:
+	_load = 0.0
+	_sample_time = 0.0
+	_since_bake = 0.0
 	if not _is_cleared:
 		return
 	_is_cleared = false

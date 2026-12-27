@@ -156,9 +156,17 @@ func _resting(piece: Piece) -> Transform3D:
 	var way: Vector2 = Vector2.from_angle(piece.turn) * piece.half.x
 	var ends: Array[Vector3] = []
 	for end: Vector2 in [piece.at - way, piece.at + way]:
-		ends.append(street.to_world(distance() + end.y, end.x, street.profile_height(end.x) + piece.high * 0.5))
+		var point: Vector3 = street.to_world(distance() + end.y, end.x)
+		point.y = street.ground_height(distance() + end.y, end.x) + piece.high * 0.5
+		ends.append(point)
 	var length: Vector3 = (ends[1] - ends[0]).normalized()
 	var side: Vector3 = length.cross(Vector3.UP).normalized()
+	if kind == Kind.BRANCH:
+		# Roll with the crossfall as well as the slope down the trunk.
+		var step: Vector2 = Vector2.from_angle(piece.turn - PI * 0.5) * 0.12
+		var rise: float = (street.ground_height(distance() + piece.at.y + step.y, piece.at.x + step.x)
+			- street.ground_height(distance() + piece.at.y - step.y, piece.at.x - step.x))
+		side = (side + Vector3.UP * rise / (2.0 * step.length())).slide(length).normalized()
 	return Transform3D(Basis(length, side.cross(length), side), (ends[0] + ends[1]) * 0.5)
 
 
@@ -168,10 +176,19 @@ func _dress(holder: Node3D, piece: Piece, index: int) -> void:
 	var floor: Vector3 = Vector3(0.0, -piece.high * 0.5, 0.0)
 	match kind:
 		Kind.BRANCH when Props.has_generated(&"fallen_branch"):
-			# Modelled 1.2 m long with its broken end at -X, lying on its own underside.
+			# Three low points on the actual mesh (butt, bark and fork)
+			# define its resting plane. Its bounding box is not the trunk.
+			var heel := Vector3(-0.4757, 0.0159, 0.0756)
+			var bark := Vector3(-0.1816, 0.1145, 0.1210)
+			var fork := Vector3(0.4405, 0.1506, -0.3166)
+			var normal := (bark - heel).cross(fork - heel).normalized()
+			var axis := (bark - heel).normalized()
+			var align := Basis(axis, normal, axis.cross(normal)).transposed()
+			var fit := Vector3(tuning.branch_length / 1.17, piece.high / 0.26, tuning.branch_length / 1.2)
 			var limb: MeshInstance3D = Props.instance(&"fallen_branch")
-			limb.scale = Vector3.ONE * tuning.branch_length / 1.2
-			limb.position = floor + Vector3(tuning.branch_length * (0.5 - LOG_SHARE * 0.5), 0.0, 0.0)
+			var contact := floor + Vector3(0.08 * fit.x - piece.half.x, 0.0, 0.0)
+			limb.basis = align.scaled(fit)
+			limb.position = contact - limb.basis * heel
 			holder.add_child(limb)
 		Kind.BRANCH:
 			_add_tube(holder, Vector3.ZERO, piece.half.x * 2.0, piece.high * 0.5, Color(0.33, 0.26, 0.19), 0.0)

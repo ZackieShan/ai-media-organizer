@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="88" viewBox="0 0 480 88" role="img" aria-labelledby="title">
+  <title id="title">Download for Windows</title>
+  <rect x="4" y="8" width="472" height="78" rx="39" fill="#201f1b"/>
+  <rect x="4" y="2" width="472" height="78" rx="39" fill="#ffde77" stroke="#201f1b" stroke-width="3"/>
+  <g fill="#201f1b">
+    <path d="M37 25h15v15H37zm18 0h15v15H55zM37 43h15v15H37zm18 0h15v15H55z"/>
+    <text x="234" y="50" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs" font-family="Arial, Liberation Sans, sans-serif" font-size="27" font-weight="700">Download for Windows</text>
+    <circle cx="427" cy="41" r="24"/>
+  </g>
+  <path d="M427 28v18m-8-8 8 8 8-8m-19 11v5h22v-5" fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

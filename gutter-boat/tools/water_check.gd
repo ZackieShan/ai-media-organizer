@@ -44,8 +44,13 @@ func _physics_process(delta: float) -> bool:
 		_started = true
 		var storm: Storm = _main.get_node("Storm")
 		storm.auto = false
+		storm.kind = Storm.Kind.STEADY
 		storm.intensity = _storm_strength
 		_flow = _main.get_node("Water")
+		if not _flow.simulated:
+			push_error("Water check requires a rendering device")
+			quit(2)
+			return true
 		_flow.settle()
 		print("water check: storm %.2f for %.0f s, simulated: %s, grid %d x %d" % [
 			_storm_strength, _time_limit, _flow.simulated, _flow.columns, _flow.rows,
@@ -78,15 +83,19 @@ func _table() -> void:
 	var broken: bool = false
 	for index: int in range(0, water.size(), 4):
 		var depth: float = water[index]
-		if is_nan(depth) or is_inf(depth):
+		var cell := Vector4(depth, water[index + 1], water[index + 2], water[index + 3])
+		if not cell.is_finite() or depth < 0.0 or cell.w < 0.0 or cell.w > 1.0:
 			broken = true
 			continue
 		volume += depth
 		if depth > 0.002:
 			fastest = maxf(fastest, Vector2(water[index + 1], water[index + 2]).length() / depth)
+	if broken:
+		push_error("Invalid water cell")
+		quit(1)
 	volume *= FlowField.CELL_ALONG * FlowField.CELL_ACROSS * 1000.0
 	print("at %.1f s: %.1f litres in the gutter, fastest water %.2f m/s%s" % [
-		_elapsed, volume, fastest, "  FAILED: not a number" if broken else "",
+		_elapsed, volume, fastest, "  FAILED: invalid water state" if broken else "",
 	])
 	print("    m   depth mm   speed m/s   across m/s   width m   Froude   on curb mm")
 	var distance: float = 0.5

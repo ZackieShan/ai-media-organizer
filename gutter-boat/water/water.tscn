@@ -4,8 +4,8 @@
 [ext_resource type="Script" path="res://water/flow_debug_arrows.gd" id="2_arrows"]
 [ext_resource type="Resource" path="res://tuning/tuning.tres" id="3_tuning"]
 [ext_resource type="Script" path="res://water/water_surface.gd" id="4_surface"]
-[ext_resource type="Shader" path="res://water/water_surface.gdshader" id="5_shader"]
-[ext_resource type="RDShaderFile" path="res://water/shallow_water.glsl" id="6_solver"]
+[ext_resource type="Shader" path="res://addons/regatta_water/water_surface.gdshader" id="5_shader"]
+[ext_resource type="RDShaderFile" path="res://addons/regatta_water/shallow_water.glsl" id="6_solver"]
 
 [node name="Water" type="Node3D"]
 script = ExtResource("1_flow")

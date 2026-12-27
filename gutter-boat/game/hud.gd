@@ -64,7 +64,7 @@ func restyle() -> void:
 	queue_redraw()
 
 
-## Says something good across the middle of the screen for a few seconds.
+## Says something good at the bottom of the screen for a few seconds.
 func say(words: String, seconds: float = 3.5) -> void:
 	cheer = words
 	_cheer_left = seconds
@@ -406,15 +406,19 @@ func _draw_hint() -> void:
 		tint = 4
 	if words.is_empty():
 		return
-	_bubble(words, size.y - 150.0 * Style.U, shape, tint)
+	_bubble(words, size.y - MARGIN, shape, tint)
 
 
 ## What has just happened, along the bottom, and anything to cheer about above it.
 func _draw_message() -> void:
+	var bottom: float = size.y - MARGIN
+	if not message.is_empty():
+		bottom = _draw_status(bottom) - Style.GRID_GAP
 	if not cheer.is_empty():
-		_bubble(cheer, size.y * 0.3, Shapes.Kind.BOXES, 1)
-	if message.is_empty():
-		return
+		_bubble(cheer, bottom, Shapes.Kind.BOXES, 1)
+
+
+func _draw_status(bottom: float) -> float:
 	var font: Font = Style.sans(600.0)
 	var room: float = size.x - MARGIN * 2.0 - Style.SHEET_PAD * 3.2
 	var lines: PackedStringArray = PackedStringArray()
@@ -424,7 +428,7 @@ func _draw_message() -> void:
 	for line: String in lines:
 		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x)
 	var high: float = float(lines.size()) * Style.T_LEDE * 1.5 + Style.SHEET_PAD * 2.0
-	var box: Rect2 = Rect2((size.x - wide) * 0.5 - Style.SHEET_PAD * 1.6, size.y - 60.0 * Style.U - high, wide + Style.SHEET_PAD * 3.2, high)
+	var box: Rect2 = Rect2((size.x - wide) * 0.5 - Style.SHEET_PAD * 1.6, bottom - high, wide + Style.SHEET_PAD * 3.2, high)
 	Style.draw_box(self, Rect2(box.position + Style.SHADOW_MENU, box.size), Style.ink(), Style.RADIUS_SHEET)
 	Style.draw_box(self, box, Style.paper(), Style.RADIUS_SHEET, Style.ink(), Style.STROKE)
 	covered.append(get_global_transform() * box)
@@ -433,11 +437,12 @@ func _draw_message() -> void:
 		var line_wide: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x
 		Style.draw_words(self, font, pen + Vector2((wide - line_wide) * 0.5, 0.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE, Style.ink())
 		pen.y += Style.T_LEDE * 1.5
+	return box.position.y
 
 
 ## A pastel pill with a shape and a sentence, floating over the gutter. A
 ## sentence too long for the screen goes onto a second line.
-func _bubble(words: String, top: float, shape: Shapes.Kind, tint: int) -> void:
+func _bubble(words: String, bottom: float, shape: Shapes.Kind, tint: int) -> void:
 	var font: Font = Style.sans(600.0)
 	var high: float = 58.0 * Style.U
 	var across: float = high * 0.7
@@ -447,7 +452,7 @@ func _bubble(words: String, top: float, shape: Shapes.Kind, tint: int) -> void:
 		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.T_LEDE).x)
 	var step: float = Style.T_LEDE * 1.3
 	var tall: float = high + step * float(lines.size() - 1)
-	var box: Rect2 = Rect2((size.x - wide - across) * 0.5 - high * 0.5, top, wide + across + high * 1.1, tall)
+	var box: Rect2 = Rect2((size.x - wide - across) * 0.5 - high * 0.5, bottom - tall, wide + across + high * 1.1, tall)
 	# It keeps out from under the panels along the top, however tall a big boat has made them.
 	for sheet: Rect2 in _top_sheets:
 		if sheet.grow(Style.GRID_GAP * 0.5).intersects(box):

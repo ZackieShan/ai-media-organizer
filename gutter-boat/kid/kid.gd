@@ -14,7 +14,6 @@ extends Node3D
 ## Physics layer of things a click can touch. They, or a parent, must have a poke() method.
 const TOUCHABLE_LAYER: int = 1 << 3
 const RAY_STEP: float = 0.2
-const RAY_LENGTH: float = 14.0
 
 ## The kid started to blow.
 signal blew
@@ -42,6 +41,9 @@ var _press_point: Vector3 = Vector3.ZERO
 ## Where the breath starts, measured from the camera so it runs along with the kid.
 var _breath_from_camera: Vector3 = Vector3.ZERO
 var _press_in_reach: bool = false
+var _press_can_drop: bool = false
+var _press_from: Vector3
+var _press_ray: Vector3
 var _blowing: bool = false
 ## Out of breath. Lasts until the pointer is let go.
 var _winded: bool = false
@@ -91,10 +93,11 @@ func _process(_delta: float) -> void:
 	if blowing:
 		_puffs.global_position = _breath_origin() + Vector3.UP * 0.035
 		_puffs.direction = _wind_direction
-	_marker.visible = _target_in_reach and not _blowing
+	var can_drop := _target_found and rocks_in_hand > 0 and _rock_fits(street.to_course(_target))
+	_marker.visible = (_target_in_reach or can_drop) and not _blowing
 	if _marker.visible:
 		_marker.global_position = _target + Vector3.UP * 0.004
-	_ghost.visible = _marker.visible and rocks_in_hand > 0 and _rock_fits(street.to_course(_target))
+	_ghost.visible = _marker.visible and can_drop
 	if _ghost.visible:
 		var course: Vector2 = street.to_course(_target)
 		var ground: float = street.profile_height(course.y) - street.pit_depth(course.x, course.y)
@@ -124,9 +127,12 @@ func _on_pointer_pressed(screen_position: Vector2) -> void:
 	_press_screen = screen_position
 	_press_point = _target
 	_press_in_reach = _target_in_reach
+	_press_can_drop = _target_found
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera != null:
 		_breath_from_camera = _target - camera.global_position
+		_press_from = camera.project_ray_origin(screen_position)
+		_press_ray = camera.project_ray_normal(screen_position)
 	_blowing = false
 	_winded = false
 
@@ -153,7 +159,7 @@ func _on_pointer_released(_screen_position: Vector2) -> void:
 	var was_blowing: bool = _blowing
 	_blowing = false
 	_winded = false
-	if not was_blowing and _press_in_reach:
+	if not was_blowing and _press_can_drop:
 		_touch()
 
 
@@ -168,26 +174,53 @@ func _breath_origin() -> Vector3:
 	return at
 
 
-## A click: pick up or pull apart whatever is under the pointer, or else set a rock down.
-func _touch() -> void:
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera == null:
+## A right click only retrieves a rock. It cannot place one, blow,
+## open a hydrant or disturb a leaf dam.
+func _unhandled_input(event: InputEvent) -> void:
+	if not active or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	var from: Vector3 = camera.project_ray_origin(_press_screen)
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		from, from + camera.project_ray_normal(_press_screen) * RAY_LENGTH, TOUCHABLE_LAYER
-	)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		var at: Vector3 = hit["position"]
-		if from.distance_to(at) <= tuning.kid_reach + 0.3:
-			var node: Node = hit["collider"]
-			while node != null and not node.has_method(&"poke"):
-				node = node.get_parent()
-			if node != null:
-				node.call(&"poke", at)
-				return
-	_place_rock(_press_point)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		# Distant stones can be smaller than the cursor. Give them a small
+		# minimum screen target and choose the closest match under the tip.
+		var best: Rock = null
+		var nearest: float = INF
+		for rock: Rock in _rocks():
+			var at := rock.global_position
+			if camera.is_position_behind(at) or camera.global_position.distance_to(at) > tuning.rock_reach + tuning.rock_radius:
+				continue
+			var center := camera.unproject_position(at)
+			var edge := camera.unproject_position(at + camera.global_basis.x * tuning.rock_radius)
+			var miss := center.distance_to(event.position)
+			if miss <= maxf(10.0 * Style.U, center.distance_to(edge)) and miss < nearest:
+				best = rock
+				nearest = miss
+		if best != null:
+			_take(best)
+		get_viewport().set_input_as_handled()
+
+
+func _poke(from: Vector3, ray: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, from + ray * tuning.rock_reach, TOUCHABLE_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var at: Vector3 = hit.position
+	var node: Node = hit.collider
+	while node != null and not node.has_method(&"poke"):
+		node = node.get_parent()
+	if node == null:
+		return false
+	if not node is Rock and from.distance_to(at) > tuning.kid_reach + 0.3:
+		return false
+	node.call(&"poke", at)
+	return true
+
+
+func _touch() -> void:
+	# Use the same ray the preview showed, even as the camera runs along.
+	if not _poke(_press_from, _press_ray):
+		_place_rock(_press_point)
 
 
 func _place_rock(at: Vector3) -> void:
@@ -219,6 +252,8 @@ func _rock_fits(course: Vector2) -> bool:
 
 
 func _take(rock: Rock) -> void:
+	if rock.is_queued_for_deletion():
+		return
 	flow.remove_obstacle(rock)
 	rock.queue_free()
 	rocks_in_hand += 1
@@ -243,10 +278,9 @@ func _aim(screen_position: Vector2) -> void:
 	var along: Vector3 = camera.project_ray_normal(screen_position)
 	var near: float = 0.0
 	var far: float = 0.0
-	# Only look as far as the kid could reach, with a little to spare.
-	var limit: float = minf(RAY_LENGTH, tuning.kid_reach + 0.8)
+	var limit: float = maxf(tuning.rock_reach, tuning.kid_reach)
 	while far < limit:
-		far += RAY_STEP
+		far = minf(far + RAY_STEP, limit)
 		if _height_above_surface(from + along * far) <= 0.0:
 			_target_found = true
 			break
@@ -263,6 +297,7 @@ func _aim(screen_position: Vector2) -> void:
 	var water: FlowSample = flow.sample(_target)
 	_target.y = maxf(water.surface_y, water.ground_y)
 	_target_in_reach = far <= tuning.kid_reach
+	_target_found = far <= tuning.rock_reach
 
 
 func _height_above_surface(at: Vector3) -> float:

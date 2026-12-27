@@ -124,12 +124,18 @@ func note(
 ## [kind, spot, turn] for each, so the bench can show where it went.
 func what_is_left(lost: Array[Array]) -> BoatDesign:
 	var left: BoatDesign = BoatDesign.new()
+	var kept: Dictionary[int, int] = {}
 	for part: int in design.count():
 		if gone[part] != 0 or clumped[part] != 0 or tattered[part] != 0:
 			lost.append([design.kinds[part], design.spots[part], design.turns[part], design.ways[part]])
 			continue
 		var index: int = left.add(design.kinds[part], design.spots[part], design.turns[part], design.ties[part], design.ways[part])
+		kept[part] = index
 		left.loose[index] = loose[part]
+	for pair: Vector2i in design.painted:
+		if kept.has(pair.x) and kept.has(pair.y):
+			left.painted[Vector2i(kept[pair.x], kept[pair.y])] = design.painted[pair]
+	left.settle()
 	left.take_record(design)
 	return left
 

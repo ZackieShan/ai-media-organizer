@@ -317,9 +317,7 @@ extends Resource
 @export_range(0.0, 2.0, 0.05) var surface_slope_push: float = 1.0
 ## The steepest surface that push takes any notice of, as a rise per metre.
 @export_range(0.05, 2.0, 0.05) var surface_slope_most: float = 0.6
-## How hard things in the water hold it back, so that it backs up behind a
-## jam and leaves a wake. 1 is equal and opposite to the drag on them. 0
-## makes the water ignore whatever floats in it.
+## Strength of hull pressure and drag feedback. Zero decouples the hulls.
 @export_range(0.0, 3.0, 0.05) var hold_back: float = 1.0
 ## A hull that fills this share of the water's depth or more starts to dam
 ## it: the water has to go round, not under.
@@ -352,6 +350,8 @@ extends Resource
 @export_range(0.0, 0.3, 0.005) var water_bending: float = 0.05
 ## How glossy the water is. Lower is shinier.
 @export_range(0.02, 1.0, 0.01) var water_roughness: float = 0.04
+## Trace opaque objects in the screen depth buffer. Disable to save GPU time.
+@export var water_reflections: bool = true
 ## How lively the small ripples that catch the light are.
 @export_range(0.0, 2.0, 0.05) var water_ripple_detail: float = 0.6
 ## How readily breaking water turns white.
@@ -399,6 +399,8 @@ extends Resource
 @export_range(0.01, 0.2, 0.005) var leaf_dam_manning: float = 0.08
 ## How long the dam takes to wash away once poked.
 @export_range(0.1, 5.0, 0.1, "suffix:s") var leaf_dam_clear_time: float = 1.2
+## Sustained downstream force needed to wash out a 1.3 m wide, 11 cm tall heap.
+@export_range(1.0, 150.0, 1.0, "suffix:N") var leaf_dam_strength: float = 26.0
 
 @export_group("Valley gutter")
 ## How bleached and worn the road is. 0 is dark new tar, 1 is old pale grey.
@@ -648,7 +650,7 @@ extends Resource
 @export_range(0.1, 2.0, 0.05, "suffix:m") var car_splash_throw: float = 0.8
 ## How fast that water is moving toward the curb when it lands.
 @export_range(0.0, 8.0, 0.1, "suffix:m/s") var car_splash_speed: float = 3.8
-## How much water a wheel flings in a downpour, as depth a second where it lands.
+## Peak depth flux entrained by the tyre spray, limited by water at the wheel.
 @export_range(0.0, 1.0, 0.01, "suffix:m/s") var car_splash_water: float = 0.32
 ## Share of that it still flings in a drizzle, when the road is barely wet.
 @export_range(0.0, 1.0, 0.05) var car_splash_dry: float = 0.3
@@ -853,8 +855,10 @@ extends Resource
 @export_group("Kid")
 ## How tall the mouse pointer is, as a share of the screen's height. Big, so it is hard to lose.
 @export_range(0.02, 0.12, 0.005) var cursor_size: float = 0.055
-## How far from the camera the kid can reach, to blow or to set a rock down.
+## How far from the camera the kid can reach to blow.
 @export_range(0.5, 10.0, 0.1, "suffix:m") var kid_reach: float = 1.6
+## Longer reach for tossing or retrieving stones down the block.
+@export_range(2.0, 30.0, 0.5, "suffix:m") var rock_reach: float = 12.0
 
 @export_group("Breath")
 ## Speed of the air where a breath starts. Pursed lips manage about 4 m/s at arm's length.

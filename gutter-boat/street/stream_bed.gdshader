@@ -33,31 +33,64 @@ void vertex() {
 	BINORMAL = normalize(cross(NORMAL, TANGENT));
 }
 
+// Derivatives must be available on both sides of the material boundary.
+// Use the rotated copy only where needed, with a consistent tangent frame.
+vec3 sample_pair(sampler2D tex, vec2 at, vec2 dx, vec2 dy, float rotation, float shift, float pick) {
+	vec3 first = vec3(0.0);
+	if (pick < 1.0) {
+		first = textureGrad(tex, at, dx, dy).rgb;
+	}
+	if (pick <= 0.0) {
+		return first;
+	}
+	vec2 scale = vec2(rotation, -rotation);
+	return mix(first, textureGrad(tex, at.yx * scale + shift, dx.yx * scale, dy.yx * scale).rgb, pick);
+}
+
+vec3 detail_normal(sampler2D tex, vec2 at, vec2 dx, vec2 dy, float rotation, float shift, float pick) {
+	if (pick < 0.5) {
+		return textureGrad(tex, at, dx, dy).rgb;
+	}
+	vec2 scale = vec2(rotation, -rotation);
+	vec3 n = textureGrad(tex, at.yx * scale + shift, dx.yx * scale, dy.yx * scale).rgb;
+	return vec3(1.0 - n.y, n.x, n.z);
+}
+
 void fragment() {
-	// Two copies of each photograph, one turned and a different size, so the repeats do not show.
 	float pick = smoothstep(0.35, 0.65, noise(UV * 0.8 + 3.7));
-	vec2 a = UV / floor_size;
-	vec2 b = vec2(UV.y, -UV.x) / floor_size * 0.77 + 0.37;
-	vec2 c = UV / bank_size;
-	vec2 d = vec2(UV.y, -UV.x) / bank_size * 0.71 + 0.61;
-	vec3 stones = mix(texture(floor_map, a).rgb, texture(floor_map, b).rgb, pick) * floor_color;
-	vec3 earth = mix(texture(bank_map, c).rgb, texture(bank_map, d).rgb, pick) * bank_color;
-	vec3 stones_arm = mix(texture(floor_arm, a).rgb, texture(floor_arm, b).rgb, pick);
-	vec3 earth_arm = mix(texture(bank_arm, c).rgb, texture(bank_arm, d).rgb, pick);
-	// The edge is ragged: pebbles washed up the bank, tongues of earth down it.
 	float ragged = COLOR.r + (noise(UV * 5.0) - 0.5) * 0.5 + (noise(UV * 19.0 + 4.0) - 0.5) * 0.3;
 	float up = smoothstep(0.42, 0.62, ragged);
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
+	vec3 color = vec3(0.0);
+	vec3 arm = vec3(0.0);
+	vec3 normal = vec3(0.0);
+	if (up < 1.0) {
+		vec2 st = UV / floor_size;
+		vec2 sx = dx / floor_size;
+		vec2 sy = dy / floor_size;
+		color = sample_pair(floor_map, st, sx, sy, 0.77, 0.37, pick) * floor_color;
+		arm = sample_pair(floor_arm, st, sx, sy, 0.77, 0.37, pick);
+		normal = detail_normal(floor_normal, st, sx, sy, 0.77, 0.37, pick);
+	}
+	if (up > 0.0) {
+		vec2 st = UV / bank_size;
+		vec2 sx = dx / bank_size;
+		vec2 sy = dy / bank_size;
+		color = mix(color, sample_pair(bank_map, st, sx, sy, 0.71, 0.61, pick) * bank_color, up);
+		arm = mix(arm, sample_pair(bank_arm, st, sx, sy, 0.71, 0.61, pick), up);
+		normal = mix(normal, detail_normal(bank_normal, st, sx, sy, 0.71, 0.61, pick), up);
+	}
 	// Where they meet is bare and always damp.
 	float bare = smoothstep(0.2, 0.45, ragged) * (1.0 - smoothstep(0.6, 0.9, ragged));
-	vec3 color = mix(stones, earth, up);
 	color = mix(color, color * vec3(0.55, 0.5, 0.44), bare * 0.75);
 	color *= 0.8 + 0.4 * noise(UV * 1.7 + 11.0);
 	float damp = max(wetness * mix(1.0, 0.7, up), (1.0 - smoothstep(0.3, 0.75, ragged)) * 0.75);
 	ALBEDO = color * mix(1.0, 0.58, damp);
-	float rough = mix(stones_arm.g, earth_arm.g, up);
+	float rough = arm.g;
 	ROUGHNESS = mix(rough, mix(0.28, 0.62, up), damp);
-	AO = mix(stones_arm.r, earth_arm.r, up);
-	NORMAL_MAP = mix(mix(texture(floor_normal, a).rgb, texture(floor_normal, b).rgb, step(0.5, pick)), mix(texture(bank_normal, c).rgb, texture(bank_normal, d).rgb, step(0.5, pick)), up);
+	AO = arm.r;
+	NORMAL_MAP = normal;
 	NORMAL_MAP_DEPTH = 1.0;
 	SPECULAR = 0.45;
 }

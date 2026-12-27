@@ -49,14 +49,17 @@ func _physics_process(delta: float) -> bool:
 		var storm: Storm = _main.get_node("Storm")
 		storm.set("auto", false)
 		storm.intensity = STORM
+		_flow.settle()
 		# Nothing may happen that the check did not ask for.
 		for quiet: String in ["Car", "Debris", "Hydrant", "FrogUpper", "FrogMiddle", "FrogLower"]:
 			if _main.has_node(quiet):
 				_main.get_node(quiet).process_mode = Node.PROCESS_MODE_DISABLED
 		_wind.set_physics_process(false)
+		_wind.field.steady = Vector3.ZERO
 		(_main.get_node("Water/Surface") as Node).set_process(false)
 		if not _flow.simulated:
-			print("The water is not being simulated here (no graphics card). Nothing to check.")
+			push_error("Physics check requires a rendering device")
+			quit(2)
 			return true
 		return false
 	_clock += delta
@@ -86,6 +89,9 @@ func _step() -> void:
 			_until = _clock + 4.0
 		1:
 			var after: Vector3 = _measure()
+			if not after.is_finite() or after.y >= _before.y or after.x <= _before.x:
+				push_error("Boom did not slow and deepen the current")
+				quit(1)
 			print("\n3. A boom of 15 twigs held across the channel at %.1f m (%d bits of hull holding the water back)" % [
 				JAM_AT, _flow.paddle_count()])
 			print("   depth under it        %.1f mm -> %.1f mm" % [_before.x * 1000.0, after.x * 1000.0])
@@ -98,7 +104,7 @@ func _step() -> void:
 			print("   with hold_back at 0   depth %.1f mm, under it %.2f, wake %.2f m/s (the water ignores the boom)" % [
 				without.x * 1000.0, without.y, without.z])
 			_tuning.hold_back = 1.0
-			_boat.queue_free()
+			_main.call("_clear_boats")
 			_until = _clock + 2.0
 		3:
 			_boat = _launch(BoatDesign.starter(_tuning), 1.2, 0.22, 0.0)
@@ -167,8 +173,9 @@ func _check_churn() -> void:
 			var off: Vector3 = here.velocity - smooth
 			sum_along += pow(off.dot(along), 2.0)
 			sum_across += pow(off.dot(outward), 2.0)
-			churn += here.churn
-		churn /= float(count)
+			churn += here.churn * here.churn
+		# Compare RMS with RMS even when part of a reach is almost dry.
+		churn = sqrt(churn / count)
 		print("   %4.1f m   %4.1f mm   %.2f     %.3f m/s     %.3f m/s      %.3f m/s       %.2f" % [
 			place.x, calm.depth * 1000.0, calm.velocity.length(), churn, sqrt(sum_along / float(count)),
 			sqrt(sum_across / float(count)), sqrt(sum_along / float(count)) / maxf(churn, 0.0001)])
@@ -179,7 +186,7 @@ func _check_churn() -> void:
 func _check_wind() -> void:
 	print("\n2. A steady 5 m/s wind at head height, blowing straight across the street at %.1f m" % JAM_AT)
 	var gustiness: float = _tuning.wind_gustiness
-	_tuning.wind_gustiness = 0.0
+	_wind.field.gustiness = 0.0
 	var outward: Vector3 = _street.road_dir_at(JAM_AT)
 	print("   height above the water    1 cm   4 cm   10 cm   50 cm   2 m")
 	var line: String = "   share of it left         "
@@ -188,14 +195,14 @@ func _check_wind() -> void:
 	print(line)
 	print("   4 cm above the water, at   5 cm    20 cm   50 cm   90 cm   1.5 m from the curb")
 	for toward: float in [1.0, -1.0]:
-		_wind.set("_steady", outward * 5.0 * toward)
+		_wind.field.steady = outward * 5.0 * toward
 		line = "   blowing %s  " % ("off the sidewalk " if toward > 0.0 else "onto the curb    ")
 		for offset: float in [0.05, 0.2, 0.5, 0.9, 1.5]:
 			var spot: Vector3 = _street.to_world(JAM_AT, offset)
 			line += "%5.2f   " % absf(_wind.at(spot, JAM_AT, offset, 0.04).dot(outward))
 		print(line + "m/s")
-	_wind.set("_steady", Vector3.ZERO)
-	_tuning.wind_gustiness = gustiness
+	_wind.field.steady = Vector3.ZERO
+	_wind.field.gustiness = gustiness
 
 
 func _turn_to_wind() -> void:
@@ -210,6 +217,9 @@ func _turn_to_wind() -> void:
 	if _loads.size() < _turns.size():
 		_loads.append(_boat.get("_wind_load"))
 		return
+	if not (_loads[0] > _loads[1] and _loads[1] > _loads[2] and _loads[2] > _loads[3]):
+		push_error("Sail load did not fall as the raft turned")
+		quit(1)
 	var sail: BoatPart = _tuning.part(&"leaf_sail")
 	var flat_out: float = 0.5 * _tuning.air_density * 9.0 * sail.sail_area * _tuning.sail_force
 	print("\n5. A 3 m/s wind on the raft's leaf sail (%.0f cm2), the raft held still" % (sail.sail_area * 10000.0))

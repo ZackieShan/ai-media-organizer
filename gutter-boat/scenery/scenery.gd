@@ -99,7 +99,7 @@ func _build_lamps() -> void:
 	if tuning.lamp_spacing <= 0.0:
 		return
 	var distance: float = tuning.lamp_first_distance
-	while distance < street.length:
+	while distance < street.length + (0.0 if tuning.stream_bed else 45.0):
 		var foot: Vector3 = street.to_world(distance, -1.2, tuning.curb_height)
 		var across: Vector3 = street.road_dir_at(distance)
 		var along: Vector3 = street.tangent_at(distance)
@@ -130,7 +130,7 @@ func _build_lamps() -> void:
 			shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			lamp.add_child(shown)
 		distance += tuning.lamp_spacing
-		if not tuning.lamps_lit:
+		if not tuning.lamps_lit or distance - tuning.lamp_spacing > street.length:
 			continue
 
 		var light: SpotLight3D = SpotLight3D.new()
@@ -311,7 +311,7 @@ func _build_backdrop() -> void:
 ## The dashed line down the middle of a road wide enough for two cars:
 ## strips of worn paint lying a hair above the tar.
 func _build_road_line() -> void:
-	if not tuning.road_line or tuning.road_width < ROAD_LINE_FROM:
+	if tuning.stream_bed or not tuning.road_line or tuning.road_width < ROAD_LINE_FROM:
 		return
 	var middle: float = (tuning.road_width + tuning.pan_width) * 0.5
 	var height: float = street.profile_height(middle) + ROAD_LINE_PROUD
@@ -319,7 +319,7 @@ func _build_road_line() -> void:
 	var surface: SurfaceTool = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var at: float = tuning.road_line_gap * 0.5
-	while at + tuning.road_line_dash < street.length:
+	while at + tuning.road_line_dash < street.length + Street.ROAD_BEYOND:
 		# In short pieces, so that a dash bends with the road.
 		var pieces: int = maxi(int(ceilf(tuning.road_line_dash / 0.5)), 1)
 		for piece: int in pieces:

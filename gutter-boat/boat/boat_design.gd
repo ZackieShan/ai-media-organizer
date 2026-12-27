@@ -27,8 +27,12 @@ var ties: Array[Binder] = []
 var bottoms: PackedFloat32Array = PackedFloat32Array()
 ## Pairs of parts that are lashed together. Worked out by [method settle].
 var lashings: Array[Vector2i] = []
-## What each of those lashings is made with: whatever the upper of the two
-## parts was tied on with. Worked out by [method settle].
+## Each physical contact, including ones with no supplies left. The overlap
+## polygon lets the builder paint the whole seam, even on a long pair of sticks.
+var contacts: Dictionary[Vector2i, PackedVector2Array] = {}
+## Hand-applied materials override the default on the upper part per joint.
+var painted: Dictionary[Vector2i, Binder] = {}
+## What each of those lashings is made with. Worked out by [method settle].
 var lashing_ties: Array[Binder] = []
 ## How many places parts touch but are not tied, because what the upper one
 ## was to be tied with has run out. Worked out by [method settle].
@@ -58,6 +62,12 @@ func add(kind: BoatPart, spot: Vector2, turn: float, tie: Binder = null, way_up:
 
 
 func remove(index: int) -> void:
+	var kept: Dictionary[Vector2i, Binder] = {}
+	for pair: Vector2i in painted:
+		if pair.x != index and pair.y != index:
+			var shift := Vector2i(int(pair.x > index), int(pair.y > index))
+			kept[pair - shift] = painted[pair]
+	painted = kept
 	kinds.remove_at(index)
 	spots.remove_at(index)
 	turns.remove_at(index)
@@ -74,12 +84,19 @@ func bring_to_top(index: int, tie: Binder) -> int:
 	var spot: Vector2 = spots[index]
 	var turn: float = turns[index]
 	var way_up: int = ways[index]
+	var moved: Dictionary[Vector2i, Binder] = {}
+	for pair: Vector2i in painted:
+		if pair.x == index or pair.y == index:
+			var other: int = pair.y if pair.x == index else pair.x
+			moved[Vector2i(other - int(other > index), count() - 1)] = painted[pair]
 	remove(index)
+	painted.merge(moved)
 	return add(kind, spot, turn, tie, way_up)
 
 
 func clear() -> void:
 	kinds.clear()
+	painted.clear()
 	spots.clear()
 	turns.clear()
 	ways.clear()
@@ -100,6 +117,7 @@ func copy() -> BoatDesign:
 	twin.turns = turns.duplicate()
 	twin.ways = ways.duplicate()
 	twin.ties = ties.duplicate()
+	twin.painted = painted.duplicate()
 	twin.loose = loose.duplicate()
 	twin.take_record(self)
 	twin.settle()
@@ -127,9 +145,14 @@ func to_data(tuning: Tuning, as_it_lies: bool = false) -> Dictionary:
 			"kind": String(tuning.part_id(kinds[index])), "x": spots[index].x, "y": spots[index].y, "turn": turns[index],
 			"way": ways[index], "tie": String(tuning.binder_id(ties[index])),
 		})
+		if not painted.is_empty():
+			parts[index]["id"] = index
 		if as_it_lies and loose[index] != 0:
 			parts[index]["loose"] = 1
-	return {"name": name, "voyages": voyages, "drains": drains, "cred": cred, "best": best, "parts": parts}
+	var joins: Array[Dictionary] = []
+	for pair: Vector2i in painted:
+		joins.append({"a": pair.x, "b": pair.y, "tie": String(tuning.binder_id(painted[pair]))})
+	return {"name": name, "voyages": voyages, "drains": drains, "cred": cred, "best": best, "parts": parts, "joins": joins}
 
 
 ## A design read back from a player's file. Parts of a kind the game no
@@ -146,6 +169,8 @@ static func from_data(data: Dictionary, tuning: Tuning) -> BoatDesign:
 	design.drains = int(number.call(data.get("drains")))
 	design.cred = int(number.call(data.get("cred")))
 	design.best = number.call(data.get("best"))
+	# Pocket filtering may have removed parts before loading this boat.
+	var ids: Dictionary[int, int] = {}
 	var listed: Variant = data.get("parts")
 	for part: Variant in (listed if listed is Array else []):
 		if not part is Dictionary:
@@ -153,12 +178,23 @@ static func from_data(data: Dictionary, tuning: Tuning) -> BoatDesign:
 		var kind: BoatPart = tuning.parts.get(StringName(str(part.get("kind", ""))))
 		if kind == null:
 			continue
+		if part.has("id"):
+			ids[int(number.call(part.id))] = design.count()
 		design.kinds.append(kind)
 		design.spots.append(Vector2(number.call(part.get("x")), number.call(part.get("y"))))
 		design.turns.append(number.call(part.get("turn")))
 		design.ways.append(clampi(int(number.call(part.get("way"))), 0, BoatPart.WAYS_UP.size() - 1))
 		design.ties.append(tuning.binders.get(StringName(str(part.get("tie", "")))))
 		design.loose.append(1 if number.call(part.get("loose")) != 0.0 else 0)
+	var joins: Variant = data.get("joins")
+	for joint: Variant in (joins if joins is Array else []):
+		if not joint is Dictionary:
+			continue
+		var a: int = ids.get(int(number.call(joint.get("a", -1))), -1)
+		var b: int = ids.get(int(number.call(joint.get("b", -1))), -1)
+		var tie: Binder = tuning.binders.get(StringName(str(joint.get("tie", ""))))
+		if a >= 0 and b > a and tie != null:
+			design.painted[Vector2i(a, b)] = tie
 	design.settle()
 	return design
 
@@ -181,17 +217,17 @@ func used_tie(tie: Binder) -> int:
 
 ## Where a lashing is, as a point in the boat like [method middle].
 func lashing_spot(index: int) -> Vector3:
-	var pair: Vector2i = lashings[index]
-	var shared: Array[PackedVector2Array] = Geometry2D.intersect_polygons(outline(pair.x, TOUCH), outline(pair.y, TOUCH))
-	var at: Vector2 = (spots[pair.x] + spots[pair.y]) * 0.5
-	if not shared.is_empty():
-		at = Vector2.ZERO
-		for corner: Vector2 in shared[0]:
-			at += corner
-		at /= float(shared[0].size())
+	return contact_spot(lashings[index])
+
+
+func contact_spot(pair: Vector2i) -> Vector3:
+	var at := Vector2.ZERO
+	for corner: Vector2 in contacts[pair]:
+		at += corner
+	at /= float(contacts[pair].size())
 	var height: float = maxf(bottoms[pair.x], bottoms[pair.y])
 	if is_equal_approx(bottoms[pair.x], bottoms[pair.y]):
-		height += minf(kinds[pair.x].height, kinds[pair.y].height) * 0.5
+		height += minf(tall(pair.x), tall(pair.y)) * 0.5
 	return Vector3(at.x, height, -at.y)
 
 
@@ -231,6 +267,7 @@ func part_at(spot: Vector2) -> int:
 func settle() -> void:
 	bottoms.resize(count())
 	lashings.clear()
+	contacts.clear()
 	lashing_ties.clear()
 	untied = 0
 	var spent: Dictionary[Binder, int] = {}
@@ -238,11 +275,12 @@ func settle() -> void:
 	for index: int in count():
 		outlines.append(outline(index, TOUCH))
 		var rests_at: float = 0.0
-		var over: PackedInt32Array = PackedInt32Array()
+		var over: Dictionary[int, PackedVector2Array] = {}
 		for below: int in index:
-			if Geometry2D.intersect_polygons(outlines[index], outlines[below]).is_empty():
+			var shared := Geometry2D.intersect_polygons(outlines[index], outlines[below])
+			if shared.is_empty():
 				continue
-			over.append(below)
+			over[below] = shared[0]
 			if _crosses(index, below):
 				rests_at = maxf(rests_at, bottoms[below] + tall(below))
 		bottoms[index] = rests_at
@@ -251,13 +289,54 @@ func settle() -> void:
 		for below: int in over:
 			if bottoms[below] + tall(below) < rests_at - REACH or bottoms[below] > rests_at + tall(index) + REACH:
 				continue
-			var tie: Binder = ties[index]
-			if tie == null or spent.get(tie, 0) < tie.supply:
-				lashings.append(Vector2i(below, index))
-				lashing_ties.append(tie)
-				spent[tie] = spent.get(tie, 0) + 1
-			else:
+			contacts[Vector2i(below, index)] = over[below]
+	for pair: Vector2i in painted.keys():
+		if not contacts.has(pair):
+			painted.erase(pair)
+	# Reserve hand-placed material first. Automatic ties cannot steal
+	# the last strip of tape when a new part lands earlier in the stack.
+	for pair: Vector2i in painted.keys():
+		var tie: Binder = painted[pair]
+		if spent.get(tie, 0) < tie.supply:
+			spent[tie] = spent.get(tie, 0) + 1
+		else:
+			painted.erase(pair)
+	for pair: Vector2i in contacts:
+		var tie: Binder = painted.get(pair, ties[pair.y])
+		if not painted.has(pair) and tie != null:
+			if spent.get(tie, 0) >= tie.supply:
 				untied += 1
+				continue
+			spent[tie] = spent.get(tie, 0) + 1
+		lashings.append(pair)
+		lashing_ties.append(tie)
+
+
+func has_binding(pair: Vector2i, tie: Binder) -> bool:
+	return painted.get(pair, ties[pair.y]) == tie and lashings.has(pair)
+
+
+## Commit one stroke, charging only for distinct new joins in drag order.
+func bind_contacts(pairs: Array[Vector2i], tie: Binder) -> int:
+	var left: int = tie.supply - used_tie(tie)
+	var changed: int = 0
+	for pair: Vector2i in pairs:
+		if not contacts.has(pair):
+			continue
+		if painted.get(pair) == tie:
+			if loose[pair.x] == 0 and loose[pair.y] == 0:
+				continue
+		elif not has_binding(pair, tie):
+			if left <= 0:
+				continue
+			left -= 1
+		painted[pair] = tie
+		loose[pair.x] = 0
+		loose[pair.y] = 0
+		changed += 1
+	if changed > 0:
+		settle()
+	return changed
 
 
 ## Splits a set of parts into the groups that still hang together, given the

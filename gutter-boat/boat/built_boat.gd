@@ -154,6 +154,7 @@ func _physics_process(delta: float) -> void:
 ## wind. All of it pushes where the part is, so a tall sail heels the boat
 ## and a boat too narrow for its sail is blown flat.
 func _blow(delta: float, body_transform: Transform3D) -> void:
+	_wind_load = 0.0
 	var design: BoatDesign = ship.design
 	var mass_center: Vector3 = body_transform * center_of_mass
 	var wet: Dictionary[int, float] = {}
@@ -203,7 +204,8 @@ func _blow(delta: float, body_transform: Transform3D) -> void:
 			_rig.feel(member, kind, design.ways[member], body_transform.basis, passing, force)
 		# So that nothing light can be blown past the speed of the wind in one step.
 		force /= 1.0 + force.length() / (mass * speed) * delta
-		_wind_load = force.length() if kind.shape == BoatPart.Shape.SAIL else _wind_load
+		if kind.shape == BoatPart.Shape.SAIL:
+			_wind_load += force.length()
 		apply_force(force, centre - body_transform.origin)
 
 

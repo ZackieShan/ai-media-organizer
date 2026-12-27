@@ -89,6 +89,7 @@ var _going_down: bool = false
 var _chance: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The line of numbers for tuning by. F3 shows it.
 var _numbers_shown: bool = false
+var _graphics: RenderProfile
 ## The club's front page.
 var _title: TitlePage = null
 var _maker: GutterMaker = null
@@ -113,6 +114,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	_graphics = RenderProfile.new(get_viewport(), _camera, $Sky.environment, $Sun, tuning.stream_bed)
 	_drain.swallowed.connect(_on_drain_swallowed)
 	_bench.launch_requested.connect(launch_design)
 	_bench.paper_boat_requested.connect(func() -> void:
@@ -148,7 +150,10 @@ func _ready() -> void:
 		_happenings.hydrant = get_node_or_null(^"Hydrant") as Hydrant
 		_happenings.debris = _debris
 		_happenings.wind = _wind
-		_happenings.happened.connect(func(words: String) -> void: _hud.say(words))
+		_happenings.happened.connect(func(words: String) -> void:
+			if _boat != null and _outcome.is_empty():
+				_hud.say(words)
+		)
 		add_child(_happenings)
 	var rest: PausePanel = PausePanel.new()
 	rest.club_requested.connect(show_title)
@@ -491,9 +496,11 @@ func _become_gutter() -> void:
 	(get_node(^"Street") as Street).pothole = get_node_or_null(^"Pothole") != null
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _boat == null or not _outcome.is_empty():
 		return
+	if _leaf_dam != null and not _leaf_dam.is_cleared():
+		_leaf_dam.check_load(get_node_or_null(^"Car") as Car, delta)
 	# Safety net: a boat that somehow leaves the street is simply lost.
 	if _boat.global_position.y < _street.position_at(_street.length).y - 2.0:
 		_end_run("Your boat is lost.")
@@ -543,7 +550,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if not key.echo:
 				_storm.toggle_auto()
 		KEY_R:
-			if not key.echo:
+			if not key.echo and not _bench.is_open():
 				_kid.gather_rocks()
 		KEY_F1:
 			if not key.echo:
@@ -551,6 +558,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F3:
 			if not key.echo:
 				_numbers_shown = not _numbers_shown
+		KEY_F4:
+			if not key.echo and not key.alt_pressed:
+				_hud.say("Graphics · " + _graphics.cycle(), 2.0)
 		KEY_F11:
 			if not key.echo:
 				_toggle_fullscreen()
@@ -624,6 +634,7 @@ func _leave_run() -> Array[Array]:
 	_finds.clear()
 	if _happenings != null:
 		_happenings.target = null
+	_hud.hush()
 	_clear_boats()
 	_outcome = ""
 	_report.visible = false
@@ -789,8 +800,10 @@ func _on_piece_broke(piece: BuiltBoat) -> void:
 	for member: int in piece.members:
 		if why == &"":
 			why = piece.ship.why_lost(member)
-		var tie: Binder = piece.ship.design.ties[member]
-		with_glue = with_glue or (tie != null and tie.brittle)
+		for joint: Vector2i in piece.ship.tie_of:
+			if joint.x == member or joint.y == member:
+				var tie: Binder = piece.ship.tie_of[joint]
+				with_glue = with_glue or (tie != null and tie.brittle)
 	var cause: String = _why_it_went(why, with_glue)
 	if piece.members.size() == 1:
 		_hud.say(("%s came off. %s" % [_a_part(piece.ship.design, piece.members[0]), cause]).strip_edges(), 3.5 if cause.is_empty() else 5.0)

@@ -1,16 +1,63 @@
-# Rainy Day Regatta Club
+<h1 align="center">Rainy Day Regatta Club</h1>
 
-A kid sails homemade boats down a rain gutter. Seventeen streets, most of them in a storm
-over each, a pocketful of twigs, matchsticks and bottle caps to build a
-boat from, a lungful of air and a pocket of rocks, on water that is really
-simulated. You build a boat, sail it, see what the gutter did to it, mend it
-and go again. You earn street cred, win new parts, find others caught in
-the gutter, try out things that do not stay as they are once they are wet,
-keep your best boats afloat in a puddle, and once you have cleared every
-street you can make a gutter of your own. Every player has a book of their
-own that is kept between sessions.
+<p align="center">
+  Build a boat from twigs, bottle caps and a leaf. See how far it sails through 23 rain gutters and streams.
+</p>
 
-The folder is still called `gutter-boat`.
+<p align="center">
+  <a href="https://github.com/ZackieShan/Rainy-day-regatta-club/releases/latest/download/RainyDayRegattaClub-Windows-x64.zip"><img src="docs/download-windows.svg" width="480" alt="Download for Windows x64"></a>
+  <br>
+  <strong>Windows x64 · v0.2.0 · 119 MB · No installation required</strong>
+  <br>
+  <a href="https://github.com/ZackieShan/Rainy-day-regatta-club/releases/latest">Release notes</a> ·
+  <a href="HOW_TO_PLAY.txt">How to play</a> ·
+  <a href="#screenshots">Screenshots</a>
+</p>
+
+**To play**, right-click the downloaded ZIP, choose **Extract All**, then open the extracted folder and run **`RainyDayRegattaClub.exe`**. The playtest build is unsigned and needs a GPU with compute shader support.
+
+<p align="center">
+  <a href="https://github.com/ZackieShan/Rainy-day-regatta-club/releases/download/v0.1.0/water-preview-4k60.mp4"><img src="docs/gameplay.webp" width="800" alt="A paper boat riding ripples through a woodland stream, a street gutter and Maple Court"></a>
+  <br>
+  <a href="https://github.com/ZackieShan/Rainy-day-regatta-club/releases/download/v0.1.0/water-preview-4k60.mp4"><strong>Download the 4K gameplay video</strong></a> · 60 FPS · 9 seconds · MP4 · 150 MB
+</p>
+
+## Your first run
+
+Choose **Sail** to launch your boat or **Build** to make one at the bench. Once the boat is afloat, the current takes over. Drag to blow into the sail, click to drop a rock in the water, or pull apart a leaf dam to send a wave downstream.
+
+**At the bench**, hold the right mouse button and drag to look around or under the raft. Click a material to place pieces. Choose **Cursor**, press **Esc**, or click the same tool again to put it away. To reinforce a joint, choose **Super glue**, **Sticky tape**, or a spool, then drag across the dots where parts touch. Release to apply.
+
+**On the water**, you can drop a rock up to 12 m away and right-click to pick it back up. Watch for a car or rising water to break a leaf dam. The leaves ride the current downstream. Sailing alerts appear at the bottom of the screen and stay off the bench.
+
+Bring back what survives, mend the hull and try again. Find parts caught in the gutter, keep your favourite boats in the hall of fame and clear ten courses to unlock the gutter maker.
+
+Press **F4** to cycle graphics modes, **F11** to toggle fullscreen and **Esc** to pause. Try **Balanced** for smoother play at 4K.
+
+## Screenshots
+
+Open any screenshot at full 4K resolution.
+
+| Reinforce the raft with super glue | Catch the wind on Our Street |
+| :---: | :---: |
+| [![Angled raft with super glue selected and a row of highlighted joints](docs/boat-builder-4k.jpg)](docs/boat-builder-4k.jpg) | [![The raft sailing beside a wet curb with the speed and distance gauges visible](docs/leaf-sail-4k.jpg)](docs/leaf-sail-4k.jpg) |
+| **Ride the stream in the woods** | **Follow the valley gutter on Maple Court** |
+| [![Rain rings and rocky shallows in the wooded stream](docs/water-4k.jpg)](docs/water-4k.jpg) | [![A paper boat floating past lawns on Maple Court](docs/valley-4k.jpg)](docs/valley-4k.jpg) |
+
+| **A broken branch in the shallows** | **The road continues past the finish** |
+| :---: | :---: |
+| [![Fallen branch resting across the gutter](docs/branch-4k.jpg)](docs/branch-4k.jpg) | [![Sidewalks and houses continuing past the storm drain](docs/drain-4k.jpg)](docs/drain-4k.jpg) |
+
+[Controls](#controls) · [Course guide](#the-gutters) · [Boat building](#building-a-boat) · [Water physics](#water-and-scale) · [Run from source](#how-to-run)
+
+## Reusing the water engine
+
+[Rillwake](https://github.com/ZackieShan/Rillwake) contains the solver, wind
+field, surface renderer, sampling API, standalone demo and regression checks.
+This copy matches [v0.1.0](https://github.com/ZackieShan/Rillwake/releases/tag/v0.1.0).
+The [integration guide](addons/regatta_water/README.md) explains how to reuse it.
+Only the contents of `addons/regatta_water/` are covered by its MIT license.
+The [water and wind audit](WATER_AUDIT.md) records measurements and open issues.
 
 ## How to run
 
@@ -22,6 +69,28 @@ The water simulation runs on the graphics card and needs the Forward+
 renderer (the project's default) or the Mobile renderer. On the
 Compatibility renderer the game still runs, but the water is frozen as a
 steady flow and the readout says so.
+
+### Graphics and frame rate
+
+Press **F4** on the street to cycle graphics modes. To choose a mode on
+startup, set the environment variable `REGATTA_RENDER` before launching.
+
+| Mode | 3D at 4K output | Rendering |
+| --- | --- | --- |
+| `native` (default) | 3840 × 2160 | FXAA and the water's own local reflections |
+| `balanced` | 2688 × 1512 on streets, 2304 × 1296 on streams | FSR, full-resolution interface, shorter shadow range on streams |
+| `cinematic` | 3840 × 2160 | 2× MSAA, depth of field, ambient occlusion, glow and extra scene reflections |
+
+All modes run the same 120 Hz physics. Use Balanced for more margin on
+a 60 Hz display. To measure the game on your GPU, run
+
+```sh
+godot --windowed --resolution 3840x2160 --disable-vsync --fixed-fps 60 -s tools/render_check.gd -- 480 0.61
+```
+
+The arguments set the number of measured frames and the storm strength.
+The benchmark fixes simulation time and measures actual elapsed time.
+See the [audit](WATER_AUDIT.md) for test conditions and frame times.
 
 ### A build to hand to someone
 
@@ -45,7 +114,7 @@ water's path by putting things in it.
 | --- | --- |
 | Press and drag | Blow. The breath starts where you pressed and blows toward where you drag, for as long as you hold and have air. It keeps pace with you as you run beside the boat |
 | Click on the gutter or the road's edge | Set a rock down. The water piles up in front of it, parts, and runs faster down its flanks. A row of rocks is a dam: the gutter backs up behind it and spills round the end |
-| Click on a rock | Pick it back up |
+| Right-click a rock | Pick it up without placing another rock if you miss. Left-click also works |
 | Click on the leaf dam | Pull it apart. The pool behind it goes all at once and a surge runs down the gutter |
 | Click on the fire hydrant | Open it, or shut it |
 | Click on a part with a tag over it | Pick it out of the water. It is yours for good (see Prizes and finds) |
@@ -54,8 +123,8 @@ water's path by putting things in it.
 | Space | During a run or at the report: go back to the bench. Rocks stay where you put them |
 
 A lungful lasts three seconds and takes two to get back. You have twelve rocks.
-You can only reach about a metre and a half from where you are. A
-see-through rock sits under the pointer wherever a click would set one down.
+Start blowing within 1.6 m. You can place a rock up to 12 m from the camera.
+A see-through rock previews where it will land.
 
 The game runs fullscreen with a big pointer that cannot leave the window.
 The first time out, a line at the bottom says how to blow, and then how to
@@ -66,10 +135,12 @@ At the build bench:
 | Input | What it does |
 | --- | --- |
 | The pictures along the bottom | Pick the kind of part to set down. Each shows how many are left in your pocket, and its rarity if it is not common. Kinds you have never had share one greyed button. With more kinds than fit in two rows, More parts turns the page |
-| The Tie with row | Pick what parts are tied or stuck on with. Each shows how many lashings' worth is left |
+| Hold right mouse button and drag | Orbit and tilt the view. Drag down further to lift the boat and see underneath. Use **From above** to return to the mat |
+| Cursor, Esc, or click the selected tool again | Put away the material or attachment tool. Esc during a stroke cancels it |
+| Drag to attach | Choose a bottle, roll or spool. Click one joint or drag across several. Gold marks the stroke, blue marks joints already treated with this tool. Release to apply |
 | Move over the cutting mat | A ghost of the part shows where it would go |
-| Press on the mat | Set one down |
-| Drag a part | Move it. It comes to the top of the pile, and is tied on afresh with whatever is picked |
+| Click with a part selected | Place one on the mat or stack it on another part |
+| Drag a part with Cursor | Move it to the top of the pile. It keeps custom bindings where the same parts still touch |
 | Turn, or the mouse wheel, or Q and E | Turn the part last touched an eighth of a turn on the mat |
 | Roll, or R | Roll it a quarter turn about its own length: onto its side, then upside down, then onto its other side. A bottle cap rolled twice is mouth down |
 | Tip, or F | Tip it a quarter turn end over end: a twig tipped once stands on its end like a mast. With Turn and Roll, that is every way a part can lie |
@@ -93,8 +164,9 @@ float.
 
 | Key | What it does |
 | --- | --- |
-| Esc | Have a rest: keep playing, go back to the club's front page, or hold the button to stop |
+| Esc | Clear a bench selection first. With no selection, open the pause menu |
 | F11 | Toggle fullscreen |
+| F4 | Cycle Native, Balanced and Cinematic graphics |
 | F3 | Show or hide the line of numbers for tuning by |
 
 Debug keys, for feeling out the water:
@@ -118,7 +190,7 @@ each street, and Make a gutter is a page for designing your own. The
 build bench is a flattened cardboard box on the sidewalk
 by the top of the block, with a small raft already laid out. Change it or
 clear it and build your own, then launch it and follow it down the block.
-The storm clock waits while you build. A run ends when the boat sinks,
+The storm clock waits while you build. The drain is the finish, and the street continues beyond it. A run ends when the boat sinks,
 strands or goes down the storm drain at the end of the block. Then the
 report tells you how it went, and Space takes what is left of the boat back
 to the bench. Once the rain has stopped, Space starts a new day with a full
@@ -324,8 +396,14 @@ Show me builds three such floats and a deck across them.
 Parts that touch or cross are tied together, and a part set down later
 lies on top of the ones it crosses. A part is tied to what it touches,
 and through anything as thin as a lolly stick, but not to the bottom of
-a stack it only sits on top of. What they are tied with is yours to
-choose, part by part, and every lashing adds its weight to the boat:
+a stack it only sits on top of. Fresh joints use butcher’s twine while
+supplies last. Guided plans can also use glue. Each joint can be changed
+independently, including on a single stick that crosses several others.
+
+A stroke snaps to the joints it crosses. Empty space costs nothing.
+Each joint uses one binding and adds its weight to the boat. Switching
+materials returns the previous binding to your supplies. Your choices
+travel with the boat into the water and are saved with it.
 
 | Tie with | Weight of one lashing | What it is like |
 | --- | --- | --- |
@@ -761,7 +839,7 @@ simulation works out the rest. From the top of the block to the storm drain:
 | --- | --- | --- | --- |
 | 5.5 m | Gravel bar | A raised, lumpy, rough patch of bed | Slows and deepens into a pool over the bar, then breaks back into fast water. In thin water it threads between the stones and a boat grounds |
 | 9 m | Crack | A heaved lip, pitted concrete, and a slot that drinks water | Trips into small standing waves, and runs thinner below |
-| 12 m | Leaf dam | A wall with a ragged top | Backs up into a deep still pool right across the road, until it finds a way over or round. Pull it apart and the pool goes in one surge |
+| 12 m | Leaf dam | A wall with a ragged top | Backs up into a deep still pool right across the road, until it finds a way over or round. Click to release the pool, or let a passing tyre, its spray or sustained water pressure break the dam. The leaves drift or strand along the banks |
 | 15 m | Garden hose | Water poured in, whatever the weather | Spreads out from where it lands and pushes out from the curb |
 | 18 m | Pothole | A broken hole in the gutter, 1.2 m long, half a metre wide and 5 cm deep, with a ragged edge, a low rim of crumbs heaped on its downstream side and rubble on its floor. No two are the same shape | Fills it and goes slack: at half a storm the water runs in at about 1 m/s and drifts through at 0.3 to 0.6. It spills out over the low places in the rim, and stands up in a wave against the downstream wall when the gutter is running hard. A boat that drops in slows right down and goes round with the pool. In a trickle it is held there, in the last puddle on the street, until more water comes |
 | 21 m | Fallen branch | A log lying on the bed with its broken end by the curb, swung round downstream, and twigs the water runs through | Piles up against the log, goes over it where it is deep enough, and squeezes through the gap by the curb |
@@ -895,15 +973,19 @@ a tape measure and a kitchen scale.
 - **The water is simulated.** The gutter, the edge of the road and a strip of
   sidewalk are a grid of cells 4 cm by 2.5 cm (about 80,000 of them). Each
   holds a depth of water and how fast it is moving along and across the
-  street. Four hundred and eighty times a second the shallow water equations
-  move water between neighbouring cells: gravity pulls it down the slope of
+  street. Each 120 Hz tick is split into smaller steps based on cell size,
+  design depth and the speed limit. The shallow water equations move water
+  between neighbouring cells. Gravity pulls it down the slope of
   the bed and of its own surface, its momentum carries it on, and the bed
   drags on it by Manning's law (`manning_roughness` 0.016 is broom-finished
-  concrete). That is the whole model. Pools, backwater behind a dam, the
+  concrete). A limited correction reduces the damping of travelling
+  waves. Neighbouring currents exchange momentum across shear layers.
+  Pools, backwater behind a dam, the
   surge when a dam goes, the thin fast sheet over a drop and the standing
   wave below it, water finding its way round a rock, and the wash from a
-  car all come out of it. None of them is scripted. The solver is
-  `water/shallow_water.glsl` and runs on the graphics card.
+  car all come out of it. The tyre pushes water already on the road.
+  Its spray transfers momentum in proportion to the water available. The solver is
+  `addons/regatta_water/shallow_water.glsl` and runs on the graphics card.
 - **What feeds it.** The storm sets how deep the water comes in at the top of
   the block, from 5 mm in a drizzle to 7 cm in a downpour, and how much runs
   in off the road. On this block that settles to about 0.2 m/s in a drizzle
@@ -928,9 +1010,9 @@ a tape measure and a kitchen scale.
   to the current meets it with its whole length, a stick end on only with
   its end. So which way a boat's sticks lie decides how it tracks, how it
   swings round, and how hard a cross current can hit it.
-- **Boats push back on the water.** Whatever force the water puts on a
-  hull, the hull puts on the water (`hold_back`). A raft jammed across the
-  channel slows the water under it and leaves slack water in its wake, and
+- **Boats push back on the water.** Each immersed hull point applies pressure
+  from its buoyancy and drag from its slip relative to the water (`hold_back`).
+  A raft jammed across the channel slows the water under it and leaves slack water in its wake, and
   the water deepens there. Floating junk does the same.
 - **Churn.** Real water in a gutter is never smooth: the bed stirs it into
   eddies. How hard is the shear speed, which follows from the same law of
@@ -954,9 +1036,10 @@ a tape measure and a kitchen scale.
   it is pushed square to its own face. So how a sail is set matters, a
   tall sail catches much more wind than a low one, and it heels the boat
   over, because the push is up at the sail and not at the waterline.
-- **Wind on the water.** The wind also drags on the water's surface
-  (`wind_on_water`). At these sizes that is small, as it is in a real
-  gutter, but it is there.
+- **Wind on the water.** A coarse wind grid follows the bends of the street and
+  accounts for curb height, stream banks and roof cover. At 30 Hz it samples the same gusts
+  as the sails. The water solver computes stress from the difference between
+  local wind and current (`wind_on_water`). This grid also drives fine ripples.
 - **Breath.** A breath is a jet of air at about 4 m/s that widens and fades
   over 80 cm. It pushes on the side a hull shows above the water, the same
   way drag does, so a paper boat with its peak up catches far more of it
@@ -976,30 +1059,29 @@ So that nobody is misled about what the numbers mean:
   difference between its top and its bottom, so there are no breaking
   waves, no spray that is real water, and no undertow. Splashes and spray
   are drawn, not simulated.
-- A boat holds back the water it sits in, but does not push it aside: a
-  hull does not make a bow wave, and it does not sit in a hollow of its
-  own. A grounded raft slows the flow rather than walling it off.
-- The eddies of the churn are made up from noise at the right strength,
-  size and speed. They are not solved for.
+- Hull pressure displaces water over a finite patch. The grid cannot
+  resolve the exact hull shape, separation or a watertight grounding.
+- The grid resolves horizontal circulation. Smaller eddies use a
+  procedural stream function scaled by bed friction and local vorticity.
 - The wind does not know about houses, parked cars or the boat itself.
-  Only the ground and the curb shape it.
+  The ground, curb and culvert shape it.
 
 ## The look
 
-The look is going from the low-poly prototype toward the real thing. So
-far:
+[Stream](docs/water-4k.jpg) · [Street](docs/curb-4k.jpg) · [Valley gutter](docs/valley-4k.jpg) · Native 4K gameplay captures
 
-- The street is wet asphalt, concrete and lawn, made in a shader from
-  noise (no texture files): stones in the tar, pits and stains in the
-  concrete, puddles on the road, all darker and shinier the harder it rains.
+- The street shader blends photographs of asphalt, concrete and lawn
+  with procedural seams, stains and puddles. Rain darkens the road
+  and brings out reflections.
 - The water is clear rain water. You see the gutter bed through it, bent
-  by the ripples and dimmed and stained with depth, the sky mirrors in it
-  at a low angle, and rain lands as spreading rings.
+  by ripples and stained with depth. Opaque objects reflect in the water
+  where the depth buffer can see them. The sky fills in elsewhere.
+  Rain lands in spreading rings. Disable `water_reflections` to skip the
+  local reflection pass on slower graphics cards.
 - Boat parts are bark, bare wood, cork, glossy plastic and a veined leaf,
   and every twig is a different crooked shape.
 - The leaf dam is a sodden mat of real leaf shapes.
-- The camera has a lens: the far street is out of focus, which is what
-  makes the boat read as small.
+- Cinematic mode softens the distant street to emphasise the boat’s scale.
 
 - Everything else that was a block is now a model made in Blender: three
   houses with clapboards, porches and windows; a lamp post with a swept
@@ -1031,12 +1113,12 @@ focus, so the street reads as a tiny model seen from a child's height. In
 the game that is smooth shading, a rounded curb, glassy see-through water
 that turns to a mirror at a low angle, wet reflections and focus blur. The
 water surface is drawn straight from the simulation: its height, its slope,
-ripples that ride the real current, a cross-hatch of standing waves where it
-is shooting, and white water where it is breaking.
+ripples carried and rotated by the current, and white water where
+fast flows converge. Focus blur is available in Cinematic mode.
 
 ### Generated models
 
-The fire hydrant, the four rocks the kid sets down, the park bench, the
+The fire hydrant, the rocks the kid sets down, the park bench, the
 rubber duck, four passengers (army man, dinosaur, snail, ladybird), the
 three houses, the car, the lamp post, the wheelie bin, the pool and the
 car-wash bucket of the sunny day, the three city buildings and the
@@ -1226,7 +1308,8 @@ in that folder are ready but not placed yet.
 | --- | --- |
 | `tuning/` | The one tuning resource and its script |
 | `street/` | The block: curb, gutter, road and the pothole's shape, built in code along a curve |
-| `water/` | The water: the simulation and the solver that runs it, the flow field everything else asks about the water, the water surface and its shader, and the debug arrows |
+| `addons/regatta_water/` | Reusable GPU solver, wind, grid queries, mesh, shader, demo and tests |
+| `water/` | Game integration for street geometry, weather, obstacles, floating bodies and debug arrows |
 | `boat/` | Floating bodies and boat materials, the kinds of part, a boat's design, the boat built from one, and the record of what a run did to it |
 | `bench/` | The build bench |
 | `storm/` | The storm clock, the rain, the wind, the lightning, and the things that happen by chance |
@@ -1256,8 +1339,9 @@ godot --path . --resolution 320x180 --fixed-fps 120 -s tools/physics_check.gd
 
 The first imports the project and reports script errors. It can run with no
 display. The others open a small window, because the water simulation
-needs the graphics card (on a machine with no display, put `xvfb-run -a` in
-front and add `--disable-render-loop`).
+needs a graphics device and a display compatible with its driver. Use
+`--disable-render-loop` for simulation timing. The checks return exit code
+2 if the water cannot run. See the audit for the standalone tests.
 
 The second runs the water alone with the storm held at 0.5 for 20 seconds
 and prints a table, one line for each metre of gutter: depth, speed, how
@@ -1269,7 +1353,7 @@ The third runs one boat down the block with the storm held at 0.7 for up to
 120 seconds of game time, and prints how the run ended. Put `cycle` in place
 of holding the storm still to let it rise and fall by its curve. Add
 `detail` after the numbers for a line every second, `poke` to clear the leaf
-dam as the boat reaches it (without it the dam stays shut), or `hold` to
+dam before the boat reaches it, or `hold` to
 keep carrying the boat back upstream so you can time how long it takes to
 soak and sink.
 
@@ -1280,10 +1364,15 @@ across the channel does to the water, how fast a raft drifts beside the
 water carrying it, and how hard the wind pushes a leaf sail at different
 angles. Run it after changing any number under Water, Floating or Wind.
 
-All of them run on the first gutter. Set `GUTTER` to 2, 3, 4 or 5 in the
-environment to run them, or the game, on another. Set `TITLE=0` to start
+All of them run on the first gutter. Set `GUTTER` to a number from 1 to 23
+or a course ID such as `woods` in the environment to run them, or the game, on another. Set `TITLE=0` to start
 the game at the bench without the front page, and `HAPPENINGS=0` to keep
-the street quiet, so a run can be repeated.
+the street quiet. Some decorative and gameplay randomness remains.
+
+To check the builder and sailing controls on the first gutter, run
+`godot --windowed --resolution 960x540 --fixed-fps 60 -s tools/play_check.gd`.
+This needs a rendering device. It exercises mouse input, saved joints,
+notifications, rock placement and pickup, dam failures and leaf drift.
 
 ## The pages and panels
 

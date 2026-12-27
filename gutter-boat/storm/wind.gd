@@ -31,11 +31,6 @@ const GROUP: StringName = &"wind"
 ## At least this long between one squall front and the next, in seconds.
 const FRONT_REST: float = 14.0
 const LEAVES: int = 110
-## Height the wind speeds in the tuning resource are given at.
-const HEAD_HEIGHT: float = 2.0
-## What the flurry noise has to be multiplied by to give it a spread of one.
-const FLURRY_GAIN: float = 3.4
-
 ## A stretch of gutter the wind cannot get at, set by whatever covers it:
 ## where it starts and ends along the gutter, and how far out from the curb
 ## it reaches. All zero for none.
@@ -55,15 +50,7 @@ var _wait: float = 0.0
 ## How long since the last squall blew in.
 var _since_front: float = 0.0
 var _clock: float = 0.0
-## The gust passing now: its wind at the peak, where its middle is, how
-## long it is from front to back (one spread), and how long it has left.
-var _peak: Vector3 = Vector3.ZERO
-var _front: Vector3 = Vector3.ZERO
-var _spread: float = 1.0
-var _left: float = 0.0
-var _steady: Vector3 = Vector3.ZERO
-## How far the flurries have been carried so far.
-var _carried: Vector3 = Vector3.ZERO
+var field := RegattaWind.new()
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _flurries: FastNoiseLite = FastNoiseLite.new()
 ## The dead leaves on the road and the sidewalk. Null if the tuning resource asks for none.
@@ -109,13 +96,14 @@ func _physics_process(delta: float) -> void:
 	var down: Vector3 = street.tangent_at(street.length * 0.5)
 	var heading: float = atan2(down.z, down.x) + _flurries.get_noise_1d(_clock * 0.011) * TAU * 1.5
 	var swell: float = 1.0 + 0.5 * _flurries.get_noise_1d(_clock * 0.05 + 40.0)
-	_steady = Vector3(cos(heading), 0.0, sin(heading)) * _storm_speed() * tuning.wind_steady * swell
-	prevailing = _steady
-	if _left > 0.0:
-		_left -= delta
-		_front += _peak * delta
-		if _left <= 0.0:
-			_peak = Vector3.ZERO
+	field.steady = Vector3(cos(heading), 0.0, sin(heading)) * _storm_speed() * tuning.wind_steady * swell
+	prevailing = field.steady
+	field.gustiness = tuning.wind_gustiness
+	field.flurry_size = tuning.wind_flurry_size
+	var passing := field.remaining > 0.0
+	field.advance(delta)
+	if passing:
+		if field.remaining <= 0.0:
 			var gap: float = lerpf(tuning.wind_gap_drizzle, tuning.wind_gap_downpour, storm.intensity)
 			_wait = gap * _random.randf_range(0.6, 1.4)
 	else:
@@ -123,67 +111,69 @@ func _physics_process(delta: float) -> void:
 		if _since_front > FRONT_REST and storm.coming(tuning.wind_lead) - storm.intensity > tuning.wind_front_rise:
 			# A squall is nearly here. Its front blows the way the weather is going.
 			_since_front = 0.0
-			gust(atan2(_steady.z, _steady.x) + _random.randf_range(-0.4, 0.4), 1.25)
+			gust(atan2(prevailing.z, prevailing.x) + _random.randf_range(-0.4, 0.4), 1.25)
 			squall_front.emit()
 		elif _wait <= 0.0:
 			gust(_random.randf() * TAU, _random.randf_range(0.7, 1.15))
 	velocity = overhead(_focus())
-	_carried += velocity * delta
 	flow.gust = velocity
 
 
 ## Starts a gust blowing toward [param heading] (radians round the
 ## compass), at [param share] of what the storm can manage right now. Its
-## front starts upwind of where the camera is looking and sweeps across.
+## front crosses the boat's initial position, independent of camera motion.
 func gust(heading: float, share: float = 1.0) -> void:
-	var speed: float = maxf(_storm_speed() * share, 0.1)
-	var passing: float = _random.randf_range(tuning.wind_gust_min, tuning.wind_gust_max)
-	_peak = Vector3(cos(heading), 0.0, sin(heading)) * speed
-	# From first breath to last is about five spreads of the front.
-	_spread = speed * passing / 5.0
-	_front = _focus() - _peak.normalized() * _spread * 2.5
-	_left = passing
+	var speed := _storm_speed() * share
+	if speed <= 0.0:
+		return
+	var boat := get_tree().get_first_node_in_group(&"player_boat") as Node3D
+	var target := boat.global_position if is_instance_valid(boat) else street.to_world(street.length * 0.5, 0.3)
+	field.gust(target, Vector3(cos(heading), 0.0, sin(heading)) * speed,
+			_random.randf_range(tuning.wind_gust_min, tuning.wind_gust_max))
 
 
 ## The wind at head height above a spot, before the ground has its say.
 func overhead(spot: Vector3) -> Vector3:
-	var blowing: Vector3 = _steady
-	if _left > 0.0:
-		var behind: float = (spot - _front).dot(_peak.normalized()) / _spread
-		blowing += _peak * exp(-0.5 * behind * behind)
-	var speed: float = blowing.length()
-	if speed > 0.01 and tuning.wind_gustiness > 0.0:
-		var where: Vector3 = (spot - _carried) / tuning.wind_flurry_size
-		var flurry: float = speed * tuning.wind_gustiness * FLURRY_GAIN
-		blowing.x += flurry * _flurries.get_noise_3d(where.x, where.z, _clock * 0.35)
-		blowing.z += flurry * _flurries.get_noise_3d(where.x + 71.3, where.z - 19.7, _clock * 0.35)
-	return blowing
+	return field.overhead(spot)
 
 
 ## The wind at a spot: [param distance] along the gutter, [param offset]
 ## out from the curb, [param height] above the ground or the water there.
 func at(spot: Vector3, distance: float, offset: float, height: float) -> Vector3:
-	if shelter.y > shelter.x and distance > shelter.x and distance < shelter.y and offset < shelter.z:
-		# Under a street. What is left is the draught through the tunnel.
-		return street.tangent_at(distance) * overhead(spot).dot(street.tangent_at(distance)) * 0.15
-	var blowing: Vector3 = overhead(spot) * low_down(height)
-	# The curb. Only the wind across the street is stopped by it.
-	var outward: Vector3 = street.road_dir_at(distance)
-	var across: float = blowing.dot(outward)
-	var curb: float = tuning.curb_height
-	var kept: float = 1.0
-	if offset > 0.0 and across > 0.0:
-		# Blowing off the sidewalk: slack air behind the curb, deepest
-		# against it and thinning out to nothing a few curb heights away.
-		var reach: float = maxf(curb * tuning.wind_lee_reach, 0.001)
-		var top: float = curb * (1.0 - offset / reach)
-		var inside: float = 1.0 - smoothstep(top * 0.5, top + curb * 0.5, height)
-		kept = lerpf(1.0, tuning.wind_lee_left, inside * (1.0 - smoothstep(reach * 0.6, reach, offset)))
-	elif offset > 0.0 and across < 0.0:
-		# Blowing onto the curb: the air piles up and stops against its face.
-		var stopped: float = (1.0 - smoothstep(0.0, curb * 2.0, offset)) * (1.0 - smoothstep(curb * 0.7, curb * 1.5, height))
-		kept = lerpf(1.0, tuning.wind_lee_left, stopped)
+	return exposed(spot, distance, offset, height, street.road_dir_at(distance)) * low_down(height)
+
+
+## Head-height wind with local shelter evaluated at the receiver height.
+## The water solver converts this to the reference height for surface drag.
+func exposed(spot: Vector3, distance: float, offset: float, height: float, outward: Vector3) -> Vector3:
+	var blowing := overhead(spot)
+	if covered(distance, offset):
+		var along := outward.cross(Vector3.UP)
+		return along * blowing.dot(along) * 0.15
+	var across := blowing.dot(outward)
+	var kept := crosswind_factor(tuning, across, offset, height)
 	return blowing + outward * across * (kept - 1.0)
+
+
+## Boats and water share the same crosswind attenuation. A shallow
+## valley has no upright curb. In a stream account for both banks,
+## with the effective bank crest halfway up each sloping flank.
+static func crosswind_factor(settings: Tuning, across: float, offset: float, height: float) -> float:
+	if settings.stream_bed:
+		var run := settings.bank_run * 0.5
+		var near := RegattaWind.shelter_factor(across, offset + run, height,
+				settings.curb_height, settings.wind_lee_reach, settings.wind_lee_left)
+		var far := RegattaWind.shelter_factor(-across, settings.pan_width + run - offset, height,
+				settings.far_bank_height, settings.wind_lee_reach, settings.wind_lee_left)
+		return minf(near, far)
+	var wall := settings.curb_height
+	if settings.ending == "grate":
+		wall = maxf(0.0, wall - settings.curb_fillet_height)
+	return RegattaWind.shelter_factor(across, offset, height, wall, settings.wind_lee_reach, settings.wind_lee_left)
+
+
+static func covered(distance: float, offset: float) -> bool:
+	return distance > shelter.x and distance < shelter.y and offset < shelter.z
 
 
 ## The air at a spot, with the kid's breath as well as the wind: what a
@@ -195,8 +185,7 @@ func air_at(spot: Vector3, distance: float, offset: float, height: float) -> Vec
 ## How much of the wind at head height is left at [param height] above the
 ## ground: the logarithmic law of the wind over rough ground.
 func low_down(height: float) -> float:
-	var rough: float = tuning.wind_roughness
-	return clampf(log((maxf(height, 0.0) + rough) / rough) / log((HEAD_HEIGHT + rough) / rough), 0.0, 1.3)
+	return minf(RegattaWind.height_factor(height, tuning.wind_roughness), 1.3)
 
 
 func _storm_speed() -> float:
@@ -224,7 +213,7 @@ func _process(delta: float) -> void:
 	var speed: float = velocity.length()
 	# The trees, the hedge and the grass lean to the same wind, and the gust
 	# crossing the street reaches them one after another.
-	Sway.blow(tuning, _steady, _peak if _left > 0.0 else Vector3.ZERO, _front, _spread, speed, delta)
+	Sway.blow(tuning, field.steady, field.peak, field.front, field.spread, speed, delta)
 	_leaves.emitting = speed > tuning.wind_leaves_from
 	var storm_rain: Node = storm.get_node_or_null(^"Rain")
 	if storm_rain != null and storm_rain.has_method(&"lean"):

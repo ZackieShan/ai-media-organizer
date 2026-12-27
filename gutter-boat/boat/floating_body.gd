@@ -223,16 +223,19 @@ func _physics_process(delta: float) -> void:
 			var end_rate: float = blunt * tuning.form_drag_end_on * point_widths[index] * end_on.length()
 			push += broadside * share * side_rate / (1.0 + (rate + side_rate) * delta)
 			push += end_on * share * end_rate / (1.0 + (rate + end_rate) * delta)
-		# And the hull holds the water back just as hard.
-		if slipping > 0.001:
+		# Spread lift as pressure and drag as a relaxation toward hull
+		# speed. The integral of (1 - r²)² over the ellipse is pi*a*b/3.
+		if tuning.hold_back > 0.0:
 			var reach: float = sqrt(footprint / PI) * 1.5
 			var patch: Vector2 = Vector2(maxf(reach, FlowField.CELL_ALONG * 1.5), maxf(reach, FlowField.CELL_ACROSS * 1.5))
-			var hold: float = push.length() / (tuning.water_density * slipping * PI * patch.x * patch.y / 3.0)
+			var column_mass := tuning.water_density * PI * patch.x * patch.y / 3.0
+			var hold := push.length() / (column_mass * maxf(slipping, 0.001))
+			var head := lift / (column_mass * maxf(_gravity, 0.001))
 			# A hull sitting on the bed lets no water under it. The more of
 			# the water's depth it fills, the more it is a dam.
 			var filled: float = clampf(minf(immersed, depth) / maxf(water.depth, 0.001), 0.0, 1.0)
 			var jam: float = smoothstep(tuning.jam_from, 1.0, filled)
-			flow.press(water, patch, point_velocity, hold + tuning.jam_hold * jam, presses_first, jam > 0.0)
+			flow.press(water, patch, point_velocity, hold + tuning.jam_hold * jam, presses_first, jam > 0.0, head)
 		# Applied part way up toward the centre of mass, so it turns the hull
 		# freely but only tips it as much as tuning allows.
 		arm.y = lerpf(mass_center.y, point.y, tuning.drag_tipping) - body_transform.origin.y
@@ -270,8 +273,6 @@ func _physics_process(delta: float) -> void:
 func _blow(delta: float, body_transform: Transform3D) -> void:
 	var catches: Vector3 = body_transform.origin + Vector3.UP * float_depth * 0.5
 	var air: Vector3 = flow.air_velocity(catches)
-	if air == Vector3.ZERO:
-		return
 	var gust: Vector3 = air - Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 	var blow: float = 0.5 * tuning.air_density * tuning.air_drag * windage * gust.length() / mass
 	apply_force(
