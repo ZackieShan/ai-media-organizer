@@ -58,6 +58,8 @@ func _ready() -> void:
 			_build_country()
 		"mountain":
 			_build_mountain()
+		"roman":
+			_build_roman()
 		_:
 			_build_houses()
 	_build_flowers()
@@ -561,6 +563,34 @@ func _build_country() -> void:
 	_stand(&"barn", street.length * 0.42, -1.0, 13.0, 1.0, NAN, 0.15)
 	for share: float in [0.2, 0.7]:
 		_stand(&"mailbox", street.length * share, -1.0, 0.6, 0.62)
+
+
+## An old Roman town: shops and houses at the back of a narrow walk, a
+## temple, narrow trees in the gaps, jars by the doors, and a street fountain
+## running over where the curb pipe is.
+func _build_roman() -> void:
+	var kinds: Array[StringName] = [&"roman_shop", &"roman_house"]
+	var temple_at: float = street.length * 0.4
+	for side: float in [-1.0, 1.0]:
+		var next: int = 0 if side < 0.0 else 1
+		var along: float = -9.0
+		while along < street.length + 9.0:
+			var kind: StringName = kinds[next % kinds.size()]
+			if side > 0.0 and along < temple_at and along + 8.0 > temple_at:
+				kind = &"roman_temple"
+			else:
+				next += 1
+			var box: Vector3 = Props.mesh(kind).get_aabb().size
+			_stand(kind, along + box.x * 0.5, side, box.z * 0.5 - 0.45, 1.0, NAN, 0.08)
+			for jar: int in _random.randi_range(0, 3):
+				_stand(&"amphora", along + 0.5 + 0.5 * float(jar), side, -0.75, _random.randf_range(0.8, 1.05), _random.randf() * TAU)
+			along += box.x + 0.05
+			if _random.randf() < 0.45:
+				# A pine drawn in tight stands in for a cypress.
+				var cypress: MeshInstance3D = _stand(&"pine_tree", along + 0.9, side, 1.6, _random.randf_range(0.75, 1.0), _random.randf() * TAU, 0.9)
+				cypress.scale *= Vector3(0.5, 1.0, 0.5)
+				along += 1.8
+	_stand(&"roman_fountain", tuning.pipe_distance, -1.0, -tuning.sidewalk_width + 0.62, 1.0, NAN, 0.02)
 
 
 ## A mountain road: pines close on both sides, boulders, a guard rail on

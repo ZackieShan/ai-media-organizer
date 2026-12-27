@@ -179,8 +179,8 @@ extends Resource
 ## "city" is brick buildings shoulder to shoulder at the back of the
 ## sidewalk, parked cars and parking meters. "country" is a lane between
 ## rail fences, with fields, hay bales and a barn. "mountain" is pines,
-## boulders, a guard rail and a log cabin.
-@export_enum("houses", "alley", "park", "city", "country", "mountain") var setting: String = "houses"
+## boulders, a guard rail and a log cabin. "roman" is an old Roman town.
+@export_enum("houses", "alley", "park", "city", "country", "mountain", "roman") var setting: String = "houses"
 ## City: how much of the far curb has a car parked at it.
 @export_range(0.0, 1.0, 0.05) var parked_share: float = 0.6
 ## Country and mountain: how many hay bales or boulders lie about for every ten metres of street.
@@ -388,6 +388,32 @@ extends Resource
 ## How long the dam takes to wash away once poked.
 @export_range(0.1, 5.0, 0.1, "suffix:s") var leaf_dam_clear_time: float = 1.2
 
+@export_group("Roman paving")
+## The road is big uneven stones with open joints, instead of tar.
+@export var paving_stones: bool = false
+## How big a stone is across.
+@export_range(0.15, 0.8, 0.01, "suffix:m") var stone_size: float = 0.36
+## How wide the joints are, and how far below the stones their floor is. The water runs in them.
+@export_range(0.02, 0.15, 0.005, "suffix:m") var stone_joint: float = 0.055
+@export_range(0.0, 0.1, 0.002, "suffix:m") var stone_joint_depth: float = 0.03
+## How far in from its joint a stone's edge is rounded off.
+@export_range(0.0, 0.2, 0.005, "suffix:m") var stone_round: float = 0.035
+## How far above or below its neighbours a stone can stand. This is what makes the riffles.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var stone_uneven: float = 0.011
+@export var stone_color: Color = Color(0.5, 0.51, 0.53)
+## Ruts worn by cartwheels: how deep, how wide, how far out from the curb the first is, and how far apart the two are.
+@export_range(0.0, 0.12, 0.005, "suffix:m") var rut_depth: float = 0.045
+@export_range(0.05, 0.3, 0.01, "suffix:m") var rut_width: float = 0.14
+@export_range(0.3, 3.0, 0.05, "suffix:m") var rut_offset: float = 0.75
+@export_range(0.8, 2.5, 0.05, "suffix:m") var rut_gauge: float = 1.45
+## Where rows of stepping stones cross the road. At most three. Empty for none.
+@export var stepping_distances: PackedFloat32Array = PackedFloat32Array()
+## The gap between one block and the next, and from the curb to the first.
+@export_range(0.2, 1.0, 0.01, "suffix:m") var stepping_gap: float = 0.36
+## A block: how far it reaches along the street, how wide it is across it, and how high it stands.
+@export_range(0.1, 1.0, 0.01, "suffix:m") var stepping_long: float = 0.36
+@export_range(0.1, 1.5, 0.01, "suffix:m") var stepping_wide: float = 0.55
+@export_range(0.05, 0.4, 0.01, "suffix:m") var stepping_high: float = 0.2
 @export_group("Branch, bricks and a garbage can")
 ## Gap between the curb and whatever is lying in the gutter (the branch, the
 ## bricks or the can), where the chute runs.

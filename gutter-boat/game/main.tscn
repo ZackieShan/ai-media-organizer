@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://input/pointer_input.gd" id="8_pointer"]
 [ext_resource type="PackedScene" path="res://kid/kid.tscn" id="9_kid"]
 [ext_resource type="PackedScene" path="res://obstacles/leaf_dam.tscn" id="10_dam"]
+[ext_resource type="PackedScene" path="res://obstacles/stepping_stones.tscn" id="90_steps"]
 [ext_resource type="PackedScene" path="res://obstacles/snag.tscn" id="11_snag"]
 [ext_resource type="PackedScene" path="res://obstacles/driveway_dip.tscn" id="12_dip"]
 [ext_resource type="PackedScene" path="res://obstacles/storm_drain.tscn" id="13_drain"]
@@ -104,6 +105,17 @@ street = NodePath("../Street")
 
 [node name="Can" parent="." node_paths=PackedStringArray("street") instance=ExtResource("11_snag")]
 kind = 2
+street = NodePath("../Street")
+
+[node name="SteppingStones1" parent="." node_paths=PackedStringArray("street") instance=ExtResource("90_steps")]
+street = NodePath("../Street")
+
+[node name="SteppingStones2" parent="." node_paths=PackedStringArray("street") instance=ExtResource("90_steps")]
+index = 1
+street = NodePath("../Street")
+
+[node name="SteppingStones3" parent="." node_paths=PackedStringArray("street") instance=ExtResource("90_steps")]
+index = 2
 street = NodePath("../Street")
 
 [node name="DrivewayDip" parent="." node_paths=PackedStringArray("street") instance=ExtResource("12_dip")]

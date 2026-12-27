@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://obstacles/stepping_stones.gd" id="1_steps"]
+[ext_resource type="Resource" path="res://tuning/tuning.tres" id="2_tuning"]
+
+[node name="SteppingStones" type="Node3D"]
+script = ExtResource("1_steps")
+tuning = ExtResource("2_tuning")
+
+[node name="Body" type="StaticBody3D" parent="."]

@@ -56,6 +56,8 @@ var gust: Vector3 = Vector3.ZERO
 ## place to place and with height. Set by the Wind node itself.
 var wind: Wind = null
 var simulated: bool = false
+## How much each cell of a road of stones is above or below the street's smooth shape. Empty on tar.
+var _stones: PackedFloat32Array = PackedFloat32Array()
 ## The water as a texture, for drawing: depth, depth times speed along,
 ## depth times speed across, foam.
 var water_texture: ImageTexture = null
@@ -129,6 +131,14 @@ func prepare() -> void:
 	_profile.resize(rows)
 	for row: int in rows:
 		_profile[row] = street.profile_height(offset_min + (float(row) + 0.5) * CELL_ACROSS)
+	if street.stones != null:
+		# Worked out once: the bed is built again every time something in the gutter shifts.
+		_stones.resize(columns * rows)
+		for row: int in rows:
+			for column: int in columns:
+				_stones[row * columns + column] = street.stones.height(
+					(float(column) + 0.5) * CELL_ALONG, offset_min + (float(row) + 0.5) * CELL_ACROSS
+				)
 	_water.resize(columns * rows * 4)
 	_bed.resize(columns * rows * 4)
 	_aux.resize(columns * rows * 4)
@@ -486,6 +496,8 @@ func _bake(from_distance: float, to_distance: float) -> void:
 				_cell.storm_source += tuning.road_runoff / CELL_ACROSS
 			var index: int = (row * columns + column) * 4
 			_bed[index] = _low[column] + _profile[row] - street.pit_depth_over(distance, offset, CELL_ALONG, CELL_ACROSS) + _cell.rise
+			if not _stones.is_empty():
+				_bed[index] += _stones[row * columns + column]
 			_bed[index + 1] = _cell.roughness
 			_bed[index + 2] = _cell.source
 			_bed[index + 3] = _cell.storm_source

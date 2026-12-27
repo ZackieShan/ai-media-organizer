@@ -426,6 +426,12 @@ func _become_gutter() -> void:
 		if crack != null and crack.index >= tuning.crack_distances.size():
 			remove_child(crack)
 			crack.free()
+			continue
+		# And as many rows of stepping stones.
+		var row: SteppingStones = child as SteppingStones
+		if row != null and not row.is_wanted():
+			remove_child(row)
+			row.free()
 	# A candle lights the water round it after dark, and hardly at all by day.
 	Flame.tune(tuning)
 	var culvert: Node = get_node_or_null(^"Culvert")

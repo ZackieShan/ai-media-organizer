@@ -1254,6 +1254,59 @@ changes = Dictionary[StringName, Variant]({
 })
 without = Array[StringName]([&"Hose", &"Hydrant", &"BurstMain", &"Bricks"])
 
+[sub_resource type="Curve3D" id="Curve_roman"]
+bake_interval = 0.1
+_data = {
+"points": PackedVector3Array(-0.4667, 0.11, 4, 0.4667, -0.11, -4, 0, 1.5, 0, 0.2, 0.1167, 4, -0.2, -0.1167, -4, 1.4, 1.17, -12, 0.1, 0.1283, 4, -0.1, -0.1283, -4, -1.2, 0.8, -24, -0.2, 0.1333, 4, 0.2, -0.1333, -4, 0.8, 0.4, -36, 0.2667, 0.1333, 4, -0.2667, -0.1333, -4, 0, 0, -48),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Gutter_roman"]
+script = ExtResource("4_gutter")
+prize = &"candle"
+display_name = "The Roman road"
+blurb = "Two thousand years old and nothing is flat. Water runs in the joints and the cart ruts. Thread the stepping stones."
+path = SubResource("Curve_roman")
+changes = Dictionary[StringName, Variant]({
+&"setting": "roman",
+&"backdrop": "mountain_rain",
+&"backdrop_height": 48.0,
+&"backdrop_fade_from": 0.74,
+&"backdrop_fade_to": 0.92,
+&"paving_stones": true,
+&"curb_stone": "granite_tile_04",
+&"stepping_distances": PackedFloat32Array(12.0, 24.5, 36.0),
+&"road_width": 4.2,
+&"road_line": false,
+&"far_traffic": false,
+&"sidewalk_width": 2.1,
+&"lawn_width": 1.0,
+&"grass_tufts": 0,
+&"flower_count": 0,
+&"lamp_spacing": 0.0,
+&"water_reach": 2.6,
+&"dip_distance": 30.0,
+&"dip_drop": 0.07,
+&"crack_distances": PackedFloat32Array(),
+&"pipe_distance": 6.0,
+&"pipe_flow": 3.0,
+&"pipe_steady": true,
+&"frog_distances": PackedFloat32Array(9.0, 27.0),
+&"storm_length": 180.0,
+&"happening_chances": Dictionary[StringName, float]({
+&"wave": 2.5,
+&"cloudburst": 2.0,
+&"flurry": 2.0,
+&"leaves": 2.0,
+&"thunder": 1.2,
+&"duck": 1.0,
+&"rival": 2.0,
+&"sun": 1.2
+})
+})
+without = Array[StringName]([&"Car", &"LeafDam", &"BurstMain", &"Hydrant", &"Hose", &"Bricks", &"Can", &"Branch", &"Pothole", &"Gravel", &"Grate"])
+
 [sub_resource type="Resource" id="Gutter_sunny"]
 script = ExtResource("4_gutter")
 prize = &"sponge"
@@ -1634,7 +1687,7 @@ folds = Dictionary[StringName, ExtResource("6_fold")]({
 &"box": SubResource("Fold_box"),
 &"sampan": SubResource("Fold_sampan")
 })
-gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet"), SubResource("Gutter_city"), SubResource("Gutter_country"), SubResource("Gutter_mountain"), SubResource("Gutter_gale")])
+gutters = Array[ExtResource("4_gutter")]([SubResource("Gutter_home"), SubResource("Gutter_alley"), SubResource("Gutter_park"), SubResource("Gutter_hill"), SubResource("Gutter_low"), SubResource("Gutter_school"), SubResource("Gutter_culvert"), SubResource("Gutter_steps"), SubResource("Gutter_flood"), SubResource("Gutter_storm"), SubResource("Gutter_sunny"), SubResource("Gutter_quiet"), SubResource("Gutter_city"), SubResource("Gutter_country"), SubResource("Gutter_mountain"), SubResource("Gutter_gale"), SubResource("Gutter_roman")])
 parts = Dictionary[StringName, ExtResource("3_part")]({
 &"twig": SubResource("Part_twig"),
 &"matchstick": SubResource("Part_matchstick"),

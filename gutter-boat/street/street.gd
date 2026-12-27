@@ -64,6 +64,8 @@ var _road_dirs: PackedVector3Array = PackedVector3Array()
 var _slopes: PackedFloat32Array = PackedFloat32Array()
 ## How steeply the whole block falls, end to end.
 var mean_slope: float = 0.02
+## The road's stones, on a street that is paved with them. Null on tar.
+var stones: PavingStones = null
 
 @onready var _path: Path3D = $GutterPath
 @onready var _mesh_instance: MeshInstance3D = $Mesh
@@ -73,6 +75,8 @@ var mean_slope: float = 0.02
 func _ready() -> void:
 	_bake_frames()
 	_measure_slope()
+	if tuning.paving_stones:
+		stones = PavingStones.new(tuning, length, drain_start())
 	_build_mesh()
 
 
@@ -288,7 +292,8 @@ func _pit_picture() -> ImageTexture:
 
 ## World height of the ground at this spot.
 func ground_height(distance: float, offset: float) -> float:
-	return position_at(distance).y + profile_height(offset) - pit_depth(distance, offset)
+	var stone: float = stones.height(distance, offset) if stones != null else 0.0
+	return position_at(distance).y + profile_height(offset) - pit_depth(distance, offset) + stone
 
 
 func _lookup(table: PackedVector3Array, distance: float) -> Vector3:
@@ -363,6 +368,9 @@ func _build_mesh() -> void:
 				pit_depth(start, near.x), pit_depth(start, far.x),
 				pit_depth(end, far.x), pit_depth(end, near.x),
 			]
+			# A road of stones is a mesh of its own, laid between the curbs.
+			if stones != null and near.x > -0.0005 and far.x < tuning.road_width + 0.0005 and not is_equal_approx(near.x, far.x):
+				continue
 			var a: Vector3 = to_local_space * to_world(start, near.x, near.y - sunk[0])
 			var b: Vector3 = to_local_space * to_world(start, far.x, far.y - sunk[1])
 			var c: Vector3 = to_local_space * to_world(end, far.x, far.y - sunk[2])
@@ -411,6 +419,8 @@ func _build_mesh() -> void:
 				_add_smooth_triangle(surface, [a, b, c], [na, nb, nc], color, [places[0], places[1], places[2]])
 			faces.append_array(PackedVector3Array([a, c, d, a, b, c]))
 
+	if stones != null:
+		faces.append_array(stones.build(self, _mesh_instance))
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	_collision.shape = shape

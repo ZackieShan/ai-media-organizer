@@ -1,6 +1,6 @@
 # Rainy Day Regatta Club
 
-A kid sails homemade boats down a rain gutter. Sixteen streets, most of them in a storm
+A kid sails homemade boats down a rain gutter. Seventeen streets, most of them in a storm
 over each, a pocketful of twigs, matchsticks and bottle caps to build a
 boat from, a lungful of air and a pocket of rocks, on water that is really
 simulated. You build a boat, sail it, see what the gutter did to it, mend it
@@ -147,10 +147,10 @@ gusts, and the bottom road has both.
 
 ## The gutters
 
-There are sixteen gutters to work through: the ten the club started
-with, and six more after them with weather and places of their own (a dry
+There are seventeen gutters to work through: the ten the club started
+with, and seven more after them with weather and places of their own (a dry
 sunny day, a light rain with no wind, downtown, a farm lane, a mountain
-road, and a gale). Getting a boat to the storm drain
+road, a gale, and a Roman road). Getting a boat to the storm drain
 at the bottom of one opens the next, and you carry the boat on your bench
 from one to the other. What is open is written in your player's book.
 
@@ -172,6 +172,7 @@ from one to the other. What is open is written in your player's book.
 | 14 | The farm lane | 61 m | 2.7% | A lane between rail fences, fields, a barn | The longest bends. A heap of leaves, gravel, a fallen branch, five frogs, and a car about once a run. Rain a little lighter. Prize: bark |
 | 15 | The mountain road | 49 m | 9.6% | Pines, boulders, a guard rail, a log cabin | The steepest gutter there is, and it bends. Three cracks, gravel, a branch, a pothole, a 10 cm drop, and runoff from a pipe. Prize: tea light |
 | 16 | The big blow | 57 m | 3.5% | Houses, in a gale | Full downpour from the first second to nearly the last, rain driven sideways, gusts every few seconds at twice the usual speed. Leaves, a branch, a garbage can. Prize: balloon |
+| 17 | The Roman road | 48 m | 3.1% | An old Roman town: shops, houses, a temple, a fountain | Paved with big uneven stones. Water runs in the joints and the cart ruts and breaks over the proud stones. Three rows of stepping stones to thread. No cars. Prize: candle |
 
 ### Weather is a number
 
@@ -1028,6 +1029,20 @@ pale there).
 
 Cars also come up the far lane (`far_traffic`, `scenery/far_traffic.gd`).
 They are only to look at and touch no water.
+
+### Roman paving
+
+`paving_stones` lays a road of big uneven stones in place of the tar.
+`street/paving_stones.gd` makes one table of stones (where each is, how
+high it stands) and everything asks it: the water's bed, the ground a
+boat hits and what is drawn. So shallow water runs down the joints,
+breaks over proud stones and pools behind them. The numbers are under
+"Roman paving": stone size, joint width and depth, how uneven, and the two
+wheel ruts, which carry water of their own.
+
+`obstacles/stepping_stones.gd` puts rows of raised blocks across the road
+(`stepping_distances`, up to three rows). The water heaps up above a row
+and races through the gaps.
 
 ### Curbs and banks
 

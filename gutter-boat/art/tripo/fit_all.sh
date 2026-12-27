@@ -39,3 +39,9 @@ fit guard_rail yaw=90 fit=xy:3.8 low=0 tex=512
 fit boulder fit=xy:2.2 low=0 tex=1024
 # The car's paint map (paintwork, bright metal, rubber) is made from the fitted model:
 # blender -b --python paint_mask.py -- ../models/tripo/car_body.glb ../models/tripo/car_body_color.jpg ../models/tripo/car_body_paint.png
+fit roman_shop yaw=-90 fit=z:7.5 low=-0.1 tex=2048
+fit roman_house yaw=-90 fit=z:6.5 low=-0.1 tex=2048
+fit roman_temple yaw=-90 fit=z:8.0 low=-0.1 tex=2048
+fit roman_fountain yaw=-90 fit=z:1.15 low=0 tex=1024
+fit amphora fit=z:0.95 low=0 tex=512
+fit stepping_stone fit=xy:0.55 low=0 tex=512

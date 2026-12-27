@@ -188,12 +188,14 @@ THE GUTTERS
   11 Car wash Saturday     12 The quiet close
   13 Main Street           14 The farm lane
   15 The mountain road     16 The big blow
+  17 The Roman road
   Eleven has no rain at all. The water is from a hose where somebody is
   washing a car, and from a pool being drained. It is shallow, so build
   light. Twelve has a light rain and no wind. Thirteen is downtown,
 with a car every few seconds. Fourteen is long and winding. Fifteen is
 the steepest of all. Sixteen is a gale: build low and heavy, and think
-twice about a sail.
+twice about a sail. Seventeen is paved with old stones, and nothing is
+flat: thread the gaps in the stepping stones.
   [ and ]                  jump to any of them straight away
 
 MAKE A GUTTER
